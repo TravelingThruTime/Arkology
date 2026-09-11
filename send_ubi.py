@@ -17,10 +17,21 @@ REQUIRES: Electron Cash installed and unlocked wallet open.
 WARNING: Only run this ONCE per month. Double-clicking twice sends double pay.
 """
 
-import os, sys, datetime, subprocess, math
+if __name__ == "__main__":
+    raise SystemExit("This operation is paused in the hardened release. See HARDENING_README.md before any live payments or election application.")
 
-ELECTRON_CASH_PATH = r"C:\Program Files\Electron Cash\Electron-Cash.exe"  # Verified path — update if Electron Cash is installed elsewhere
+import os, sys, datetime, subprocess, math
+from columns import (
+    RES_NUM, FIRST_NAME, LAST_NAME, ALIVE, BCH_ADDRESS, NET_TAX,
+    REF_CHECKED, IMMIGRATION,
+    CHARITY_ID, CHARITY_NAME, CHARITY_BCH, CHARITY_BUDGET_BASE_COL,
+    EMP_RES_NUM, EMP_LAST, EMP_FIRST, EMP_POSITION, EMP_SALARY, EMP_ACTIVE,
+    BALANCING_MULTIPLIER_ROW, BALANCING_MULTIPLIER_COL,
+)
+
+ELECTRON_CASH_PATH = r"C:\Program Files\Electron Cash\Electron-Cash.exe"
 EXCEL_FILE = os.path.join(os.path.dirname(__file__), "Ark_Database_v6-1.xlsx")
+PAYMENTS_DB = os.path.join(os.path.dirname(__file__), "hexarchy.db")
 LOG_FILE   = os.path.join(os.path.dirname(__file__), "ubi_payment_log.txt")
 
 DRY_RUN = "--send" not in sys.argv
@@ -40,15 +51,15 @@ def load_payments(a19):
         print(f"[ERROR] Excel file not found: {EXCEL_FILE}")
         sys.exit(1)
 
-    # Column indices (0-based for values_only iteration)
-    COL_RESNUM = 1   # B
-    COL_FIRST  = 5   # F
-    COL_LAST   = 4   # E
-    COL_NET    = 13  # N — net tax (negative = owes, positive = receives UBI)
-    COL_ALIVE  = 15  # P
-    COL_BCH    = 49  # AX — BCH Address
-    COL_REF_CHK= 95  # CR — Ref Checked (col 96)
-    COL_IMMIG  = 99  # CV — Immigration Interview (col 100)
+    # Column indices from columns.py (0-based for values_only)
+    COL_RESNUM = RES_NUM - 1
+    COL_FIRST  = FIRST_NAME - 1
+    COL_LAST   = LAST_NAME - 1
+    COL_NET    = NET_TAX - 1
+    COL_ALIVE  = ALIVE - 1
+    COL_BCH    = BCH_ADDRESS - 1
+    COL_REF_CHK= REF_CHECKED - 1
+    COL_IMMIG  = IMMIGRATION - 1
 
     wb = openpyxl.load_workbook(EXCEL_FILE, data_only=True)
     ws = wb["Res"]
@@ -117,7 +128,7 @@ def get_bch_rate():
             data = _json.loads(r.read())
         return float(data["bitcoin-cash"]["usd"])
     except:
-        return 43000  # fallback
+        return 462.0  # fallback BCH/USD rate
 
 
 def log(msg):
@@ -163,10 +174,12 @@ def load_charity_and_employee_payments(a19):
         # Charities
         if "Charity" in wb.sheetnames:
             ws_c = wb["Charity"]
+            year = datetime.date.today().year
+            budget_col = CHARITY_BUDGET_BASE_COL + (year - 2025)
             for r in range(2, ws_c.max_row + 1):
-                cid  = ws_c.cell(r, 2).value
-                name = ws_c.cell(r, 3).value
-                bch  = str(ws_c.cell(r, 7).value or "").strip()
+                cid  = ws_c.cell(r, CHARITY_ID).value
+                name = ws_c.cell(r, CHARITY_NAME).value
+                bch  = str(ws_c.cell(r, CHARITY_BCH).value or "").strip()
                 budget = ws_c.cell(r, budget_col).value
                 if not cid or not name: continue
                 if not bch.startswith("bitcoincash:"): continue
@@ -181,17 +194,22 @@ def load_charity_and_employee_payments(a19):
             ws_emp = wb["Gov Employees"]; ws_res = wb["Res"]
             res_bch = {}
             for row in ws_res.iter_rows(min_row=2, values_only=True):
-                rn = row[1]; bch = row[49]  # col B and col AX
+                rn = row[RES_NUM-1]; bch = row[BCH_ADDRESS-1]
                 if isinstance(rn, (int, float)) and bch and str(bch).strip().startswith("bitcoincash:"):
                     res_bch[int(rn)] = str(bch).strip()
             for row in ws_emp.iter_rows(min_row=2, values_only=True):
-                emp_num, res_num, last, first, position, salary, d_hired, active, hexarchy = (row+(None,)*9)[:9]
+                res_num  = row[EMP_RES_NUM-1]
+                last     = row[EMP_LAST-1]
+                first    = row[EMP_FIRST-1]
+                position = row[EMP_POSITION-1]
+                salary   = row[EMP_SALARY-1]
+                active   = row[EMP_ACTIVE-1]
                 if not isinstance(salary, (int,float)) or salary <= 0: continue
                 if str(active or "").strip().lower() not in ("yes","y","true","1"): continue
                 if not isinstance(res_num, (int,float)): continue
                 ri = int(res_num)
                 if ri not in res_bch: continue
-                pay = round(float(salary) * a19, 2)  # Scale salary by A19 like CHECK_BCH_BALANCE
+                pay = round(float(salary), 2)  # Fixed salary — NOT scaled by A19 (paid before multiplier per workflow Step 1)
                 if pay > 0:
                     nm = f"{first or ''} {last or ''}".strip() or f"Res#{ri}"
                     extra.append({"type": "Employee", "res_num": ri,
@@ -207,7 +225,7 @@ def get_a19():
     try:
         from openpyxl import load_workbook as _lw
         wb = _lw(EXCEL_FILE, data_only=True)
-        a19 = float(wb["Res"].cell(19, 1).value or 0.75)
+        a19 = float(wb["Res"].cell(BALANCING_MULTIPLIER_ROW, BALANCING_MULTIPLIER_COL).value or 0.75)
         wb.close()
         return a19
     except:
@@ -283,34 +301,36 @@ def main():
         addr = data.get("data", {}).get(BCH_SYSTEM_ADDRESS, {}).get("address", {})
         wallet_balance_bch = addr.get("balance", 0) / 1e8
         print(f"  Wallet balance:   {wallet_balance_bch:.5f} BCH  (${wallet_balance_bch * bch_rate:,.2f})")
+        remaining_bch = wallet_balance_bch - total_bch_needed
+        if remaining_bch < 0:
+            print(f"  ⚠  WARNING: wallet may be short by {abs(remaining_bch):.5f} BCH — run monthly_tasks.py first to recompute the multiplier")
     except Exception as e:
         print(f"  [WARN] Could not fetch wallet balance: {e}")
         print("  Proceeding without balance verification...")
 
-    # Scale payments if balance is insufficient
-    scale = 1.0
-    FEE_RESERVE = 0.99  # assume 1% tx fees
-    if wallet_balance_bch > 0 and total_bch_needed > 0:
-        available = wallet_balance_bch * FEE_RESERVE
-        if available < total_bch_needed:
-            scale = available / total_bch_needed
-            scaled_total = total_usd * scale
-            print()
-            print(f"  ⚠  INSUFFICIENT BALANCE — scaling all payments to {scale*100:.1f}%")
-            print(f"     Original total: ${total_usd:,.2f}  →  Scaled total: ${scaled_total:,.2f}")
-            for p in all_payments:
-                p["amount"] = round(p["amount"] * scale, 2)
-                p["bch_amount"] = round(p["amount"] / bch_rate, 5)
-        else:
-            for p in all_payments:
-                p["bch_amount"] = round(p["amount"] / bch_rate, 5)
-    else:
-        for p in all_payments:
-            p["bch_amount"] = round(p["amount"] / bch_rate if bch_rate > 0 else 0, 5)
+    # Compute BCH amounts from USD (no second rescaling — monthly_tasks.py already balanced via multiplier)
+    for p in all_payments:
+        p["bch_amount"] = round(p["amount"] / bch_rate, 5) if bch_rate > 0 else 0
+
+    # ── Payment lock check ────────────────────────────────────────────────────
+    import sqlite3 as _sqlite3
+    today_d = datetime.date.today()
+    pconn = _sqlite3.connect(PAYMENTS_DB); pconn.row_factory = _sqlite3.Row
+    existing = pconn.execute(
+        "SELECT * FROM payment_runs WHERE run_year=? AND run_month=?",
+        (today_d.year, today_d.month)
+    ).fetchone()
+    if existing and existing["completed_at"]:
+        print(f"  ⚠  LOCK: monthly_tasks.py already completed a run for {today_d.strftime('%B %Y')}.")
+        print(f"     Multiplier: {existing['multiplier']}  |  Total: ${existing['total_out_usd']:,.2f}")
+        print(f"     Completed: {existing['completed_at']}")
+        print()
+        override = input("  Type OVERRIDE to send anyway (DANGER — may double-pay): ").strip()
+        if override != "OVERRIDE":
+            print("  Aborted — safe."); pconn.close(); input("\nPress Enter..."); return
+    pconn.close()
 
     print()
-
-    # LIVE MODE — confirm
     # Pre-check Electron Cash path before asking for confirmation
     import shutil
     ec_found = shutil.which(ELECTRON_CASH_PATH) is not None or os.path.isfile(ELECTRON_CASH_PATH)
@@ -332,14 +352,35 @@ def main():
     log(f"UBI PAYMENT RUN — {datetime.datetime.now().isoformat()}")
     log(f"{'='*60}")
 
+    pconn2 = _sqlite3.connect(PAYMENTS_DB); pconn2.row_factory = _sqlite3.Row
+    run_row = pconn2.execute(
+        "SELECT id FROM payment_runs WHERE run_year=? AND run_month=?",
+        (today_d.year, today_d.month)
+    ).fetchone()
+    run_id = run_row["id"] if run_row else None
+
     success_count = 0
     for p in all_payments:
-        bch_amt = p.get("bch_amount", round(p["amount"] / 43000, 5))
+        bch_amt = p.get("bch_amount", round(p["amount"] / 462.0, 5))
         ok, msg = send_via_electron_cash(p["bch"], bch_amt)
         status = "OK   " if ok else "FAIL "
         line = f"  [{status}] #{p['res_num']} {p['name']:20} ${p['amount']:8.2f}  {msg}"
         log(line)
-        if ok: success_count += 1
+        if ok:
+            success_count += 1
+            if run_id:
+                pconn2.execute(
+                    "UPDATE payment_line_items SET tx_hash=?,status='sent' WHERE run_id=? AND res_id=? AND bch_address=?",
+                    (msg[:80], run_id, p.get("res_num"), p["bch"])
+                )
+        else:
+            if run_id:
+                pconn2.execute(
+                    "UPDATE payment_line_items SET status='failed' WHERE run_id=? AND res_id=? AND bch_address=?",
+                    (run_id, p.get("res_num"), p["bch"])
+                )
+        pconn2.commit()
+    pconn2.close()
 
     log(f"\nResult: {success_count}/{len(all_payments)} sent successfully.")
     print()
