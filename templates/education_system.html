@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Education System — Ark</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0a0e1a;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#e8dcc8;--muted:#7a8099;--border:rgba(201,168,76,.2);--green:#6fcf97}
+body{background:var(--navy);color:var(--cream);font-family:'Spectral',serif;min-height:100vh;padding-bottom:60px}
+.page-header{background:linear-gradient(180deg,rgba(17,24,39,.98),rgba(10,14,26,.95));border-bottom:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.back-btn{padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Spectral',serif;font-size:.7rem;letter-spacing:.15em;text-transform:uppercase;cursor:pointer;text-decoration:none}
+.content{max-width:960px;margin:0 auto;padding:28px 16px}
+.btn{padding:10px 18px;border:none;border-radius:2px;font-family:'Spectral',serif;font-size:.72rem;font-weight:600;letter-spacing:.15em;text-transform:uppercase;cursor:pointer}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.section-label{font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+/* Council members */
+.council-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:32px}
+.council-card{border:1px solid var(--border);border-radius:3px;padding:16px;background:linear-gradient(160deg,rgba(26,36,64,.7),rgba(10,14,26,.85));display:flex;flex-direction:column;gap:6px}
+.council-name{font-family:'Playfair Display',serif;font-size:.95rem;color:var(--gold-light)}
+.council-pos{font-size:.68rem;color:var(--muted)}
+.council-salary{font-size:.78rem;color:var(--cream)}
+/* School grid */
+.school-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:600px){.school-grid{grid-template-columns:1fr}}
+.school-card{border:1px solid var(--border);border-radius:4px;background:linear-gradient(160deg,rgba(26,36,64,.8),rgba(10,14,26,.9));overflow:hidden;cursor:pointer;transition:border-color .2s,transform .15s}
+.school-card:hover{border-color:var(--gold);transform:translateY(-2px)}
+.school-card img{width:100%;height:160px;object-fit:cover;display:block}
+.school-card-img-placeholder{width:100%;height:160px;background:rgba(201,168,76,.07);display:flex;align-items:center;justify-content:center;font-size:2.5rem}
+.school-card-body{padding:14px 16px}
+.school-card-name{font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light);margin-bottom:4px}
+.school-card-loc{font-size:.7rem;color:var(--muted);margin-bottom:8px}
+.school-price-row{display:flex;gap:10px;flex-wrap:wrap;font-size:.72rem}
+.price-badge{padding:3px 8px;background:rgba(201,168,76,.1);border:1px solid rgba(201,168,76,.2);border-radius:2px;color:var(--gold-light)}
+.star-display{font-size:.78rem;color:var(--muted);margin-top:6px}
+/* Modal */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:1000;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto}
+.modal-bg.open{display:flex}
+.modal{background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid var(--border);border-radius:4px;width:100%;max-width:680px;padding:28px 24px;margin:auto}
+.modal h2{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:18px}
+.field{margin-bottom:12px}
+.field label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px}
+.field input,.field textarea,.field select{width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none}
+.field textarea{resize:vertical}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.calc-display{padding:8px 12px;background:rgba(201,168,76,.06);border:1px solid rgba(201,168,76,.15);border-radius:2px;font-size:.78rem;color:var(--muted);margin-top:4px}
+.err{display:none;padding:9px 12px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.8rem;margin-bottom:10px}
+.ok{display:none;padding:9px 12px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:var(--green);font-size:.8rem;margin-bottom:10px}
+/* Login bar */
+.login-bar{background:rgba(201,168,76,.06);border-bottom:1px solid var(--border);padding:10px 24px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sort-btn{padding:6px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:border-color .15s,color .15s}
+.sort-btn:hover{border-color:var(--gold);color:var(--gold-light)}
+.sort-btn.active{border-color:var(--gold);color:var(--gold-light);background:rgba(201,168,76,.08)}
+</style>
+</head>
+<body>
+
+<div class="page-header" style="justify-content:center;text-align:center">
+  <a href="/citizen-portal" class="back-btn">← Portal</a>
+  <h1 style="font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold-light)">🎓 Education System</h1>
+  <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+    <button id="add-school-btn" style="display:none" class="btn btn-gold" onclick="openAddSchool()">+ Add School</button>
+  </div>
+</div>
+
+<!-- Login bar -->
+<div id="login-bar" class="login-bar" style="display:none">
+  <span style="font-size:.72rem;color:var(--muted)">Log in to rate schools and manage listings:</span>
+  <input type="number" id="lb-res" placeholder="Res#" style="width:80px">
+  <input type="password" id="lb-pw" placeholder="Password" style="width:130px" onkeydown="if(event.key==='Enter')eduLogin()">
+  <button class="btn btn-gold" style="padding:7px 16px;font-size:.6rem" onclick="eduLogin()">Log In</button>
+  <span id="lb-err" style="color:#e07070;font-size:.72rem;display:none"></span>
+</div>
+
+
+<div style="display:flex;gap:0;border-bottom:1px solid var(--border);background:rgba(17,24,39,.8);padding:0 24px;justify-content:center">
+  <div id="tab-schools" onclick="switchEduTab('schools')" style="padding:14px 22px;font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-light);cursor:pointer;border-bottom:2px solid var(--gold)">Schools</div>
+  <div id="tab-meetings" onclick="switchEduTab('meetings')" style="padding:14px 22px;font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent">Meetings</div>
+</div>
+
+<div id="edu-panel-schools"><div class="content">
+
+  <!-- Schools filter & sort -->
+  <div class="section-label">Schools</div>
+
+  <div style="background:rgba(201,168,76,.04);border:1px solid var(--border);border-radius:3px;padding:16px 18px;margin-bottom:18px">
+    <!-- Level checkboxes -->
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:10px">Filter by Level</div>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:14px">
+      <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:.82rem">
+        <input type="checkbox" id="filter-prek" checked onchange="applyFilters()" style="width:15px;height:15px;accent-color:var(--gold);cursor:pointer"> Pre-K</label>
+      <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:.82rem"><input type="checkbox" id="filter-elem" checked onchange="applyFilters()" style="width:15px;height:15px;accent-color:var(--gold);cursor:pointer">
+        Elementary
+      </label>
+      <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:.82rem">
+        <input type="checkbox" id="filter-mid" checked onchange="applyFilters()" style="width:15px;height:15px;accent-color:var(--gold);cursor:pointer">
+        Middle School
+      </label>
+      <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:.82rem">
+        <input type="checkbox" id="filter-high" checked onchange="applyFilters()" style="width:15px;height:15px;accent-color:var(--gold);cursor:pointer">
+        High School
+      </label>
+      <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:.82rem">
+        <input type="checkbox" id="filter-uni" checked onchange="applyFilters()" style="width:15px;height:15px;accent-color:var(--gold);cursor:pointer">
+        University
+      </label>
+    </div>
+    <!-- Sort buttons -->
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:10px">Sort by Price</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <button class="sort-btn" id="sort-elem-btn" onclick="setSort('price-elem')">Elementary Price</button>
+      <button class="sort-btn" id="sort-mid-btn" onclick="setSort('price-mid')">Middle Price</button>
+      <button class="sort-btn" id="sort-high-btn" onclick="setSort('price-high')">High School Price</button>
+    </div>
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:10px">Other</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="sort-btn" id="sort-density-btn" onclick="setSort('density')">Students per Classroom</button>
+      <button class="sort-btn" id="sort-name-btn" onclick="setSort('name')">Name (A–Z)</button>
+      <button class="sort-btn" id="sort-rating-btn" onclick="setSort('rating')">Rating</button>
+    </div>
+  </div>
+  <div id="schools-grid" class="school-grid">
+    <div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted);font-style:italic">Loading schools…</div>
+  </div>
+  <div id="no-schools" style="display:none;text-align:center;padding:40px;color:var(--muted);font-style:italic">No schools added yet.</div>
+</div>
+
+<!-- Add School Modal -->
+<div class="modal-bg" id="modal-add-school">
+  <div class="modal">
+    <h2>+ Add School</h2>
+    <div class="field-row">
+      <div class="field"><label>School Name</label><input id="ns-name" placeholder="Full school name"></div>
+      <div class="field"><label>Location</label><input id="ns-location" placeholder="Address or area"></div>
+    </div>
+    <div class="field">
+      <label>School Type</label>
+      <div style="display:flex;gap:20px;margin-top:4px">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.85rem">
+          <input type="radio" name="ns-type" id="ns-type-public" value="public" checked style="accent-color:var(--gold)"> Public School
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.85rem">
+          <input type="radio" name="ns-type" id="ns-type-private" value="private" style="accent-color:var(--gold)"> Private School
+        </label>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Building Size (sq-ft)</label><input type="number" id="ns-sqft" min="0" placeholder="0" oninput="nsCalc()"></div>
+      <div class="field"><label>Number of Classrooms</label><input type="number" id="ns-classrooms" min="0" placeholder="0" oninput="nsCalc()"></div>
+    </div>
+    <div class="field"><label>Estimated Total Students</label><input type="number" id="ns-students" min="0" placeholder="0" oninput="nsCalc()"></div>
+    <div class="field-row">
+      <div class="field"><label>Grades Served — From</label><input type="number" id="ns-grade-min" min="0" max="12" placeholder="1" value="1" oninput="nsCalc()"></div>
+      <div class="field"><label>Grades Served — To</label><input type="number" id="ns-grade-max" min="1" max="12" placeholder="12" value="12" oninput="nsCalc()"></div>
+    </div>
+    <div id="ns-calc-display" class="calc-display">Students per grade: — &nbsp;|&nbsp; Students per classroom: —</div>
+    <div class="field" style="margin-top:12px"><label>Description (up to 1,200 characters)</label>
+      <textarea id="ns-desc" rows="4" maxlength="1200" placeholder="Describe the school, its programs and philosophy…" oninput="document.getElementById('ns-char').textContent=this.value.length"></textarea>
+      <div style="text-align:right;font-size:.55rem;color:var(--muted)"><span id="ns-char">0</span>/1200</div>
+    </div>
+    <div class="field-row-3" style="margin-bottom:12px">
+      <div class="field"><label>Price/mo — Elementary ($)</label><input type="number" id="ns-price-elem" min="0" step="0.01" placeholder="Optional"></div>
+      <div class="field"><label>Price/mo — Middle School ($)</label><input type="number" id="ns-price-mid" min="0" step="0.01" placeholder="Optional"></div>
+      <div class="field"><label>Price/mo — High School ($)</label><input type="number" id="ns-price-high" min="0" step="0.01" placeholder="Optional"></div>
+    </div>
+    <div class="field">
+      <label>Images (up to 6, JPG or PNG, 2MB each)</label>
+      <input type="file" id="ns-img-input" accept="image/jpeg,image/jpg,image/png" multiple style="display:none" onchange="nsHandleImages(event)">
+      <button class="btn btn-ghost" onclick="document.getElementById('ns-img-input').click()" style="font-size:.6rem;padding:7px 14px">+ Add Images</button>
+      <div id="ns-img-thumbs" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div>
+    </div>
+    <div class="field">
+      <label>Video (optional, MP4, max 20MB)</label>
+      <input type="file" id="ns-video-input" accept="video/mp4" style="display:none" onchange="nsHandleVideo(event)">
+      <button class="btn btn-ghost" onclick="document.getElementById('ns-video-input').click()" style="font-size:.6rem;padding:7px 14px">+ Add Video</button>
+      <div id="ns-video-status" style="font-size:.72rem;color:var(--muted);margin-top:4px"></div>
+    </div>
+    <div class="field">
+      <label>Curriculum (PDF, max 10MB)</label>
+      <input type="file" id="ns-pdf-input" accept="application/pdf" style="display:none" onchange="nsHandlePdf(event)">
+      <button class="btn btn-ghost" onclick="document.getElementById('ns-pdf-input').click()" style="font-size:.6rem;padding:7px 14px">+ Upload Curriculum PDF</button>
+      <div id="ns-pdf-status" style="font-size:.72rem;color:var(--muted);margin-top:4px"></div>
+    </div>
+    <div class="field">
+      <label>Corporation # (optional — shows Syndicate tag if set)</label>
+      <input type="number" id="ns-corp-num" min="1" placeholder="Leave blank if not syndicated">
+    </div>
+    <div class="err" id="ns-err"></div>
+    <div style="display:flex;gap:10px;margin-top:6px">
+      <button class="btn btn-ghost" onclick="closeAddSchool()">Cancel</button>
+      <button class="btn btn-gold" id="ns-submit-btn" onclick="submitSchool()">Create School</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /edu-panel-schools -->
+
+<!-- Meetings Panel -->
+<div id="edu-panel-meetings" style="display:none">
+  <div class="content">
+    <div class="section-label" style="margin-bottom:10px">Education Council</div>
+    <div class="council-grid" id="council-list" style="margin-bottom:24px">Loading…</div>
+        <!-- Schedule bar -->
+    <div id="edu-schedule-bar" style="display:none;margin-bottom:18px;padding:12px 18px;border:1px solid rgba(201,168,76,.2);border-radius:3px;background:rgba(201,168,76,.05);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <div style="font-size:.82rem;color:var(--cream)" id="edu-schedule-text">Loading...</div>
+      <button id="edu-schedule-edit-btn" style="display:none" class="btn btn-ghost" onclick="openEduSchedule()" style="font-size:.6rem;padding:7px 14px">&#x1F4C5; Edit Schedule</button>
+    </div>
+    <div id="edu-schedule-empty" style="display:none;margin-bottom:18px;padding:12px 18px;border:1px dashed rgba(201,168,76,.2);border-radius:3px;color:var(--muted);font-size:.78rem;font-style:italic;display:flex;align-items:center;justify-content:space-between">
+      No weekly meeting schedule set yet.
+      <button id="edu-schedule-set-btn" style="display:none" class="btn btn-ghost" onclick="openEduSchedule()">&#x1F4C5; Set Schedule</button>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div class="section-label" style="margin-bottom:0">Recent Meetings</div>
+      <button id="add-meeting-btn" style="display:none" class="btn btn-gold" onclick="openEduMeeting()">+ Add Meeting</button>
+    </div>
+    <div id="edu-meetings-list">Loading...</div>
+  </div>
+</div>
+
+<!-- Schedule Modal -->
+<div class="modal-bg" id="modal-edu-schedule">
+  <div class="modal" style="max-width:420px">
+    <h2>&#x1F4C5; Meeting Schedule</h2>
+    <div class="field"><label>Day / Frequency</label><input id="esched-day" placeholder="e.g. Every Monday"></div>
+    <div class="field"><label>Time</label><input id="esched-time" placeholder="e.g. 6:30 PM"></div>
+    <div class="field"><label>Location</label><input id="esched-loc" placeholder="e.g. Common Hall Room A"></div>
+    <div class="err" id="esched-err"></div>
+    <div class="ok" id="esched-ok"></div>
+    <div style="display:flex;gap:10px;margin-top:6px">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-edu-schedule').classList.remove('open')">Cancel</button>
+      <button class="btn btn-gold" id="esched-save-btn" onclick="saveEduSchedule()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Meeting Modal -->
+<div class="modal-bg" id="modal-edu-meeting">
+  <div class="modal">
+    <h2>+ Add Meeting</h2>
+    <div class="field"><label>Title</label><input id="emtg-title" placeholder="Meeting title"></div>
+    <div class="field"><label>Date</label><input type="date" id="emtg-date"></div>
+    <div class="field"><label>Description (up to 600 characters)</label>
+      <textarea id="emtg-desc" rows="4" maxlength="600" oninput="document.getElementById('emtg-char').textContent=this.value.length"></textarea>
+      <div style="text-align:right;font-size:.55rem;color:var(--muted)"><span id="emtg-char">0</span>/600</div>
+    </div>
+    <div class="field">
+      <label>Banner Image (JPG or PNG, 2MB max)</label>
+      <input type="file" id="emtg-img-input" accept="image/jpeg,image/jpg,image/png" style="display:none" onchange="handleEduMtgImg(event)">
+      <button class="btn btn-ghost" onclick="document.getElementById('emtg-img-input').click()" style="font-size:.6rem;padding:7px 14px">+ Upload Image</button>
+      <div id="emtg-img-preview" style="margin-top:8px"></div>
+    </div>
+    <div class="field"><label>YouTube Link (optional)</label><input id="emtg-yt" placeholder="https://youtube.com/watch?v=..."></div>
+    <div class="err" id="emtg-err"></div>
+    <div style="display:flex;gap:10px;margin-top:6px">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-edu-meeting').classList.remove('open')">Cancel</button>
+      <button class="btn btn-gold" id="emtg-submit-btn" onclick="submitEduMeeting()">Add Meeting</button>
+    </div>
+  </div>
+</div>
+
+<div id="img-overlay" onclick="this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:9999;align-items:center;justify-content:center;cursor:zoom-out">
+  <img id="img-overlay-src" style="max-width:94vw;max-height:94vh;border-radius:4px">
+</div>
+
+<script>
+var SESSION = null;
+var IS_AUTH = false;
+var NS_IMAGES = [];
+var NS_VIDEO = null;
+var NS_PDF = null;
+
+function esc(s){var d=document.createElement('div');d.textContent=String(s||'');return d.innerHTML;}
+function fmt(n){return Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+
+function loadSession(){
+  try{var r=ArkSession.getItem('ark_portal_session');if(r)SESSION=JSON.parse(r);}catch(e){}
+  if(!SESSION){document.getElementById('login-bar').style.display='flex';}
+}
+
+async function eduLogin(){
+  var res=parseInt(document.getElementById('lb-res').value);
+  var pw=document.getElementById('lb-pw').value;
+  var errEl=document.getElementById('lb-err'); errEl.style.display='none';
+  if(!res||!pw){errEl.textContent='Enter Res# and password.';errEl.style.display='';return;}
+  try{
+    var r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:res,password:pw})});
+    var d=await r.json();
+    if(!d.firstName){errEl.textContent='Invalid credentials.';errEl.style.display='';return;}
+    SESSION={resId:res,name:d.firstName+' '+(d.lastName||''),password:pw};
+    ArkSession.setItem('ark_portal_session',JSON.stringify(SESSION));
+    document.getElementById('login-bar').style.display='none';
+    checkAuth();
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+}
+
+async function checkAuth(){
+  if(!SESSION) return;
+  try{
+    var r=await fetch('/api/edu/auth-check',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password})});
+    var d=await r.json();
+    IS_AUTH=d.authorized||false;
+    if(IS_AUTH){
+      document.getElementById('add-school-btn').style.display='';
+      showMeetingButtons();
+    }
+  }catch(e){}
+}
+
+async function loadCouncil(){
+  var el=document.getElementById('council-list');
+  try{
+    var d=await fetch('/api/edu/council-members').then(function(r){return r.json();});
+    var members=d.members||[];
+    if(!members.length){el.innerHTML='<div style="color:var(--muted);font-style:italic;font-size:.82rem">No education council members found in Gov Employees.</div>';return;}
+    el.innerHTML=members.map(function(m){
+      return '<div class="council-card">'
+        +'<div class="council-name">'+esc(m.name)+'</div>'
+        +'<div class="council-pos">'+esc(m.position)+'</div>'
+        +'<div class="council-salary">$'+fmt(m.salary)+' / mo</div>'
+        +(m.resId?'<button onclick="window.open(\'/artist/'+m.resId+'\',\'_blank\')" class="btn btn-ghost" style="font-size:.58rem;padding:6px 12px;margin-top:6px;align-self:flex-start">&#x2709; Message</button>':'')
+        +'</div>';
+    }).join('');
+  }catch(e){el.innerHTML='<div style="color:#e07070">Failed to load council members.</div>';}
+}
+
+var ALL_SCHOOLS = [];
+var CURRENT_SORT = 'name';
+
+async function loadSchools(){
+  try{
+    var d=await fetch('/api/edu/schools').then(function(r){return r.json();});
+    ALL_SCHOOLS=d.schools||[];
+    applyFilters();
+  }catch(e){document.getElementById('schools-grid').innerHTML='<div style="color:#e07070;padding:20px">Failed to load schools.</div>';}
+}
+
+function setSort(key){
+  CURRENT_SORT=key;
+  document.querySelectorAll('.sort-btn').forEach(function(b){b.classList.remove('active');});
+  var btnId={'price-elem':'sort-elem-btn','price-mid':'sort-mid-btn','price-high':'sort-high-btn','density':'sort-density-btn','name':'sort-name-btn','rating':'sort-rating-btn'}[key];
+  if(btnId) document.getElementById(btnId).classList.add('active');
+  applyFilters();
+}
+
+function schoolMatchesFilter(s){
+  var elem=document.getElementById('filter-elem').checked;
+  var mid=document.getElementById('filter-mid').checked;
+  var high=document.getElementById('filter-high').checked;
+  var uni=document.getElementById('filter-uni').checked;
+  // A school matches if ANY of its covered levels is checked
+  var hasPrek=document.getElementById('filter-prek')?document.getElementById('filter-prek').checked&&(s.gradeMin===0||s.priceElementary!=null):false;
+  var hasElem=s.priceElementary!=null||(s.gradeMin<=6&&s.gradeMax>=1);
+  var hasMid=s.priceMiddle!=null||(s.gradeMin<=8&&s.gradeMax>=6);
+  var hasHigh=s.priceHigh!=null||(s.gradeMin<=12&&s.gradeMax>=9);
+  var hasUni=s.gradeMax>12;
+  var prek=document.getElementById('filter-prek')?document.getElementById('filter-prek').checked:true;
+  return (prek&&hasPrek)||(elem&&hasElem)||(mid&&hasMid)||(high&&hasHigh)||(uni&&hasUni);
+}
+
+function applyFilters(){
+  var filtered=ALL_SCHOOLS.filter(schoolMatchesFilter);
+  // Sort
+  filtered=filtered.slice().sort(function(a,b){
+    if(CURRENT_SORT==='price-elem'){
+      var av=a.priceElementary!=null?a.priceElementary:Infinity;
+      var bv=b.priceElementary!=null?b.priceElementary:Infinity;
+      return av-bv;
+    } else if(CURRENT_SORT==='price-mid'){
+      var av=a.priceMiddle!=null?a.priceMiddle:Infinity;
+      var bv=b.priceMiddle!=null?b.priceMiddle:Infinity;
+      return av-bv;
+    } else if(CURRENT_SORT==='price-high'){
+      var av=a.priceHigh!=null?a.priceHigh:Infinity;
+      var bv=b.priceHigh!=null?b.priceHigh:Infinity;
+      return av-bv;
+    } else if(CURRENT_SORT==='density'){
+      var ac=a.classrooms>0?a.totalStudents/a.classrooms:Infinity;
+      var bc=b.classrooms>0?b.totalStudents/b.classrooms:Infinity;
+      return ac-bc;
+    } else if(CURRENT_SORT==='rating'){
+      return (b.avgRating||0)-(a.avgRating||0);
+    }
+    return a.name.localeCompare(b.name);
+  });
+  renderSchoolGrid(filtered);
+}
+
+
+function starCardBg(avg){
+  if(!avg) return 'linear-gradient(160deg,rgba(26,36,64,.8),rgba(10,14,26,.9))';
+  if(avg>=8) return 'linear-gradient(160deg,rgba(20,60,30,.85),rgba(10,24,14,.9))';
+  if(avg>=6) return 'linear-gradient(160deg,rgba(55,50,8,.85),rgba(20,18,4,.9))';
+  if(avg>=3) return 'linear-gradient(160deg,rgba(60,15,15,.85),rgba(24,8,8,.9))';
+  return 'linear-gradient(160deg,rgba(8,4,4,.95),rgba(4,2,2,.98))';
+}
+function starCardBorder(avg){
+  if(!avg) return 'var(--border)';
+  if(avg>=8) return 'rgba(111,207,151,.45)';
+  if(avg>=6) return 'rgba(230,200,40,.45)';
+  if(avg>=3) return 'rgba(224,112,112,.45)';
+  return 'rgba(180,30,30,.6)';
+}
+function starBadgeCol(avg){
+  if(!avg) return 'var(--gold)';
+  if(avg>=8) return '#6fcf97';
+  if(avg>=6) return '#e6c828';
+  if(avg>=3) return '#e07070';
+  return '#c03030';
+}
+
+function renderSchoolGrid(schools){
+  var grid=document.getElementById('schools-grid');
+  var noEl=document.getElementById('no-schools');
+  if(!schools.length){grid.innerHTML='';noEl.style.display='';return;}
+  noEl.style.display='none';
+  grid.innerHTML=schools.map(function(s){
+    var priceHtml='';
+    if(s.priceElementary!=null) priceHtml+='<span class="price-badge">Elem $'+fmt(s.priceElementary)+'/mo</span>';
+    if(s.priceMiddle!=null) priceHtml+='<span class="price-badge">Mid $'+fmt(s.priceMiddle)+'/mo</span>';
+    if(s.priceHigh!=null) priceHtml+='<span class="price-badge">HS $'+fmt(s.priceHigh)+'/mo</span>';
+    var synTag=s.corpNum?'<div style="position:absolute;top:8px;left:8px;padding:3px 9px;border-radius:2px;font-family:Josefin Sans,sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;font-weight:700;background:rgba(230,140,40,.9);color:#0a0e1a">Syndicate</div>':'';
+    var typeTag='<div style="position:absolute;top:8px;right:8px;padding:3px 9px;border-radius:2px;font-family:Josefin Sans,sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;font-weight:700;background:'+(s.isPublic?'rgba(111,207,151,.85)':'rgba(201,168,76,.85)')+';color:'+(s.isPublic?'#0a2a14':'#0a0e1a')+'">'+(s.isPublic?'Public':'Private')+'</div>';
+    var imgHtml=s.images&&s.images[0]
+      ?'<div style="position:relative"><img src="/api/edu/media/'+esc(s.images[0])+'" alt="'+esc(s.name)+'" loading="lazy" style="width:100%;height:160px;object-fit:cover;display:block">'+typeTag+synTag+'</div>'
+      :'<div style="position:relative"><div class="school-card-img-placeholder">🏫</div>'+typeTag+synTag+'</div>';
+    var ratingHtml=s.avgRating
+      ?'<div class="star-display" style="color:'+_sbc+'">'+s.avgRating+' / 10 <span style="color:var(--muted)">('+s.ratingCount+' ratings)</span></div>'
+      :'<div class="star-display" style="color:var(--muted)">No ratings yet</div>';
+    var grades='Grades '+s.gradeMin+'–'+s.gradeMax;
+    var density=s.classrooms>0&&s.totalStudents>0?Math.round(s.totalStudents/s.classrooms)+' per class':'';
+    var _sbg=starCardBg(s.avgRating);var _sbd=starCardBorder(s.avgRating);var _sbc=starBadgeCol(s.avgRating);
+    return '<div class="school-card" onclick="window.location.href=\'/edu/'+s.id+'\'" style="background:'+_sbg+';border-color:'+_sbd+'">'
+      +imgHtml
+      +'<div class="school-card-body">'
+      +'<div class="school-card-name">'+esc(s.name)+'</div>'
+      +(s.location?'<div class="school-card-loc">&#x1F4CD; '+esc(s.location)+'</div>':'')
+      +'<div style="font-size:.68rem;color:var(--muted);margin-bottom:6px">'+grades+(density?' &bull; '+density:'')+'</div>'
+      +'<div class="school-price-row">'+priceHtml+'</div>'
+      +ratingHtml
+      +'</div></div>';
+  }).join('');
+}
+
+function starsStr(n){var s='';for(var i=1;i<=5;i++)s+=i<=Math.round(n)?'★':'☆';return s;}
+
+// Add School form
+function openAddSchool(){
+  NS_IMAGES=[];NS_VIDEO=null;NS_PDF=null;
+  ['ns-name','ns-location','ns-desc','ns-price-elem','ns-price-mid','ns-price-high','ns-corp-num'].forEach(function(id){document.getElementById(id).value='';});
+  document.getElementById('ns-sqft').value='';
+  document.getElementById('ns-classrooms').value='';
+  document.getElementById('ns-students').value='';
+  document.getElementById('ns-grade-min').value='1';
+  document.getElementById('ns-grade-max').value='12';
+  document.getElementById('ns-char').textContent='0';
+  document.getElementById('ns-img-thumbs').innerHTML='';
+  document.getElementById('ns-video-status').textContent='';
+  document.getElementById('ns-pdf-status').textContent='';
+  document.getElementById('ns-err').style.display='none';
+  document.getElementById('ns-calc-display').textContent='Students per grade: — | Students per classroom: —';
+  document.getElementById('modal-add-school').classList.add('open');
+}
+function closeAddSchool(){document.getElementById('modal-add-school').classList.remove('open');}
+
+function nsCalc(){
+  var students=parseInt(document.getElementById('ns-students').value)||0;
+  var classrooms=parseInt(document.getElementById('ns-classrooms').value)||0;
+  var gmin=parseInt(document.getElementById('ns-grade-min').value)||1;
+  var gmax=parseInt(document.getElementById('ns-grade-max').value)||12;
+  var grades=Math.max(1,gmax-gmin+1);
+  var perGrade=students>0?Math.round(students/grades):0;
+  var perClass=students>0&&classrooms>0?Math.round(students/classrooms):0;
+  document.getElementById('ns-calc-display').textContent=
+    'Grades: '+gmin+'–'+gmax+' ('+grades+' grades)  |  Students per grade: '+(perGrade||'—')+'  |  Students per classroom: '+(perClass||'—');
+}
+
+function nsHandleImages(event){
+  var files=Array.from(event.target.files);
+  var remaining=6-NS_IMAGES.length;
+  files.slice(0,remaining).forEach(function(file){
+    if(file.size>2*1024*1024){alert('"'+file.name+'" exceeds 2 MB.');return;}
+    var reader=new FileReader();
+    reader.onload=function(e){
+      NS_IMAGES.push(e.target.result);
+      var thumbs=document.getElementById('ns-img-thumbs');
+      var img=document.createElement('img');
+      img.src=e.target.result;
+      img.style.cssText='width:70px;height:50px;object-fit:cover;border-radius:3px;border:1px solid var(--border)';
+      thumbs.appendChild(img);
+    };
+    reader.readAsDataURL(file);
+  });
+  event.target.value='';
+}
+
+function nsHandleVideo(event){
+  var file=event.target.files[0];if(!file)return;
+  if(file.size>20*1024*1024){alert('Video exceeds 20 MB.');return;}
+  var reader=new FileReader();
+  reader.onload=function(e){NS_VIDEO=e.target.result;document.getElementById('ns-video-status').textContent='Ready: '+file.name;};
+  reader.readAsDataURL(file);event.target.value='';
+}
+
+function nsHandlePdf(event){
+  var file=event.target.files[0];if(!file)return;
+  if(file.size>10*1024*1024){alert('PDF exceeds 10 MB.');return;}
+  var reader=new FileReader();
+  reader.onload=function(e){NS_PDF=e.target.result;document.getElementById('ns-pdf-status').textContent='Ready: '+file.name;};
+  reader.readAsDataURL(file);event.target.value='';
+}
+
+async function submitSchool(){
+  if(!SESSION){alert('Log in first.');return;}
+  var errEl=document.getElementById('ns-err');errEl.style.display='none';
+  var name=document.getElementById('ns-name').value.trim();
+  if(!name){errEl.textContent='School name required.';errEl.style.display='';return;}
+  var btn=document.getElementById('ns-submit-btn');btn.disabled=true;btn.textContent='Creating…';
+  try{
+    var r=await fetch('/api/edu/create-school',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        residentId:SESSION.resId,password:SESSION.password,
+        name:name,
+        location:document.getElementById('ns-location').value.trim(),
+        sqft:parseInt(document.getElementById('ns-sqft').value)||0,
+        classrooms:parseInt(document.getElementById('ns-classrooms').value)||0,
+        totalStudents:parseInt(document.getElementById('ns-students').value)||0,
+        gradeMin:parseInt(document.getElementById('ns-grade-min').value)||1,
+        gradeMax:parseInt(document.getElementById('ns-grade-max').value)||12,
+        description:document.getElementById('ns-desc').value.trim(),
+        isPublic:document.getElementById('ns-type-public').checked,
+        priceElementary:document.getElementById('ns-price-elem').value||null,
+        priceMiddle:document.getElementById('ns-price-mid').value||null,
+        priceHigh:document.getElementById('ns-price-high').value||null,
+        corpNum:document.getElementById('ns-corp-num').value||null,
+        images:NS_IMAGES,video:NS_VIDEO||'',curriculumPdf:NS_PDF||''
+      })
+    });
+    var d=await r.json();
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';}
+    else{closeAddSchool();loadSchools();}
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;btn.textContent='Create School';
+}
+
+// ── Tabs ─────────────────────────────────────────────────────────────────────
+var EDU_TAB = 'schools';
+function switchEduTab(tab){
+  EDU_TAB = tab;
+  document.getElementById('edu-panel-schools').style.display = tab==='schools' ? '' : 'none';
+  document.getElementById('edu-panel-meetings').style.display = tab==='meetings' ? '' : 'none';
+  var ts = document.getElementById('tab-schools');
+  var tm = document.getElementById('tab-meetings');
+  ts.style.color = tab==='schools' ? 'var(--gold-light)' : 'var(--muted)';
+  ts.style.borderBottom = tab==='schools' ? '2px solid var(--gold)' : '2px solid transparent';
+  tm.style.color = tab==='meetings' ? 'var(--gold-light)' : 'var(--muted)';
+  tm.style.borderBottom = tab==='meetings' ? '2px solid var(--gold)' : '2px solid transparent';
+  if(tab==='meetings'){ loadEduSchedule(); loadEduMeetings(); showMeetingButtons(); }
+}
+
+function showMeetingButtons(){
+  if(!IS_AUTH) return;
+  document.getElementById('add-meeting-btn').style.display='';
+  document.getElementById('edu-schedule-edit-btn').style.display='';
+  document.getElementById('edu-schedule-set-btn').style.display='';
+}
+
+// ── Meetings ─────────────────────────────────────────────────────────────────
+var EDU_MTG_BANNER = null;
+
+async function loadEduSchedule(){
+  try{
+    var d=await fetch('/api/edu/schedule').then(function(r){return r.json();});
+    var bar=document.getElementById('edu-schedule-bar');
+    var empty=document.getElementById('edu-schedule-empty');
+    if(d.time||d.day||d.location){
+      bar.style.display='flex'; empty.style.display='none';
+      var parts=[];
+      if(d.day) parts.push(d.day);
+      if(d.time) parts.push(d.time);
+      if(d.location) parts.push('&#x1F4CD; '+esc(d.location));
+      document.getElementById('edu-schedule-text').innerHTML='&#x1F4C5; Weekly Meeting: '+parts.join(' &bull; ');
+    } else {
+      bar.style.display='none'; empty.style.display='flex';
+    }
+  }catch(e){}
+}
+
+function openEduSchedule(){
+  fetch('/api/edu/schedule').then(function(r){return r.json();}).then(function(d){
+    document.getElementById('esched-day').value=d.day||'';
+    document.getElementById('esched-time').value=d.time||'';
+    document.getElementById('esched-loc').value=d.location||'';
+  }).catch(function(){});
+  document.getElementById('esched-err').style.display='none';
+  document.getElementById('esched-ok').style.display='none';
+  document.getElementById('modal-edu-schedule').classList.add('open');
+}
+
+async function saveEduSchedule(){
+  if(!SESSION) return;
+  var btn=document.getElementById('esched-save-btn');
+  var errEl=document.getElementById('esched-err');
+  var okEl=document.getElementById('esched-ok');
+  errEl.style.display='none'; okEl.style.display='none';
+  btn.disabled=true; btn.textContent='Saving...';
+  try{
+    var r=await fetch('/api/edu/set-schedule',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password,
+        day:document.getElementById('esched-day').value.trim(),
+        time:document.getElementById('esched-time').value.trim(),
+        location:document.getElementById('esched-loc').value.trim()})});
+    var d=await r.json();
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';}
+    else{okEl.textContent='Saved!';okEl.style.display='';setTimeout(function(){document.getElementById('modal-edu-schedule').classList.remove('open');loadEduSchedule();},1200);}
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false; btn.textContent='Save';
+}
+
+async function loadEduMeetings(){
+  var el=document.getElementById('edu-meetings-list');
+  try{
+    var d=await fetch('/api/edu/meetings').then(function(r){return r.json();});
+    var meetings=d.meetings||[];
+    if(!meetings.length){el.innerHTML='<div style="color:var(--muted);font-style:italic;font-size:.82rem;padding:14px;text-align:center">No meetings recorded yet.</div>';return;}
+    el.innerHTML=meetings.map(function(m){
+      var ytId='';
+      if(m.youtubeUrl){var match=m.youtubeUrl.match(/[?&]v=([\w-]+)|youtu\.be\/([\w-]+)/);if(match)ytId=match[1]||match[2];}
+      var html='<div style="border:1px solid var(--border);border-radius:3px;margin-bottom:12px;overflow:hidden">';
+      if(m.bannerImage) html+='<img src="/api/edu/media/'+esc(m.bannerImage)+'" style="width:100%;max-height:200px;object-fit:cover;display:block" onclick="showImg(this.src)" alt="Meeting banner">';
+      html+='<div style="padding:16px">';
+      html+='<div style="font-family:Playfair Display,serif;font-size:1rem;color:var(--gold-light);margin-bottom:4px">'+esc(m.title)+'</div>';
+      html+='<div style="font-size:.7rem;color:var(--muted);margin-bottom:10px">&#x1F4C5; '+(m.date||m.createdAt||'').split(' ')[0]+'</div>';
+      if(m.description) html+='<div style="font-size:.85rem;line-height:1.65;color:var(--cream);white-space:pre-wrap;margin-bottom:12px">'+esc(m.description)+'</div>';
+      if(ytId) html+='<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:3px"><iframe style="position:absolute;top:0;left:0;width:100%;height:100%" src="https://www.youtube.com/embed/'+ytId+'" frameborder="0" allowfullscreen loading="lazy"></iframe></div>';
+      html+='</div></div>';
+      return html;
+    }).join('');
+  }catch(e){el.innerHTML='<div style="color:#e07070;padding:14px">Failed to load meetings.</div>';}
+}
+
+function openEduMeeting(){
+  EDU_MTG_BANNER=null;
+  document.getElementById('emtg-title').value='';
+  document.getElementById('emtg-date').value='';
+  document.getElementById('emtg-desc').value='';
+  document.getElementById('emtg-char').textContent='0';
+  document.getElementById('emtg-yt').value='';
+  document.getElementById('emtg-img-preview').innerHTML='';
+  document.getElementById('emtg-err').style.display='none';
+  document.getElementById('modal-edu-meeting').classList.add('open');
+}
+
+function handleEduMtgImg(event){
+  var file=event.target.files[0];if(!file)return;
+  if(file.size>2*1024*1024){alert('Image exceeds 2 MB.');return;}
+  var reader=new FileReader();
+  reader.onload=function(e){
+    EDU_MTG_BANNER=e.target.result;
+    document.getElementById('emtg-img-preview').innerHTML='<img src="'+e.target.result+'" style="max-width:100%;max-height:150px;border-radius:3px;border:1px solid var(--border)">';
+  };reader.readAsDataURL(file);event.target.value='';
+}
+
+async function submitEduMeeting(){
+  if(!SESSION) return;
+  var errEl=document.getElementById('emtg-err'); errEl.style.display='none';
+  var title=document.getElementById('emtg-title').value.trim();
+  if(!title){errEl.textContent='Title required.';errEl.style.display='';return;}
+  var btn=document.getElementById('emtg-submit-btn');btn.disabled=true;btn.textContent='Adding...';
+  try{
+    var r=await fetch('/api/edu/add-meeting',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password,
+        title:title,meetingDate:document.getElementById('emtg-date').value,
+        description:document.getElementById('emtg-desc').value.trim(),
+        bannerImage:EDU_MTG_BANNER||'',
+        youtubeUrl:document.getElementById('emtg-yt').value.trim()})});
+    var d=await r.json();
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';}
+    else{document.getElementById('modal-edu-meeting').classList.remove('open');loadEduMeetings();}
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;btn.textContent='Add Meeting';
+}
+
+function showImg(src){document.getElementById('img-overlay-src').src=src;document.getElementById('img-overlay').style.display='flex';}
+
+loadSession();
+loadCouncil();
+loadSchools();
+checkAuth();
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

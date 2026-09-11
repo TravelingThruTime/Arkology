@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ark — Investing In Bonds</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,600;1,400&family=Playfair+Display:wght@700;900&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="/static/html2canvas.min.js"></script>
+<script src="/static/qrcode.min.js"></script>
+
+<style>
+:root{
+  --navy:#0a0e1a;--navy-mid:#111827;--navy-light:#1a2440;
+  --gold:#c9a84c;--gold-light:#e2c87a;--gold-dim:rgba(201,168,76,.15);
+  --cream:#f0e8d5;--muted:#6b7a9c;--muted-light:#8892aa;
+  --border:rgba(201,168,76,.22);--border-h:rgba(201,168,76,.55);
+  --err:#c0392b;--ok:#2ecc71;--ok-dim:rgba(46,204,113,.12);
+  --red-dim:rgba(192,57,43,.1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100vh;background:var(--navy);color:var(--cream);font-family:'Spectral',Georgia,serif;font-size:15px;line-height:1.65}
+
+/* Background */
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(ellipse 65% 55% at 8% 12%,rgba(201,168,76,.055),transparent 60%),
+             radial-gradient(ellipse 55% 65% at 94% 88%,rgba(15,35,100,.2),transparent 60%),var(--navy)}
+body::after{content:'';position:fixed;inset:0;z-index:0;opacity:.025;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='104'%3E%3Cpolygon points='60,2 112,30 112,74 60,102 8,74 8,30' fill='none' stroke='%23c9a84c' stroke-width='1'/%3E%3C/svg%3E");
+  background-size:120px 104px}
+
+.page{position:relative;z-index:1;max-width:680px;margin:0 auto;padding:0 16px 80px}
+
+/* Header */
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:22px 0 18px;border-bottom:1px solid var(--border);margin-bottom:0}
+.hdr-left{display:flex;align-items:center;gap:14px}
+.hdr-icon{font-size:1.7rem;color:var(--gold);line-height:1}
+.hdr-title{font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--gold-light)}
+.hdr-sub{font-size:.68rem;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;margin-top:1px}
+.home-link{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-decoration:none;border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:5px 11px;transition:all .2s}
+.home-link:hover{color:var(--gold-light);border-color:var(--border-h)}
+
+/* Steps */
+.step{display:none;padding-top:28px}
+.step.active{display:block}
+
+/* Auth card */
+.auth-card{background:linear-gradient(160deg,rgba(17,24,39,.97),rgba(10,14,26,.98));border:1px solid var(--border);border-radius:5px;padding:38px 36px;max-width:400px;margin:20px auto 0;position:relative}
+.auth-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent);border-radius:5px 5px 0 0}
+.auth-icon{text-align:center;font-size:2.4rem;color:var(--gold);margin-bottom:10px}
+.auth-title{font-family:'Playfair Display',serif;font-size:1.35rem;color:var(--gold-light);text-align:center;margin-bottom:3px}
+.auth-sub{font-size:.68rem;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;text-align:center;margin-bottom:28px}
+
+/* Form fields */
+.f-label{display:block;font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:7px}
+.f-input{width:100%;background:rgba(0,0,0,.35);border:1px solid rgba(201,168,76,.22);border-radius:3px;padding:10px 13px;color:var(--cream);font-family:'Spectral',serif;font-size:15px;outline:none;margin-bottom:16px;transition:border-color .2s}
+.f-input:focus{border-color:var(--border-h)}
+.pin-input{text-align:center;font-family:'Josefin Sans',sans-serif;letter-spacing:.4em;font-size:1.3rem}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;border-radius:3px;cursor:pointer;font-family:'Josefin Sans',sans-serif;font-weight:600;letter-spacing:.14em;text-transform:uppercase;transition:all .2s;font-size:.72rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-primary{background:linear-gradient(135deg,#3a2f0f,var(--gold));color:#080807;padding:13px 28px;width:100%}
+.btn-primary:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
+.btn-ghost{background:none;border:1px solid var(--border);color:var(--muted-light);padding:9px 18px}
+.btn-ghost:hover:not(:disabled){border-color:var(--border-h);color:var(--cream)}
+.btn-buy{background:linear-gradient(135deg,rgba(201,168,76,.2),rgba(201,168,76,.35));border:1px solid var(--gold);color:var(--gold-light);padding:14px 36px;font-size:.8rem;letter-spacing:.2em}
+.btn-buy:hover:not(:disabled){background:linear-gradient(135deg,rgba(201,168,76,.35),rgba(201,168,76,.5));filter:brightness(1.08)}
+.btn-confirm{background:linear-gradient(135deg,rgba(46,204,113,.15),rgba(46,204,113,.28));border:1px solid rgba(46,204,113,.4);color:#6fcf97;padding:12px 28px}
+.btn-confirm:hover:not(:disabled){filter:brightness(1.1)}
+.btn-save{display:inline-flex;align-items:center;gap:7px;padding:10px 20px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted-light);font-family:'Josefin Sans',sans-serif;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.btn-save:hover{border-color:var(--gold);color:var(--gold-light)}
+
+/* Error / ok */
+.err{background:rgba(192,57,43,.1);border:1px solid rgba(192,57,43,.3);border-radius:3px;padding:9px 13px;color:#e07070;font-size:.78rem;margin-bottom:14px;display:none}
+.err.show{display:block}
+.ok{background:var(--ok-dim);border:1px solid rgba(46,204,113,.3);border-radius:3px;padding:9px 13px;color:#6fcf97;font-size:.78rem;margin-bottom:14px;display:none}
+.ok.show{display:block}
+
+/* Spinner */
+.spin{display:none;width:14px;height:14px;border:2px solid rgba(201,168,76,.3);border-top-color:var(--gold);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Amount selector */
+.selector-section{margin-bottom:26px}
+.selector-label{font-family:'Josefin Sans',sans-serif;font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:12px}
+.amt-grid{display:flex;flex-wrap:wrap;gap:8px}
+.amt-btn{background:rgba(0,0,0,.3);border:1px solid rgba(201,168,76,.2);border-radius:3px;padding:9px 14px;color:var(--muted-light);font-family:'Josefin Sans',sans-serif;font-size:.78rem;letter-spacing:.06em;cursor:pointer;transition:all .2s}
+.amt-btn:hover{border-color:var(--border-h);color:var(--cream)}
+.amt-btn.selected{background:var(--gold-dim);border-color:var(--gold);color:var(--gold-light)}
+.term-grid{display:flex;gap:12px}
+.term-btn{flex:1;background:rgba(0,0,0,.3);border:1px solid rgba(201,168,76,.2);border-radius:3px;padding:14px;text-align:center;cursor:pointer;transition:all .2s;font-family:'Josefin Sans',sans-serif}
+.term-btn:hover{border-color:var(--border-h)}
+.term-btn.selected{background:var(--gold-dim);border-color:var(--gold)}
+.term-btn .term-years{font-size:1.4rem;color:var(--gold-light);font-weight:600;display:block}
+.term-btn .term-label{font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:4px;display:block}
+
+/* Rate display */
+.rate-panel{background:rgba(0,0,0,.25);border:1px solid var(--border);border-radius:4px;padding:18px 20px;margin-bottom:22px}
+.rate-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.rate-row:last-child{margin-bottom:0}
+.rate-key{font-size:.72rem;color:var(--muted-light);letter-spacing:.06em}
+.rate-val{font-family:'Josefin Sans',sans-serif;font-size:1rem;color:var(--gold-light);letter-spacing:.04em}
+.rate-val.big{font-size:1.5rem;color:var(--cream)}
+.rate-source{font-size:.64rem;color:var(--muted);font-style:italic;margin-top:6px}
+.rate-loading{font-size:.78rem;color:var(--muted);font-style:italic;display:flex;align-items:center;gap:8px}
+
+/* Payment preview card */
+.payment-preview{background:linear-gradient(135deg,rgba(201,168,76,.06),rgba(201,168,76,.12));border:1px solid rgba(201,168,76,.3);border-radius:4px;padding:20px 22px;margin-bottom:24px}
+.pp-title{font-family:'Josefin Sans',sans-serif;font-size:.65rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:14px}
+.pp-rows{display:flex;flex-direction:column;gap:8px}
+.pp-row{display:flex;justify-content:space-between;font-size:.85rem}
+.pp-row .pk{color:var(--muted-light)}
+.pp-row .pv{color:var(--cream);font-family:'Josefin Sans',sans-serif;letter-spacing:.04em}
+.pp-row .pv.highlight{color:var(--gold-light);font-size:1.1rem}
+.pp-divider{border:none;border-top:1px solid rgba(201,168,76,.15);margin:8px 0}
+
+/* Buy row */
+.buy-row{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:8px}
+
+/* QR / payment step */
+.step-title{font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--gold-light);margin-bottom:6px}
+.step-sub{font-size:.78rem;color:var(--muted);margin-bottom:22px}
+.logged-as{padding:10px 13px;border:1px solid rgba(201,168,76,.18);border-radius:2px;background:rgba(201,168,76,.04);font-size:.82rem;color:var(--cream);margin-bottom:18px}
+.logged-as strong{color:var(--gold-light)}
+.summary-row{display:flex;gap:12px;margin-bottom:18px}
+.scard{flex:1;padding:14px 16px;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:3px}
+.scard-label{font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.scard-val{font-family:'Josefin Sans',sans-serif;font-size:1.15rem;color:var(--gold-light)}
+.scard-note{font-size:.66rem;color:var(--muted);margin-top:3px}
+.qr-wrap{text-align:center;margin:20px 0}
+.qr-label{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.qr-box{display:inline-block;background:#fff;padding:12px;border-radius:4px}
+.addr-text{font-size:.68rem;color:var(--muted);word-break:break-all;max-width:440px;margin:8px auto 0;text-align:center}
+.text-req{font-size:.7rem;color:var(--cream);background:rgba(0,0,0,.4);border:1px solid rgba(201,168,76,.15);border-radius:3px;padding:10px 12px;white-space:pre-wrap;word-break:break-all;line-height:1.6;margin:0;font-family:'Courier New',monospace}
+.copy-btn{background:none;border:1px solid rgba(201,168,76,.3);color:var(--gold-light);font-size:.68rem;padding:5px 12px;border-radius:2px;cursor:pointer;letter-spacing:.06em;margin-top:6px;transition:all .2s}
+.copy-btn:hover{border-color:var(--border-h)}
+.warn-note{background:var(--red-dim);border:1px solid rgba(192,57,43,.25);border-radius:3px;padding:11px 14px;font-size:.74rem;color:#e07070;margin:14px 0;line-height:1.65}
+.btn-row{display:flex;gap:10px;margin-top:16px;align-items:center}
+
+/* Receipt */
+.receipt-box{padding:20px 22px;background:rgba(46,204,113,.06);border:1px solid rgba(46,204,113,.25);border-radius:4px;margin-bottom:22px;line-height:1.8;font-size:.82rem;white-space:pre-wrap;font-family:'Courier New',monospace;color:var(--cream);word-break:break-word}
+.receipt-actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+
+/* Verify status */
+.verify-status{margin-top:10px;padding:9px 14px;background:rgba(201,168,76,.08);border:1px solid rgba(201,168,76,.2);border-radius:3px;font-size:.74rem;color:var(--gold);font-family:monospace;line-height:1.6}
+.verify-status.bad{background:var(--red-dim);border-color:rgba(192,57,43,.4);color:#e07070}
+/* Bond status cards */
+.bond-card{background:linear-gradient(160deg,rgba(17,24,39,.97),rgba(10,14,26,.98));border:1px solid var(--border);border-radius:5px;padding:20px 22px;margin-bottom:14px;position:relative}
+.bond-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);border-radius:5px 5px 0 0}
+.bond-card-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.bond-serial{font-family:'Josefin Sans',sans-serif;font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.bond-badge{font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;padding:3px 10px;border-radius:2px}
+.bond-badge.active{background:var(--ok-dim);border:1px solid rgba(46,204,113,.3);color:#6fcf97}
+.bond-badge.matured{background:var(--gold-dim);border:1px solid rgba(201,168,76,.3);color:var(--gold)}
+.bond-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}
+.bond-field{margin-bottom:2px}
+.bond-fk{font-size:.65rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.bond-fv{font-size:.88rem;color:var(--cream)}
+.bond-fv.hl{color:var(--ok);font-weight:600}
+</style>
+<script>
+// ── QR Code helper (local qrcode.min.js — no CDN, no server required) ───
+function arkQR(container, text, size) {
+  container.innerHTML = '';
+  if (!text) return;
+  var s = size || 220;
+  new QRCode(container, { text: text, width: s, height: s, correctLevel: QRCode.CorrectLevel.M });
+}
+</script>
+</head>
+<body>
+<div class="page">
+
+  <header class="hdr">
+    <div class="hdr-left">
+      <div class="hdr-icon">📈</div>
+      <div>
+        <div class="hdr-title">Investing In Bonds</div>
+        <div class="hdr-sub">Ark Community Bonds</div>
+      </div>
+    </div>
+    <a href="/citizen-portal" class="home-link">← Citizen Portal</a>
+  </header>
+
+  <div style="background:rgba(46,204,113,.08);border:1px solid rgba(46,204,113,.35);border-radius:4px;padding:14px 18px;margin:0 0 18px;line-height:1.7">
+    <p style="font-size:.78rem;color:#2ecc71;margin:0;font-weight:600">Bond investments are in a separate BCH account from the UBI — <span style="text-transform:uppercase">you are not funding the UBI or charity system.</span></p>
+    <p style="font-size:.72rem;color:rgba(46,204,113,.8);margin:6px 0 0;font-weight:400">Your bond payments go to the development council for the construction of hexagons (real estate) and infrastructure. This is where your profits come from, the construction and sale of real estate.</p>
+  </div>
+
+  <!-- ── STEP 1: LOGIN ──────────────────────────────────────────────── -->
+  <div id="step1" class="step active">
+    <div class="auth-card">
+      <div class="auth-icon">🔐</div>
+      <div class="auth-title">Resident Login</div>
+      <div class="auth-sub">Enter your credentials to invest</div>
+      <div id="login-err" class="err"></div>
+      <label class="f-label">Resident Number</label>
+      <input class="f-input" id="b-resnum" type="number" placeholder="e.g. 42" min="1"
+        onkeydown="if(event.key==='Enter')bondLogin()">
+      <label class="f-label">4-Digit PIN</label>
+      <input class="f-input pin-input" id="b-pin" type="tel" inputmode="numeric"
+        maxlength="4" placeholder="••••" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)"
+        onkeydown="if(event.key==='Enter')bondLogin()">
+      <button class="btn btn-primary" id="login-btn" onclick="bondLogin()">
+        <span id="login-label">Continue →</span>
+        <span id="login-spin" class="spin"></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── STEP 2: MENU (Buy or Status) ──────────────────────────── -->
+  <div id="step2" class="step">
+    <div class="auth-card" style="max-width:440px">
+      <div class="auth-icon">⬡</div>
+      <div class="auth-title">Bond Portal</div>
+      <div class="auth-sub">Logged in as <strong id="menu-name" style="color:var(--gold-light)"></strong></div>
+      <div style="display:flex;flex-direction:column;gap:12px;margin-top:8px">
+        <button class="btn btn-primary" onclick="goStep(3); loadRates();">Purchase a Bond →</button>
+        <button class="btn btn-buy" style="width:100%;padding:13px 28px;font-size:.72rem" id="status-btn" onclick="loadBondStatus()">
+          <span id="status-label">Bond Status</span>
+          <span id="status-spin" class="spin"></span>
+        </button>
+        <button class="btn btn-ghost" style="width:100%" onclick="goStep(1)">← Log Out</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── STEP 3: BOND SELECTOR ─────────────────────────────────────── -->
+  <div id="step3" class="step">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;padding-top:4px">
+      <div>
+        <div style="font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--gold-light)">Select Your Bond</div>
+        <div style="font-size:.72rem;color:var(--muted);margin-top:2px">Logged in as <strong id="b-name" style="color:var(--gold-light)"></strong></div>
+      </div>
+      <button class="btn btn-ghost" style="font-size:.66rem;padding:7px 14px" onclick="goStep(2)">← Back</button>
+    </div>
+
+    <!-- Treasury rate panel -->
+    <div class="rate-panel" id="rate-panel">
+      <div class="rate-loading" id="rate-loading"><span class="spin" style="display:inline-block"></span> Fetching live US Treasury rates…</div>
+      <div id="rate-loaded" style="display:none">
+        <div class="rate-row">
+          <span class="rate-key">10-Year US Treasury Yield</span>
+          <span class="rate-val" id="rate-10yr">—</span>
+        </div>
+        <div class="rate-row" style="margin-bottom:2px">
+          <span class="rate-key" style="color:#6fcf97;font-size:.63rem">Bonus vs 10yr Treasury</span>
+          <span class="rate-val" id="bonus-10yr" style="color:#6fcf97;font-weight:700">—</span>
+        </div>
+        <div class="rate-row" style="margin-top:10px">
+          <span class="rate-key">20-Year US Treasury Yield</span>
+          <span class="rate-val" id="rate-20yr">—</span>
+        </div>
+        <div class="rate-row" style="margin-bottom:2px">
+          <span class="rate-key" style="color:#6fcf97;font-size:.63rem">Bonus vs 20yr Treasury</span>
+          <span class="rate-val" id="bonus-20yr" style="color:#6fcf97;font-weight:700">—</span>
+        </div>
+        <div class="rate-source" id="rate-src">Source: FRED / US Federal Reserve · Ark rate fixed at 6.000%</div>
+      </div>
+      <div id="rate-error" style="display:none;font-size:.74rem;color:#e07070">⚠ Could not fetch live rates — using recent estimates.</div>
+    </div>
+
+    <!-- Amount selector -->
+    <div class="selector-section">
+      <div class="selector-label">Bond Amount</div>
+      <div class="amt-grid" id="amt-grid">
+        <button class="amt-btn" onclick="selectAmt(1000)">$1,000</button>
+        <button class="amt-btn" onclick="selectAmt(5000)">$5,000</button>
+        <button class="amt-btn" onclick="selectAmt(10000)" >$10,000</button>
+        <button class="amt-btn" onclick="selectAmt(20000)">$20,000</button>
+        <button class="amt-btn" onclick="selectAmt(50000)">$50,000</button>
+        <button class="amt-btn" onclick="selectAmt(100000)">$100,000</button>
+        <button class="amt-btn" onclick="selectAmt(1000000)">$1,000,000</button>
+      </div>
+    </div>
+
+    <!-- Term selector -->
+    <div class="selector-section">
+      <div class="selector-label">Bond Term</div>
+      <div class="term-grid">
+        <div class="term-btn" id="term-10" onclick="selectTerm(10)">
+          <span class="term-years">10</span>
+          <span class="term-label">Year Bond</span>
+        </div>
+        <div class="term-btn" id="term-20" onclick="selectTerm(20)">
+          <span class="term-years">20</span>
+          <span class="term-label">Year Bond</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Payment preview -->
+    <div class="payment-preview" id="payment-preview" style="display:none">
+      <div class="pp-title">Investment Summary</div>
+      <div class="pp-rows">
+        <div class="pp-row">
+          <span class="pk">Principal</span>
+          <span class="pv" id="pp-principal">—</span>
+        </div>
+        <div class="pp-row">
+          <span class="pk">Term</span>
+          <span class="pv" id="pp-term">—</span>
+        </div>
+        <div class="pp-row">
+          <span class="pk">Ark Rate (Fixed)</span>
+          <span class="pv" style="color:var(--gold-light)">6.000%</span>
+        </div>
+        <div class="pp-row">
+          <span class="pk">US Treasury Rate</span>
+          <span class="pv" id="pp-rate">—</span>
+        </div>
+        <div class="pp-row">
+          <span class="pk" style="color:#6fcf97">Bonus Interest vs. Treasury</span>
+          <span class="pv" id="pp-bonus" style="color:#6fcf97;font-weight:700">—</span>
+        </div>
+        <hr class="pp-divider">
+        <div class="pp-row" style="border-top:1px solid rgba(201,168,76,.15);padding-top:6px;margin-top:4px">
+          <span class="pk" style="font-weight:600;color:var(--gold-light)">Monthly Payment (Amortized)</span>
+          <span class="pv highlight" id="pp-mo-total">—</span>
+        </div>
+        <div class="pp-row">
+          <span class="pk" style="font-weight:600;color:var(--gold-light)">Total Repayment</span>
+          <span class="pv" id="pp-total-repayment" style="color:var(--gold-light);font-weight:600">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="buy-row">
+      <span id="buy-hint" style="font-size:.72rem;color:var(--muted);font-style:italic">Select an amount and term</span>
+      <button class="btn btn-buy" id="buy-btn" onclick="proceedToBuy()" disabled>
+        Buy Bond →
+      </button>
+    </div>
+  </div>
+
+  <!-- ── STEP 4: BCH PAYMENT ────────────────────────────────────────── -->
+  <div id="step4" class="step">
+    <div class="step-title">Bond Payment</div>
+    <div class="step-sub">Send BCH to purchase your bond</div>
+
+    <div class="logged-as">
+      Investing as: <strong id="pay-name"></strong> &nbsp;·&nbsp; Res# <strong id="pay-resnum"></strong>
+    </div>
+
+    <div class="summary-row">
+      <div class="scard">
+        <div class="scard-label">Bond Amount</div>
+        <div class="scard-val" id="pay-amount">—</div>
+        <div class="scard-note" id="pay-term-note">—</div>
+      </div>
+      <div class="scard">
+        <div class="scard-label">BCH Equivalent</div>
+        <div class="scard-val" id="pay-bch">—</div>
+        <div class="scard-note" id="pay-rate-note">Fetching live rate…</div>
+      </div>
+      <div class="scard">
+        <div class="scard-label">Monthly Payment</div>
+        <div class="scard-val" id="pay-monthly">—</div>
+        <div class="scard-note" id="pay-monthly-note">interest + principal</div>
+      </div>
+    </div>
+
+    <div class="qr-wrap">
+      <div class="qr-label">BCH Payment Address</div>
+      <div class="qr-box" id="bond-qr"></div>
+      <div class="addr-text" id="bond-addr"></div>
+    </div>
+
+    <div style="margin-top:14px">
+      <div style="font-size:.68rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px">
+        Payment Request <span style="font-size:.63rem;text-transform:none;letter-spacing:0">(paste into Electron Cash or any BCH wallet)</span>
+      </div>
+      <pre class="text-req" id="bond-text-req"></pre>
+      <button class="copy-btn" id="bond-copy-btn" onclick="bondCopy()">📋 Copy URI</button>
+    </div>
+
+    <div class="warn-note">
+      ⚠ Send <strong id="warn-bch-amt">—</strong> BCH to the address above. After sending, click <em>I Have Sent Payment</em>. Your bond will be issued once the transaction is detected on the blockchain.
+    </div>
+
+    <div id="pay-verify-status" class="verify-status" style="display:none"></div>
+
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="goStep(3)">← Back</button>
+      <button class="btn btn-confirm" id="pay-confirm-btn" onclick="bondConfirmPayment()">
+        <span id="pay-confirm-label">I Have Sent Payment</span>
+        <span id="pay-confirm-spin" class="spin"></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── STEP 5: RECEIPT ────────────────────────────────────────────── -->
+  <div id="step5" class="step">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:22px">
+      <span style="font-size:1.8rem">✅</span>
+      <div>
+        <div style="font-family:'Playfair Display',serif;font-size:1.3rem;color:#6fcf97">Bond Issued Successfully</div>
+        <div style="font-size:.72rem;color:var(--muted);margin-top:2px">Your investment has been recorded</div>
+      </div>
+    </div>
+
+    <!-- Receipt rendered here (also used for JPG capture) -->
+    <div id="bond-receipt-box" class="receipt-box"></div>
+
+    <div class="receipt-actions">
+      <button class="btn-save" onclick="bondSaveTxt()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Save .TXT
+      </button>
+      <button class="btn-save" id="save-jpg-btn" onclick="bondSaveJpg()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        Save JPG
+      </button>
+      <button class="btn btn-ghost" style="margin-left:auto" onclick="window.location.href='/'">Done</button>
+    </div>
+  </div>
+
+  <!-- ── STEP 6: BOND STATUS ───────────────────────────────────────── -->
+  <div id="step6" class="step">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;padding-top:4px">
+      <div>
+        <div style="font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--gold-light)">Your Bonds</div>
+        <div style="font-size:.72rem;color:var(--muted);margin-top:2px">Portfolio for <strong id="status-name" style="color:var(--gold-light)"></strong></div>
+      </div>
+      <button class="btn btn-ghost" style="font-size:.66rem;padding:7px 14px" onclick="goStep(2)">← Back</button>
+    </div>
+
+    <div id="status-err" class="err"></div>
+    <div id="status-none" style="display:none;text-align:center;padding:40px 20px">
+      <div style="font-size:2.4rem;margin-bottom:12px">📭</div>
+      <div style="font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--muted-light);margin-bottom:6px">No Bonds Found</div>
+      <div style="font-size:.78rem;color:var(--muted)">You haven't purchased any bonds yet.</div>
+      <button class="btn btn-buy" style="margin-top:22px" onclick="goStep(3); loadRates();">Purchase Your First Bond →</button>
+    </div>
+
+    <div id="status-summary" style="display:none">
+      <div class="rate-panel" style="margin-bottom:18px">
+        <div class="rate-row"><span class="rate-key">Total Bonds</span><span class="rate-val" id="sum-count">0</span></div>
+        <div class="rate-row"><span class="rate-key">Total Invested</span><span class="rate-val" id="sum-invested">$0</span></div>
+        <div class="rate-row" style="border-top:1px solid rgba(201,168,76,.12);padding-top:8px;margin-top:6px"><span class="rate-key">Monthly Interest</span><span class="rate-val" id="sum-mo-interest">$0</span></div>
+        <div class="rate-row"><span class="rate-key">Monthly Principal</span><span class="rate-val" id="sum-mo-principal">$0</span></div>
+        <div class="rate-row"><span class="rate-key" style="font-weight:600">Monthly Total Payment</span><span class="rate-val highlight" id="sum-monthly" style="color:var(--ok)">$0</span></div>
+        <div class="rate-row" style="border-top:1px solid rgba(201,168,76,.12);padding-top:8px;margin-top:6px"><span class="rate-key">Annual Total Payment</span><span class="rate-val" id="sum-annual">$0</span></div>
+      </div>
+    </div>
+
+    <div id="status-bonds"></div>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+// ═══ STATE ═══════════════════════════════════════════════════════════════════
+const S = {
+  resId: null, resName: '', pin: '',
+  amountUsd: null, years: null,
+  rate10: null, rate20: null,
+  bchAmount: 0, bchRate: 43000,
+  receiptText: '', receiptNum: '',
+};
+
+const BCH_BOND_ADDR = 'bitcoincash:qqd0ywgg5s94lxmxjad7hju3adqy6356nvy6szarp6';
+let bondPayUri = '';
+
+// ═══ STEP NAVIGATION ═════════════════════════════════════════════════════════
+function goStep(n) {
+  document.querySelectorAll('.step').forEach((el,i) => {
+    el.classList.toggle('active', i+1 === n);
+  });
+  window.scrollTo(0,0);
+}
+
+// ═══ HELPERS ═════════════════════════════════════════════════════════════════
+function fmt(n) { return Number(n).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function fmtUsd(n) { return '$' + fmt(n); }
+function showErr(id, msg) { const el=document.getElementById(id); if(el){el.textContent=msg;el.classList.add('show');} }
+function hideErr(id) { const el=document.getElementById(id); if(el) el.classList.remove('show'); }
+function spinOn(btnId, labelId, spinId) {
+  const b=document.getElementById(btnId),l=document.getElementById(labelId),s=document.getElementById(spinId);
+  if(b) b.disabled=true; if(l) l.style.display='none'; if(s) s.style.display='inline-block';
+}
+function spinOff(btnId, labelId, spinId) {
+  const b=document.getElementById(btnId),l=document.getElementById(labelId),s=document.getElementById(spinId);
+  if(b) b.disabled=false; if(l) l.style.display='inline'; if(s) s.style.display='none';
+}
+
+async function fetchBchRate() {
+  try {
+    const r = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin-cash&vs_currencies=usd');
+    const d = await r.json();
+    return d['bitcoin-cash']?.usd || 43000;
+  } catch { return 43000; }
+}
+
+// ═══ STEP 1: LOGIN ═══════════════════════════════════════════════════════════
+async function bondLogin() {
+  hideErr('login-err');
+  const resId = document.getElementById('b-resnum').value.trim();
+  const pin   = document.getElementById('b-pin').value.trim();
+  if (!resId) { showErr('login-err', 'Resident number is required.'); return; }
+  if (!/^\d{4}$/.test(pin)) { showErr('login-err', 'PIN must be exactly 4 digits.'); return; }
+
+  spinOn('login-btn','login-label','login-spin');
+  try {
+    const res = await fetch('/api/bonds/verify-pin', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({resId, pin})
+    });
+    const d = await res.json();
+    if (!d.success) { showErr('login-err', d.error || 'Login failed.'); spinOff('login-btn','login-label','login-spin'); return; }
+    S.resId = d.resId; S.resName = d.name; S.pin = pin;
+    document.getElementById('b-name').textContent = d.name;
+    document.getElementById('menu-name').textContent = d.name;
+    document.getElementById('status-name').textContent = d.name;
+    goStep(2);
+  } catch(e) {
+    showErr('login-err', 'Cannot reach server.');
+  } finally {
+    spinOff('login-btn','login-label','login-spin');
+  }
+}
+
+// ═══ STEP 2: BOND SELECTOR ════════════════════════════════════════════════════
+async function loadRates() {
+  document.getElementById('rate-loading').style.display = 'flex';
+  document.getElementById('rate-loaded').style.display = 'none';
+  document.getElementById('rate-error').style.display = 'none';
+  try {
+    const res = await fetch('/api/bonds/rates');
+    const d = await res.json();
+    S.rate10 = d.rate_10yr;
+    S.rate20 = d.rate_20yr;
+    document.getElementById('rate-10yr').textContent = S.rate10.toFixed(3) + '%';
+    document.getElementById('rate-20yr').textContent = S.rate20.toFixed(3) + '%';
+    const bonus10 = (6 - S.rate10).toFixed(3);
+    const bonus20 = (6 - S.rate20).toFixed(3);
+    document.getElementById('bonus-10yr').textContent = '+' + bonus10 + '%';
+    document.getElementById('bonus-20yr').textContent = '+' + bonus20 + '%';
+    document.getElementById('rate-loading').style.display = 'none';
+    document.getElementById('rate-loaded').style.display = 'block';
+  } catch(e) {
+    S.rate10 = 4.35; S.rate20 = 4.65;
+    document.getElementById('rate-loading').style.display = 'none';
+    document.getElementById('rate-error').style.display = 'block';
+    document.getElementById('rate-error').textContent =
+      `⚠ Could not fetch live rates — using estimates (10yr: ${S.rate10}%, 20yr: ${S.rate20}%).`;
+  }
+  updatePreview();
+}
+
+function selectAmt(amt) {
+  S.amountUsd = amt;
+  document.querySelectorAll('.amt-btn').forEach(b => b.classList.remove('selected'));
+  event.target.classList.add('selected');
+  updatePreview();
+}
+
+function selectTerm(yrs) {
+  S.years = yrs;
+  document.getElementById('term-10').classList.toggle('selected', yrs===10);
+  document.getElementById('term-20').classList.toggle('selected', yrs===20);
+  updatePreview();
+}
+
+function updatePreview() {
+  const preview = document.getElementById('payment-preview');
+  const buyBtn  = document.getElementById('buy-btn');
+  const buyHint = document.getElementById('buy-hint');
+
+  if (!S.amountUsd || !S.years) {
+    preview.style.display = 'none';
+    buyBtn.disabled = true;
+    buyHint.style.display = 'inline';
+    return;
+  }
+  // PMT formula (amortized) at fixed 6% annual = 0.5% monthly
+  const ARK_RATE = 6.0;  // fixed
+  const moRate   = ARK_RATE / 100 / 12;
+  const totalMonths = S.years * 12;
+  // PMT = P * [r(1+r)^n] / [(1+r)^n - 1]
+  const moTotal = S.amountUsd * (moRate * Math.pow(1 + moRate, totalMonths)) /
+                  (Math.pow(1 + moRate, totalMonths) - 1);
+  const totalRepay = moTotal * totalMonths;
+
+  // Bonus interest vs treasury
+  const treasuryRate = S.years === 10 ? (S.rate10 || 4.35) : (S.rate20 || 4.65);
+  const bonusPct = (ARK_RATE - treasuryRate).toFixed(3);
+
+  document.getElementById('pp-principal').textContent = fmtUsd(S.amountUsd);
+  document.getElementById('pp-term').textContent      = S.years + ' Years (' + totalMonths + ' months)';
+  document.getElementById('pp-rate').textContent      = treasuryRate.toFixed(3) + '% / year';
+  document.getElementById('pp-bonus').textContent     = '+' + bonusPct + '%';
+  document.getElementById('pp-mo-total').textContent  = fmtUsd(moTotal) + ' / month';
+  document.getElementById('pp-total-repayment').textContent = fmtUsd(totalRepay);
+
+  preview.style.display = 'block';
+  buyBtn.disabled = false;
+  buyHint.style.display = 'none';
+  S._moTotal = moTotal;
+}
+
+async function proceedToBuy() {
+  if (!S.amountUsd || !S.years) return;
+  const ARK_RATE = 6.0;
+  const moRate = ARK_RATE / 100 / 12;
+  const totalMonths = S.years * 12;
+  const moTotal = S.amountUsd * (moRate * Math.pow(1 + moRate, totalMonths)) /
+                  (Math.pow(1 + moRate, totalMonths) - 1);
+
+  // Fetch live BCH rate
+  document.getElementById('pay-rate-note').textContent = 'Fetching rate…';
+  try {
+    S.bchRate = await fetchBchRate();
+  } catch { S.bchRate = 43000; }
+  S.bchAmount = S.amountUsd / S.bchRate;
+
+  // Populate step 3
+  document.getElementById('pay-name').textContent   = S.resName;
+  document.getElementById('pay-resnum').textContent = S.resId;
+  document.getElementById('pay-amount').textContent = fmtUsd(S.amountUsd);
+  document.getElementById('pay-term-note').textContent = S.years + '-Year Bond @ 6.000% (fixed, amortized)';
+  document.getElementById('pay-bch').textContent    = S.bchAmount.toFixed(5) + ' BCH';
+  document.getElementById('pay-rate-note').textContent = 'Rate: $' + S.bchRate.toLocaleString() + ' USD/BCH';
+  document.getElementById('pay-monthly').textContent = fmtUsd(moTotal);
+  document.getElementById('pay-monthly-note').textContent = 'amortized — interest + principal changes each month';
+  document.getElementById('warn-bch-amt').textContent = S.bchAmount.toFixed(5);
+  document.getElementById('bond-addr').textContent  = BCH_BOND_ADDR;
+
+  // Build BIP21 URI
+  const memo = `ARK-BOND-${S.resId}-${S.amountUsd}-${S.years}YR`;
+  const uri  = BCH_BOND_ADDR
+    + '?amount=' + S.bchAmount.toFixed(8)
+    + '&label=' + encodeURIComponent('Ark Community Bond')
+    + '&message=' + encodeURIComponent(memo);
+  bondPayUri = uri;
+
+  // QR code
+  const qrEl = document.getElementById('bond-qr');
+  qrEl.innerHTML = '';
+  arkQR(qrEl, uri, 220);
+
+  // Text request
+  document.getElementById('bond-text-req').textContent = [
+    '── BOND PAYMENT REQUEST ─────────────────────',
+    'Amount:  ' + S.bchAmount.toFixed(8) + ' BCH',
+    '         (~$' + fmt(S.amountUsd) + ' USD)',
+    'To:      ' + BCH_BOND_ADDR,
+    'Memo:    ' + memo,
+    '',
+    'Payment URI:',
+    uri,
+    '─────────────────────────────────────────────',
+  ].join('\n');
+
+  // Reset verify status
+  const vs = document.getElementById('pay-verify-status');
+  vs.style.display = 'none'; vs.className = 'verify-status';
+
+  goStep(4);
+}
+
+// ═══ STEP 4: CONFIRM PAYMENT ══════════════════════════════════════════════════
+async function bondConfirmPayment() {
+  const vs  = document.getElementById('pay-verify-status');
+  vs.style.display = 'block';
+  vs.className = 'verify-status';
+  vs.textContent = '⟳ Checking blockchain for your transaction…';
+
+  const btn = document.getElementById('pay-confirm-btn');
+  const lbl = document.getElementById('pay-confirm-label');
+  const spn = document.getElementById('pay-confirm-spin');
+  btn.disabled=true; lbl.style.display='none'; spn.style.display='inline-block';
+
+  // Step 1: Verify payment on blockchain FIRST
+  let paymentVerified = false;
+  try {
+    const vRes = await fetch('/verify-bch-payment', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        address: BCH_BOND_ADDR,
+        expected_bch: S.bchAmount,
+        memo: 'ARK-BOND-' + S.resId
+      })
+    });
+    const vData = await vRes.json();
+    if (vData.success && vData.verified) {
+      vs.textContent = '✓ Payment verified on blockchain! Recording bond…';
+      paymentVerified = true;
+    } else if (vData.success && !vData.verified) {
+      vs.className = 'verify-status bad';
+      vs.textContent = '⚠ Payment not yet detected. Wait 1–2 minutes for the network to confirm, then try again.';
+      btn.disabled=false; lbl.style.display='inline'; spn.style.display='none';
+      return;
+    } else {
+      vs.className = 'verify-status bad';
+      vs.textContent = '⚠ Could not verify payment on blockchain. Please ensure you have sent the BCH and try again in a few minutes.';
+      btn.disabled=false; lbl.style.display='inline'; spn.style.display='none';
+      return;
+    }
+  } catch(e) {
+    vs.className = 'verify-status bad';
+    vs.textContent = '⚠ Blockchain check unavailable. Please try again in a moment.';
+    btn.disabled=false; lbl.style.display='inline'; spn.style.display='none';
+    return;
+  }
+
+  if (!paymentVerified) return;
+
+  // Step 2: Record the bond purchase
+  const rate = 6.0;  // Fixed Ark rate
+  try {
+    const res = await fetch('/api/bonds/purchase', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        resId: S.resId, pin: S.pin,
+        amount_usd: S.amountUsd, rate_pct: rate,
+        years: S.years, bch_amount: S.bchAmount, bch_rate: S.bchRate
+      })
+    });
+    const d = await res.json();
+
+    if (d.success) {
+      vs.textContent = '✓ Payment verified! Bond issued.';
+      S.receiptText = d.receipt_text;
+      S.receiptNum  = d.receipt_num;
+      document.getElementById('bond-receipt-box').textContent = d.receipt_text;
+      goStep(5);
+    } else {
+      vs.className = 'verify-status bad';
+      vs.textContent = '⚠ Error: ' + (d.error || 'Could not record bond.');
+      btn.disabled=false; lbl.style.display='inline'; spn.style.display='none';
+    }
+  } catch(e) {
+    vs.className = 'verify-status bad';
+    vs.textContent = '⚠ Cannot reach server: ' + e.message;
+    btn.disabled=false; lbl.style.display='inline'; spn.style.display='none';
+  }
+}
+
+// ═══ BOND STATUS ═════════════════════════════════════════════════════════════
+async function loadBondStatus() {
+  const btn = document.getElementById('status-btn');
+  const lbl = document.getElementById('status-label');
+  const spn = document.getElementById('status-spin');
+  btn.disabled=true; lbl.style.display='none'; spn.style.display='inline-block';
+  hideErr('status-err');
+
+  try {
+    const res = await fetch('/api/bonds/status', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({resId: S.resId, pin: S.pin})
+    });
+    const d = await res.json();
+    if (!d.success) { showErr('status-err', d.error || 'Could not load bonds.'); goStep(6); return; }
+
+    const bonds = d.bonds || [];
+    const container = document.getElementById('status-bonds');
+    const noneEl    = document.getElementById('status-none');
+    const summaryEl = document.getElementById('status-summary');
+    container.innerHTML = '';
+
+    if (bonds.length === 0) {
+      noneEl.style.display = 'block';
+      summaryEl.style.display = 'none';
+    } else {
+      noneEl.style.display = 'none';
+      summaryEl.style.display = 'block';
+
+      let totalInvested = 0, totalMoInterest = 0, totalMoPrincipal = 0, totalMonthly = 0, totalAnnual = 0;
+      bonds.forEach(b => {
+        totalInvested    += b.amount_usd;
+        totalMoInterest  += b.interest_monthly;
+        totalMoPrincipal += b.principal_monthly;
+        totalMonthly     += b.payment_monthly;
+        totalAnnual      += b.payment_yearly || (b.payment_monthly * 12);
+      });
+      document.getElementById('sum-count').textContent = bonds.length;
+      document.getElementById('sum-invested').textContent = fmtUsd(totalInvested);
+      document.getElementById('sum-mo-interest').textContent = fmtUsd(totalMoInterest);
+      document.getElementById('sum-mo-principal').textContent = fmtUsd(totalMoPrincipal);
+      document.getElementById('sum-monthly').textContent = fmtUsd(totalMonthly);
+      document.getElementById('sum-annual').textContent = fmtUsd(totalAnnual);
+
+      bonds.forEach(b => {
+        const isActive = b.outstanding === 1;
+        const badge = isActive
+          ? '<span class="bond-badge active">Active</span>'
+          : '<span class="bond-badge matured">Matured</span>';
+        const card = document.createElement('div');
+        card.className = 'bond-card';
+        card.innerHTML = `
+          <div class="bond-card-hdr">
+            <span class="bond-serial">Bond #${b.serial}</span>
+            ${badge}
+          </div>
+          <div class="bond-grid">
+            <div class="bond-field"><div class="bond-fk">Principal</div><div class="bond-fv">${fmtUsd(b.amount_usd)}</div></div>
+            <div class="bond-field"><div class="bond-fk">Interest Rate</div><div class="bond-fv">${b.rate_pct.toFixed(3)}%</div></div>
+            <div class="bond-field"><div class="bond-fk">Term</div><div class="bond-fv">${b.years} Years</div></div>
+            <div class="bond-field"><div class="bond-fk">Monthly Interest</div><div class="bond-fv">${fmtUsd(b.interest_monthly)}</div></div>
+            <div class="bond-field"><div class="bond-fk">Monthly Principal</div><div class="bond-fv">${fmtUsd(b.principal_monthly)}</div></div>
+            <div class="bond-field"><div class="bond-fk">Monthly Total</div><div class="bond-fv hl">${fmtUsd(b.payment_monthly)}</div></div>
+            <div class="bond-field"><div class="bond-fk">Annual Total</div><div class="bond-fv">${fmtUsd(b.payment_yearly || b.payment_monthly * 12)}</div></div>
+            <div class="bond-field"><div class="bond-fk">Total Interest %</div><div class="bond-fv">${b.total_interest_pct.toFixed(2)}%</div></div>
+            <div class="bond-field"><div class="bond-fk">Date Issued</div><div class="bond-fv">${b.date_issued || '—'}</div></div>
+            <div class="bond-field"><div class="bond-fk">Maturity Date</div><div class="bond-fv">${b.date_maturity || '—'}</div></div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+    goStep(6);
+  } catch(e) {
+    showErr('status-err', 'Cannot reach server: ' + e.message);
+    goStep(6);
+  } finally {
+    btn.disabled=false; lbl.style.display='inline'; spn.style.display='none';
+  }
+}
+
+// ═══ STEP 5: RECEIPT ══════════════════════════════════════════════════════════
+function bondSaveTxt() {
+  const blob = new Blob([S.receiptText], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'bond_' + S.receiptNum + '.txt';
+  a.click();
+}
+
+async function bondSaveJpg() {
+  const el = document.getElementById('bond-receipt-box');
+  const btn = document.getElementById('save-jpg-btn');
+  btn.textContent = 'Saving…'; btn.disabled=true;
+  try {
+    const canvas = await html2canvas(el, {
+      backgroundColor: '#0a1510',
+      scale: 2, useCORS: true, allowTaint: true, logging: false,
+      windowWidth: document.documentElement.scrollWidth,
+      windowHeight: document.documentElement.scrollHeight,
+    });
+    const link = document.createElement('a');
+    link.download = 'bond_' + S.receiptNum + '.jpg';
+    link.href = canvas.toDataURL('image/jpeg', 0.92);
+    link.click();
+  } catch(e) {
+    alert('Could not save image. Try right-clicking and choosing Save As…');
+  } finally {
+    btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> Save JPG';
+    btn.disabled = false;
+  }
+}
+
+// ═══ AUTO-LOGIN FROM CITIZEN PORTAL SESSION ═══════════════════════════════════
+(function initPortalSession() {
+  try {
+    const raw = ArkSession.getItem('ark_portal_session');
+    if (!raw) return;
+    const sess = JSON.parse(raw);
+    if (!sess || !sess.resId || !sess.password) return;
+    // Use password directly (citizen portal uses password not PIN)
+    // We'll skip step 1 and init state from session, go to step 2 menu
+    S.resId   = sess.resId;
+    S.resName = sess.name || ('Resident #' + sess.resId);
+    S.pin     = sess.password;  // reuse field for auth
+    S._usePortalAuth = true;
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('b-name')      && (document.getElementById('b-name').textContent = S.resName);
+      document.getElementById('menu-name')   && (document.getElementById('menu-name').textContent = S.resName);
+      document.getElementById('status-name') && (document.getElementById('status-name').textContent = S.resName);
+      goStep(2);
+    });
+  } catch(e) {}
+})();
+
+// ═══ COPY ═════════════════════════════════════════════════════════════════════
+function bondCopy() {
+  const btn  = document.getElementById('bond-copy-btn');
+  if (!btn || !bondPayUri) return;
+  const text = bondPayUri;
+  const ok = () => { btn.textContent='✓ Copied!'; btn.style.color='#6fcf97'; setTimeout(()=>{btn.textContent='📋 Copy URI';btn.style.color='';},2000); };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(ok).catch(()=>fbCopy(text,ok));
+  } else { fbCopy(text, ok); }
+}
+function fbCopy(text, cb) {
+  const ta = document.createElement('textarea');
+  ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0,99999);
+  try { document.execCommand('copy'); cb(); } catch(e){}
+  document.body.removeChild(ta);
+}
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ark — Arkology</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0a0e1a;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#e8dcc8;--muted:#7a8099;--border:rgba(201,168,76,.2)}
+body{background:var(--navy);color:var(--cream);font-family:'Spectral',serif;min-height:100vh;padding-bottom:60px}
+
+.page-header{background:linear-gradient(180deg,rgba(17,24,39,.98),rgba(10,14,26,.95));border-bottom:1px solid var(--border);padding:14px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+
+.share-btn{padding:6px 12px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.share-btn:hover{border-color:var(--gold);color:var(--gold-light)}
+.share-btn.copied{border-color:var(--green);color:var(--green)}
+.back-btn{padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-size:.7rem;letter-spacing:.15em;text-transform:uppercase;text-decoration:none;font-family:'Josefin Sans',sans-serif;transition:all .2s}
+.back-btn:hover{border-color:var(--gold);color:var(--gold-light)}
+.edit-btn{padding:7px 14px;background:transparent;border:1px solid rgba(201,168,76,.4);border-radius:2px;color:var(--gold);font-size:.7rem;letter-spacing:.15em;text-transform:uppercase;font-family:'Josefin Sans',sans-serif;cursor:pointer;transition:all .2s}
+.edit-btn:hover{background:rgba(201,168,76,.08);border-color:var(--gold)}
+.section-label{font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.content{max-width:820px;margin:0 auto;padding:32px 18px}
+
+/* Hero banner */
+.hero{position:relative;width:100%;height:320px;background:rgba(201,168,76,.05);overflow:hidden;border-radius:4px;margin-bottom:28px}
+.hero img{width:100%;height:100%;object-fit:cover}
+.hero-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:5rem}
+.hero-profile{width:80px;height:80px;border-radius:50%;border:3px solid var(--gold);object-fit:cover;background:rgba(10,14,26,.9);display:flex;align-items:center;justify-content:center;font-size:2rem;box-shadow:0 4px 20px rgba(0,0,0,.6);flex-shrink:0}
+
+/* Stats row */
+.stats-row{display:flex;gap:16px;flex-wrap:wrap;margin:42px 0 28px}
+.stat-box{padding:14px 18px;border:1px solid var(--border);border-radius:3px;background:rgba(201,168,76,.03);flex:1;min-width:120px}
+.stat-label{font-family:'Josefin Sans',sans-serif;font-size:.46rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.stat-val{font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--gold-light)}
+
+/* Gallery */
+.gallery{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:28px}
+.gallery img{height:140px;border-radius:3px;object-fit:cover;cursor:zoom-in;border:1px solid var(--border);flex:1;min-width:140px;max-width:240px}
+
+/* Lightbox */
+#lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:9999;align-items:center;justify-content:center;cursor:zoom-out}
+#lightbox.open{display:flex}
+#lightbox img{max-width:92vw;max-height:92vh;border-radius:4px}
+
+/* PDF / links */
+.resource-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px}
+.resource-btn{padding:9px 16px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.56rem;letter-spacing:.12em;text-transform:uppercase;text-decoration:none;cursor:pointer;transition:all .2s}
+.resource-btn:hover{border-color:var(--gold);color:var(--gold-light)}
+
+/* Map embed */
+#mini-map{width:100%;height:260px;border-radius:3px;border:1px solid var(--border);margin-bottom:28px}
+</style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+
+<div class="page-header">
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <a href="/ark-map" class="back-btn">← Ark Map</a>
+    <button class="share-btn" id="share-btn" onclick="shareCurrentUrl()">&#128279; Share</button>
+    <button class="edit-btn" id="edit-btn" onclick="openEdit()">✏ Edit Ark</button>
+    <button id="delete-btn" style="display:none;padding:7px 14px;background:transparent;border:1px solid rgba(224,112,112,.4);border-radius:2px;color:#e07070;font-family:'Josefin Sans',sans-serif;font-size:.7rem;letter-spacing:.15em;text-transform:uppercase;cursor:pointer;transition:all .2s" onclick="openArkDelete()">&#128465; Delete Ark</button>
+  </div>
+  <div style="font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light)" id="page-title">Loading…</div>
+</div>
+
+<div class="content" id="main-content">
+  <div style="text-align:center;padding:80px;color:var(--muted);font-style:italic">Loading…</div>
+</div>
+
+<div id="lightbox" onclick="this.classList.remove('open')"><img id="lb-img"></div>
+
+<!-- AUTH MODAL -->
+<div id="auth-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:2000;align-items:center;justify-content:center">
+  <div style="background:linear-gradient(160deg,rgba(26,36,64,.98),rgba(17,24,39,.99));border:1px solid rgba(201,168,76,.3);border-radius:4px;padding:32px 28px;max-width:360px;width:90%">
+    <div style="font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:6px">Edit Ark</div>
+    <div style="font-size:.82rem;color:var(--muted);margin-bottom:20px">Enter your Resident # and password to edit this Ark.</div>
+    <div style="margin-bottom:12px">
+      <label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Resident #</label>
+      <input id="auth-res-num" type="number" placeholder="e.g. 15" style="width:100%;background:rgba(10,14,26,.8);border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none;box-sizing:border-box">
+    </div>
+    <div style="margin-bottom:20px">
+      <label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Password</label>
+      <input id="auth-password" type="password" placeholder="Your portal password" style="width:100%;background:rgba(10,14,26,.8);border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none;box-sizing:border-box" onkeydown="if(event.key==='Enter')submitAuth()">
+    </div>
+    <div id="auth-err" style="display:none;padding:8px 12px;border:1px solid rgba(192,57,43,.4);border-radius:2px;color:#e07070;font-size:.78rem;margin-bottom:12px"></div>
+    <div style="display:flex;gap:10px">
+      <button onclick="submitAuth()" style="flex:1;padding:10px;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a;border:none;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.58rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">Verify &amp; Edit</button>
+      <button onclick="closeAuth()" style="padding:10px 16px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="modal-bg" id="modal-edit" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:4000;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto">
+  <div style="background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid rgba(201,168,76,.2);border-radius:6px;width:100%;max-width:640px;padding:28px 24px;margin:auto">
+    <h2 style="font-family:'Playfair Display',serif;font-size:1.05rem;color:var(--gold-light);margin-bottom:18px">✏ Edit Your Ark</h2>
+
+    <div style="margin-bottom:13px">
+      <label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Status</label>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="edit-status-btn" data-val="Planning" onclick="setEditStatus('Planning')" style="flex:1;padding:9px 6px;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.56rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;border:2px solid var(--border);background:transparent;color:var(--muted);transition:all .2s">📋 Planning</button>
+        <button type="button" class="edit-status-btn" data-val="Building" onclick="setEditStatus('Building')" style="flex:1;padding:9px 6px;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.56rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;border:2px solid var(--border);background:transparent;color:var(--muted);transition:all .2s">🏗️ Building</button>
+        <button type="button" class="edit-status-btn" data-val="Complete" onclick="setEditStatus('Complete')" style="flex:1;padding:9px 6px;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.56rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;border:2px solid var(--border);background:transparent;color:var(--muted);transition:all .2s">✅ Complete</button>
+      </div>
+    </div>
+
+    <div style="margin-bottom:13px"><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Ark Name</label><input id="e-name" maxlength="120" style="width:100%;background:rgba(10,14,26,.8);border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none"></div>
+
+    <div style="display:grid;grid-template-columns:1fr 90px;gap:10px;margin-bottom:13px">
+      <div><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Population</label><input type="number" id="e-pop" style="width:100%;background:rgba(10,14,26,.8);border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none"></div>
+      <div><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Year</label><input type="number" id="e-pop-year" style="width:100%;background:rgba(10,14,26,.8);border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none"></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 90px;gap:10px;margin-bottom:13px">
+      <div><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">GDP / Capita ($)</label><input type="number" id="e-gdp" style="width:100%;background:rgba(10,14,26,.8);border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none"></div>
+      <div><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Year</label><input type="number" id="e-gdp-year" style="width:100%;background:rgba(10,14,26,.8);border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none"></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px">
+      <div><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Year Established</label><input type="number" id="e-est" style="width:100%;background:rgba(10,14,26,.8);border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none"></div>
+      <div><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Land Area (acres)</label><input type="number" id="e-area" step="0.01" style="width:100%;background:rgba(10,14,26,.8);border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none"></div>
+    </div>
+
+    <div style="margin-bottom:13px"><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Website</label><input type="url" id="e-website" style="width:100%;background:rgba(10,14,26,.8);border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none"></div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px">
+      <div><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Phone</label><input type="tel" id="e-phone" style="width:100%;background:rgba(10,14,26,.8);border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none"></div>
+      <div><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Email</label><input type="email" id="e-email" style="width:100%;background:rgba(10,14,26,.8);border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none"></div>
+    </div>
+
+    <div style="margin-bottom:13px"><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Twitter / X</label><input type="text" id="e-twitter" maxlength="80" style="width:100%;background:rgba(10,14,26,.8);border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none"></div>
+
+    <div style="margin-bottom:13px">
+      <label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Bio (max 1200 characters)</label>
+      <textarea id="e-bio" rows="5" maxlength="1200" oninput="document.getElementById('e-bio-char').textContent=this.value.length" style="width:100%;background:rgba(10,14,26,.8);border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none;resize:vertical"></textarea>
+      <div style="text-align:right;font-size:.55rem;color:var(--muted)"><span id="e-bio-char">0</span> / 1200</div>
+    </div>
+
+    <div style="margin-bottom:13px">
+      <label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">New Profile Picture (leave blank to keep current)</label>
+      <input type="file" id="e-profile-input" accept="image/jpeg,image/jpg,image/png" style="display:none" onchange="handleEditProfile(event)">
+      <button type="button" onclick="document.getElementById('e-profile-input').click()" style="padding:7px 12px;background:transparent;border:1px solid rgba(201,168,76,.2);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">+ Replace Profile Pic</button>
+      <div id="e-profile-preview" style="margin-top:6px"></div>
+    </div>
+
+    <div style="margin-bottom:13px">
+      <label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Add More Gallery Images (appends to existing, max 6 total)</label>
+      <input type="file" id="e-imgs-input" accept="image/jpeg,image/jpg,image/png" multiple style="display:none" onchange="handleEditImages(event)">
+      <button type="button" onclick="document.getElementById('e-imgs-input').click()" style="padding:7px 12px;background:transparent;border:1px solid rgba(201,168,76,.2);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">+ Add Images</button>
+      <div id="e-imgs-thumbs" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
+    </div>
+
+    <div style="margin-bottom:13px">
+      <label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Replace Video (MP4, 20 MB max)</label>
+      <input type="file" id="e-vid-input" accept="video/mp4" style="display:none" onchange="handleEditVideo(event)">
+      <button type="button" onclick="document.getElementById('e-vid-input').click()" style="padding:7px 12px;background:transparent;border:1px solid rgba(201,168,76,.2);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">+ Replace Video</button>
+      <div id="e-vid-status" style="font-size:.72rem;color:var(--muted);margin-top:4px"></div>
+    </div>
+
+    <div style="margin-bottom:20px">
+      <label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Replace Brochure PDF (10 MB max)</label>
+      <input type="file" id="e-pdf-input" accept="application/pdf" style="display:none" onchange="handleEditPdf(event)">
+      <button type="button" onclick="document.getElementById('e-pdf-input').click()" style="padding:7px 12px;background:transparent;border:1px solid rgba(201,168,76,.2);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">+ Replace PDF</button>
+      <div id="e-pdf-status" style="font-size:.72rem;color:var(--muted);margin-top:4px"></div>
+    </div>
+
+    <div id="e-err" style="display:none;padding:9px 12px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.8rem;margin-bottom:10px"></div>
+    <div id="e-ok"  style="display:none;padding:9px 12px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:#6fcf97;font-size:.8rem;margin-bottom:10px"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button type="button" onclick="document.getElementById('modal-edit').style.display='none'" style="padding:10px 18px;background:transparent;border:1px solid rgba(201,168,76,.2);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;cursor:pointer">Cancel</button>
+      <button type="button" id="e-submit-btn" onclick="submitEdit()" style="padding:10px 18px;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a;border:none;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;cursor:pointer">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete confirm modal -->
+<div id="modal-ark-delete" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9000;align-items:center;justify-content:center">
+  <div style="background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid rgba(224,112,112,.3);border-radius:5px;width:100%;max-width:420px;padding:28px 24px;margin:16px">
+    <div style="font-family:'Playfair Display',serif;font-size:1.05rem;color:#e07070;margin-bottom:10px">&#9888; Delete Ark Location</div>
+    <p style="font-size:.8rem;color:var(--muted);margin-bottom:16px">This will permanently delete <strong id="ark-del-name" style="color:var(--cream)"></strong> from the map. This cannot be undone.</p>
+    <div style="margin-bottom:14px">
+      <label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:#e07070;margin-bottom:6px">Type <strong>delete</strong> to confirm</label>
+      <input id="ark-del-input" placeholder='Type "delete" here' style="width:100%;background:rgba(10,14,26,.8);border:1px solid rgba(224,112,112,.3);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none">
+    </div>
+    <div id="ark-del-err" style="display:none;padding:7px 10px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.78rem;margin-bottom:10px"></div>
+    <div style="display:flex;gap:10px">
+      <button style="flex:1;padding:9px;background:transparent;border:1px solid rgba(255,255,255,.15);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer" onclick="document.getElementById('modal-ark-delete').style.display='none'">Cancel</button>
+      <button id="ark-del-btn" style="flex:1;padding:9px;background:linear-gradient(135deg,#c03030,#e07070);color:#fff;border:none;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer" onclick="confirmArkDelete()">Permanently Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var ARK_ID   = parseInt(location.pathname.split('/').pop()) || 0;
+var SESSION  = null;
+var EDIT_PROFILE = null;
+var EDIT_IMAGES  = [];
+var EDIT_VIDEO   = null;
+var EDIT_PDF     = null;
+var EDIT_STATUS  = 'Planning';
+var ARK_DATA     = null;
+
+function esc(s){return arkEscapeHtml(s);}
+function fmt(n){if(!n&&n!==0)return '—';return Number(n).toLocaleString('en-US');}
+function fmtMoney(n){if(!n&&n!==0)return '—';return '$'+Number(n).toLocaleString('en-US');}
+function showImg(src){document.getElementById('lb-img').src=src;document.getElementById('lightbox').classList.add('open');}
+
+function loadSession(){
+  try{var r=ArkSession.getItem('ark_portal_session');if(r)SESSION=JSON.parse(r);}catch(e){}
+}
+
+// ── Edit status buttons ───────────────────────────────────────────────────────
+var EDIT_STATUS_COLORS={
+  'Planning':{border:'rgba(201,168,76,.5)',bg:'rgba(201,168,76,.12)',color:'var(--gold-light)'},
+  'Building':{border:'rgba(111,207,151,.5)',bg:'rgba(111,207,151,.08)',color:'#6fcf97'},
+  'Complete':{border:'rgba(100,160,255,.5)',bg:'rgba(100,160,255,.07)',color:'#7ab4ff'},
+};
+function setEditStatus(val){
+  EDIT_STATUS=val;
+  document.querySelectorAll('.edit-status-btn').forEach(function(b){
+    var isActive=b.dataset.val===val;
+    var c=EDIT_STATUS_COLORS[b.dataset.val]||EDIT_STATUS_COLORS['Planning'];
+    b.style.border=isActive?'2px solid '+c.border:'2px solid rgba(201,168,76,.15)';
+    b.style.background=isActive?c.bg:'transparent';
+    b.style.color=isActive?c.color:'var(--muted)';
+  });
+}
+
+// ── Load page ─────────────────────────────────────────────────────────────────
+async function load(){
+  if(!ARK_ID){
+    document.getElementById('main-content').innerHTML='<div style="color:#e07070;padding:40px;text-align:center">Invalid Ark ID.</div>';
+    return;
+  }
+  loadSession();
+  try{
+    var d=await fetch('/api/ark/'+ARK_ID).then(function(r){return r.json();});
+    if(d.error){
+      document.getElementById('main-content').innerHTML='<div style="color:#e07070;padding:40px;text-align:center">Ark not found.</div>';
+      return;
+    }
+    ARK_DATA=d;
+    document.getElementById('page-title').textContent=d.name;
+    document.title=d.name+' — Ark';
+    // Delete button only shown to creator or hexarchy (requires auth at time of use)
+    if(SESSION && SESSION.resId){
+      var isCreator = d.createdBy && parseInt(SESSION.resId)===parseInt(d.createdBy);
+      if(isCreator){
+        document.getElementById('delete-btn').style.display='inline-block';
+      } else {
+        fetch('/api/hexarchy-check',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password})
+        }).then(function(r){return r.json();}).then(function(hd){
+          if(hd.isHexarchy){
+            document.getElementById('delete-btn').style.display='inline-block';
+          }
+        }).catch(function(){});
+      }
+    }
+    render(d);
+  }catch(e){
+    document.getElementById('main-content').innerHTML='<div style="color:#e07070;padding:40px;text-align:center">Failed to load.</div>';
+  }
+}
+
+// ── Auth modal — shown before edit ────────────────────────────────────────────
+function openEdit(){
+  // If already verified in this session, go straight to edit
+  if(SESSION && SESSION.resId){
+    openEditModal();
+    return;
+  }
+  var m = document.getElementById('auth-modal');
+  m.style.display = 'flex';
+  setTimeout(function(){ document.getElementById('auth-res-num').focus(); }, 50);
+}
+function closeAuth(){
+  document.getElementById('auth-modal').style.display = 'none';
+  document.getElementById('auth-err').style.display = 'none';
+  document.getElementById('auth-res-num').value = '';
+  document.getElementById('auth-password').value = '';
+}
+async function submitAuth(){
+  var resNum = parseInt(document.getElementById('auth-res-num').value);
+  var pw     = document.getElementById('auth-password').value.trim();
+  var errEl  = document.getElementById('auth-err');
+  errEl.style.display = 'none';
+  if(!resNum || !pw){ errEl.textContent='Please enter your Resident # and password.'; errEl.style.display=''; return; }
+  try{
+    var d = await fetch('/api/resident-summary',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:resNum,password:pw})}).then(function(r){return r.json();});
+    if(d.error){ errEl.textContent='Invalid Resident # or password.'; errEl.style.display=''; return; }
+    // Check ownership: must be the creator or hexarchy
+    var isCreator = ARK_DATA && ARK_DATA.createdBy && parseInt(resNum)===parseInt(ARK_DATA.createdBy);
+    var isHex = d.isHexarchy;
+    if(!isCreator && !isHex){
+      errEl.textContent='Only the Ark creator or Hexarchy members can edit this Ark.';
+      errEl.style.display=''; return;
+    }
+    // Store temporary session and proceed
+    SESSION = {resId: resNum, password: pw, name: d.name || ''};
+    closeAuth();
+    openEditModal();
+  }catch(e){ errEl.textContent='Connection error. Try again.'; errEl.style.display=''; }
+}
+function openEditModal(){
+  if(!ARK_DATA) return;
+  var d=ARK_DATA;
+  EDIT_PROFILE=null; EDIT_IMAGES=[]; EDIT_VIDEO=null; EDIT_PDF=null;
+  EDIT_STATUS=d.status||'Planning';
+  setEditStatus(EDIT_STATUS);
+  document.getElementById('e-name').value=d.name||'';
+  document.getElementById('e-pop').value=d.population||'';
+  document.getElementById('e-pop-year').value=d.populationYear||'';
+  document.getElementById('e-gdp').value=d.gdpPerCapita||'';
+  document.getElementById('e-gdp-year').value=d.gdpYear||'';
+  document.getElementById('e-est').value=d.yearEstablished||'';
+  document.getElementById('e-area').value=d.landArea||'';
+  document.getElementById('e-website').value=d.website||'';
+  document.getElementById('e-phone').value=d.phone||'';
+  document.getElementById('e-email').value=d.email||'';
+  document.getElementById('e-twitter').value=d.twitter||'';
+  document.getElementById('e-bio').value=d.bio||'';
+  document.getElementById('e-bio-char').textContent=(d.bio||'').length;
+  document.getElementById('e-profile-preview').innerHTML=d.profilePic
+    ?'<img src="/api/ark/media/'+esc(d.profilePic)+'" style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);margin-top:4px">':'';
+  document.getElementById('e-imgs-thumbs').innerHTML='';
+  document.getElementById('e-vid-status').textContent=d.video?'Current: '+d.video:'';
+  document.getElementById('e-pdf-status').textContent=d.brochurePdf?'Current: '+d.brochurePdf:'';
+  document.getElementById('e-err').style.display='none';
+  document.getElementById('e-ok').style.display='none';
+  document.getElementById('e-submit-btn').disabled=false;
+  document.getElementById('e-submit-btn').textContent='Save Changes';
+  document.getElementById('modal-edit').style.display='flex';
+}
+
+// ── Edit file handlers ────────────────────────────────────────────────────────
+function handleEditProfile(event){
+  var file=event.target.files[0]; event.target.value='';
+  if(!file) return;
+  if(file.size>2*1024*1024){alert('Profile picture must be under 2 MB.');return;}
+  var reader=new FileReader();
+  reader.onload=function(e){
+    EDIT_PROFILE=e.target.result;
+    document.getElementById('e-profile-preview').innerHTML='<img src="'+EDIT_PROFILE+'" style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);margin-top:4px">';
+  };
+  reader.readAsDataURL(file);
+}
+function handleEditImages(event){
+  Array.from(event.target.files).slice(0,6-EDIT_IMAGES.length).forEach(function(file){
+    if(file.size>2*1024*1024){alert(file.name+' exceeds 2 MB.');return;}
+    var reader=new FileReader();
+    reader.onload=function(e){
+      EDIT_IMAGES.push(e.target.result);
+      var img=document.createElement('img');
+      img.src=e.target.result;
+      img.style.cssText='width:58px;height:44px;object-fit:cover;border-radius:2px;border:1px solid rgba(201,168,76,.2)';
+      document.getElementById('e-imgs-thumbs').appendChild(img);
+    };
+    reader.readAsDataURL(file);
+  });
+  event.target.value='';
+}
+function handleEditVideo(event){
+  var file=event.target.files[0]; event.target.value='';
+  if(!file) return;
+  if(file.size>20*1024*1024){alert('Video must be under 20 MB.');return;}
+  var reader=new FileReader();
+  reader.onload=function(e){EDIT_VIDEO=e.target.result;document.getElementById('e-vid-status').textContent='✓ Ready: '+file.name;};
+  reader.readAsDataURL(file);
+}
+function handleEditPdf(event){
+  var file=event.target.files[0]; event.target.value='';
+  if(!file) return;
+  if(file.size>10*1024*1024){alert('PDF must be under 10 MB.');return;}
+  var reader=new FileReader();
+  reader.onload=function(e){EDIT_PDF=e.target.result;document.getElementById('e-pdf-status').textContent='✓ Ready: '+file.name;};
+  reader.readAsDataURL(file);
+}
+
+// ── Submit edit ───────────────────────────────────────────────────────────────
+async function submitEdit(){
+  var errEl=document.getElementById('e-err'); errEl.style.display='none';
+  var okEl=document.getElementById('e-ok');   okEl.style.display='none';
+  var name=document.getElementById('e-name').value.trim();
+  if(!name){errEl.textContent='Name is required.';errEl.style.display='';return;}
+  var btn=document.getElementById('e-submit-btn'); btn.disabled=true; btn.textContent='Saving…';
+  try{
+    var payload={
+      residentId:   SESSION.resId,
+      password:     SESSION.password,
+      arkId:        ARK_ID,
+      status:       EDIT_STATUS,
+      name:         name,
+      population:   document.getElementById('e-pop').value||null,
+      populationYear:document.getElementById('e-pop-year').value||null,
+      gdpPerCapita: document.getElementById('e-gdp').value||null,
+      gdpYear:      document.getElementById('e-gdp-year').value||null,
+      yearEstablished:document.getElementById('e-est').value||null,
+      landArea:     document.getElementById('e-area').value||null,
+      website:      document.getElementById('e-website').value.trim()||'',
+      phone:        document.getElementById('e-phone').value.trim()||'',
+      email:        document.getElementById('e-email').value.trim()||'',
+      twitter:      document.getElementById('e-twitter').value.trim()||'',
+      bio:          document.getElementById('e-bio').value.trim(),
+      profilePic:   EDIT_PROFILE||'KEEP:',
+      images:       EDIT_IMAGES,
+      video:        EDIT_VIDEO||'KEEP:',
+      brochurePdf:  EDIT_PDF||'KEEP:',
+    };
+    var r=await fetch('/api/ark/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    var d=await r.json();
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';btn.disabled=false;btn.textContent='Save Changes';return;}
+    okEl.textContent='✓ Changes saved! Reloading…';okEl.style.display='';
+    setTimeout(function(){window.location.reload();},1200);
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';btn.disabled=false;btn.textContent='Save Changes';}
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function render(d){
+  document.getElementById('page-title').textContent = d.name;
+  document.title = d.name + ' — Ark';
+
+  var html = '';
+
+  // Hero (first gallery image or placeholder)
+  var heroImg = (d.images && d.images[0]) ? d.images[0] : null;
+  html += '<div class="hero">';
+  if(heroImg){
+    html += '<img src="/api/ark/media/'+esc(heroImg)+'" alt="'+esc(d.name)+'">';
+  } else {
+    html += '<div class="hero-placeholder">⬡</div>';
+  }
+  html += '</div>';
+
+  // Profile pic + name row (separate from banner)
+  var profilePicHtml = d.profilePic
+    ? '<img class="hero-profile" src="/api/ark/media/'+esc(d.profilePic)+'" alt="'+esc(d.name)+' logo">'
+    : '<div class="hero-profile" style="display:flex;align-items:center;justify-content:center">⬡</div>';
+  html += '<div style="display:flex;align-items:center;gap:16px;margin:14px 0 6px">';
+  html += profilePicHtml;
+  html += '<div style="flex:1">';
+
+  // Name + coords + status (no padding-left needed now)
+  var _nameBlock = true; // flag to close the wrapping div after name block
+  var statusColors = {'Planning':'#c9a84c','Building':'#6fcf97','Complete':'#7ab4ff'};
+  var statusColor  = statusColors[d.status] || '#c9a84c';
+  var statusIcons  = {'Planning':'📋','Building':'🏗️','Complete':'✅'};
+  html += '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px">';
+  html += '<div style="font-family:\'Playfair Display\',serif;font-size:1.7rem;color:var(--gold-light)">'+esc(d.name)+'</div>';
+  html += '<span style="font-family:\'Josefin Sans\',sans-serif;font-size:.5rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;border:1px solid '+statusColor+';border-radius:2px;padding:4px 10px;color:'+statusColor+'">'+(statusIcons[d.status]||'')+'&nbsp;'+esc(d.status)+'</span>';
+  html += '</div>';
+  if(d.latitude!==null && d.longitude!==null){
+    html += '<div style="font-family:\'Josefin Sans\',sans-serif;font-size:.5rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px">'+d.latitude.toFixed(5)+'° lat &nbsp; '+d.longitude.toFixed(5)+'° lng</div>';
+  }
+  // Contact row
+  var contacts = [];
+  if(d.website) contacts.push('<a href="'+esc(arkSafeWebUrl(d.website))+'" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:none;font-size:.75rem">🌐 '+esc(d.website.replace(/^https?:\/\//,''))+'</a>');
+  if(d.twitter) contacts.push('<a href="https://twitter.com/'+esc(d.twitter.replace(/^@/,''))+'" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:none;font-size:.75rem">✕ '+esc(d.twitter)+'</a>');
+  if(d.email)   contacts.push('<a href="mailto:'+esc(d.email)+'" style="color:var(--gold);text-decoration:none;font-size:.75rem">✉ '+esc(d.email)+'</a>');
+  if(d.phone)   contacts.push('<span style="color:var(--muted);font-size:.75rem">📞 '+esc(d.phone)+'</span>');
+  if(contacts.length) html += '<div style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:4px">'+contacts.join('')+'</div>';
+  html += '</div>'; // close name/status inner div
+  html += '</div>'; // close profile-pic + name row
+
+  // Stats
+  html += '<div class="stats-row">';
+  var stats = [
+    {label:'Population', val: d.population ? fmt(d.population)+(d.populationYear?' ('+d.populationYear+')':'') : '—'},
+    {label:'GDP / Capita', val: d.gdpPerCapita ? fmtMoney(d.gdpPerCapita)+(d.gdpYear?' ('+d.gdpYear+')':'') : '—'},
+    {label:'Established', val: d.yearEstablished ? String(d.yearEstablished) : '—'},
+    {label:'Land Area', val: d.landArea ? fmt(d.landArea)+' acres' : '—'},
+  ];
+  stats.forEach(function(s){
+    html += '<div class="stat-box"><div class="stat-label">'+esc(s.label)+'</div><div class="stat-val">'+esc(s.val)+'</div></div>';
+  });
+  html += '</div>';
+
+  // Bio
+  if(d.bio){
+    html += '<div class="section-label">About</div>';
+    html += '<div style="font-size:.92rem;line-height:1.8;color:var(--cream);white-space:pre-wrap;margin-bottom:28px">'+esc(d.bio)+'</div>';
+  }
+
+  // Gallery (skip first image used as hero)
+  var galleryImgs = d.images ? d.images.slice(heroImg ? 1 : 0) : [];
+  if(galleryImgs.length){
+    html += '<div class="section-label">Gallery</div>';
+    html += '<div class="gallery">';
+    galleryImgs.forEach(function(img){
+      html += '<img src="/api/ark/media/'+esc(img)+'" onclick="showImg(this.src)" loading="lazy">';
+    });
+    html += '</div>';
+  }
+
+  // Video
+  if(d.video){
+    html += '<div class="section-label">Video</div>';
+    html += '<video controls style="width:100%;max-height:380px;border-radius:3px;margin-bottom:28px;background:#000"><source src="/api/ark/media/'+esc(d.video)+'" type="video/mp4"></video>';
+  }
+
+  // Resources
+  var hasResources = d.brochurePdf || d.website || d.twitter || d.email || d.phone;
+  if(hasResources){
+    html += '<div class="section-label">Resources & Contact</div>';
+    html += '<div class="resource-row">';
+    if(d.brochurePdf) html += '<a class="resource-btn" href="/api/ark/media/'+esc(d.brochurePdf)+'" target="_blank" rel="noopener">📄 View Brochure</a>';
+    if(d.website)     html += '<a class="resource-btn" href="'+esc(arkSafeWebUrl(d.website))+'" target="_blank" rel="noopener">🌐 Official Website</a>';
+    if(d.twitter)     html += '<a class="resource-btn" href="https://twitter.com/'+esc(d.twitter.replace(/^@/,''))+'" target="_blank" rel="noopener">✕ '+esc(d.twitter)+'</a>';
+    if(d.email)       html += '<a class="resource-btn" href="mailto:'+esc(d.email)+'">✉ '+esc(d.email)+'</a>';
+    if(d.phone)       html += '<span class="resource-btn" style="cursor:default">📞 '+esc(d.phone)+'</span>';
+    html += '</div><div style="margin-bottom:28px"></div>';
+  }
+
+  // Mini map
+  if(d.latitude!==null && d.longitude!==null){
+    html += '<div class="section-label">Location</div>';
+    html += '<div id="mini-map"></div>';
+  }
+
+  document.getElementById('main-content').innerHTML = html;
+
+  // Init mini map
+  if(d.latitude!==null && d.longitude!==null){
+    var miniMap = L.map('mini-map', {center:[d.latitude, d.longitude], zoom:10, zoomControl:true, scrollWheelZoom:false});
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution:'&copy; OpenStreetMap &copy; CARTO', subdomains:'abcd', maxZoom:19
+    }).addTo(miniMap);
+
+    var iconEl = d.profilePic
+      ? '<img src="/api/ark/media/'+d.profilePic+'" style="width:60px;height:60px;border-radius:50%;border:2px solid #c9a84c;object-fit:cover;display:block;box-shadow:0 2px 12px rgba(0,0,0,.6)">'
+      : '<div style="width:60px;height:60px;border-radius:50%;border:2px solid #c9a84c;background:rgba(10,14,26,.9);display:flex;align-items:center;justify-content:center;font-size:1.6rem;box-shadow:0 2px 12px rgba(0,0,0,.6)">⬡</div>';
+
+    L.marker([d.latitude, d.longitude], {
+      icon: L.divIcon({html:iconEl, className:'', iconSize:[60,60], iconAnchor:[30,30]})
+    }).addTo(miniMap);
+  }
+}
+
+function openArkDelete(){
+  if(!ARK_DATA)return;
+  document.getElementById('ark-del-name').textContent=ARK_DATA.name||('Ark #'+ARK_ID);
+  document.getElementById('ark-del-input').value='';
+  document.getElementById('ark-del-err').style.display='none';
+  var btn=document.getElementById('ark-del-btn');btn.disabled=false;btn.textContent='Permanently Delete';
+  document.getElementById('modal-ark-delete').style.display='flex';
+}
+
+async function confirmArkDelete(){
+  var typed=document.getElementById('ark-del-input').value.trim().toLowerCase();
+  var errEl=document.getElementById('ark-del-err');errEl.style.display='none';
+  if(typed!=='delete'){errEl.textContent='You must type exactly "delete" to confirm.';errEl.style.display='';return;}
+  var btn=document.getElementById('ark-del-btn');btn.disabled=true;btn.textContent='Deleting\u2026';
+  try{
+    var d=await fetch('/api/ark/delete',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({arkId:ARK_ID,residentId:SESSION?SESSION.resId:null,password:SESSION?SESSION.password:''})
+    }).then(function(r){return r.json();});
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';btn.disabled=false;btn.textContent='Permanently Delete';return;}
+    window.location.href='/ark-map';
+  }catch(e){errEl.textContent='Connection error: '+e.message;errEl.style.display='';btn.disabled=false;btn.textContent='Permanently Delete';}
+}
+
+load();
+
+function shareCurrentUrl(){
+  var url='https://arkology.org'+location.pathname;
+  function fallback(){
+    var ta=document.createElement('textarea');
+    ta.value=url;ta.style.cssText='position:fixed;top:-9999px;left:-9999px;opacity:0';
+    document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,99999);
+    var ok=document.execCommand('copy');document.body.removeChild(ta);
+    if(ok){flash();}else{prompt('Copy this link:',url);}
+  }
+  function flash(){
+    var btn=document.getElementById('share-btn');
+    if(btn){btn.innerHTML='Copied!';btn.classList.add('copied');
+      setTimeout(function(){btn.innerHTML='&#128279; Share';btn.classList.remove('copied');},2000);}
+  }
+  if(navigator.clipboard&&window.isSecureContext){
+    navigator.clipboard.writeText(url).then(flash).catch(fallback);
+  }else{fallback();}
+}
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

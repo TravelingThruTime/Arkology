@@ -1,0 +1,1967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Forum — Ark</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0a0e1a;--navy-mid:#111827;--navy-light:#1a2440;--navy-card:#141c30;
+  --gold:#c9a84c;--gold-light:#e2c87a;--cream:#f0e8d5;--muted:#6b7a9c;
+  --border:rgba(201,168,76,.22);--border-h:rgba(201,168,76,.55);
+  --err:#c0392b;--ok:#2ecc71;--red:#e07070;--green:#6fcf97;
+  --sidebar-w:260px;--right-w:280px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--navy);color:var(--cream);font-family:'Spectral',Georgia,serif;display:flex;flex-direction:column}
+.bg-layer{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse 80% 60% at 15% 20%,rgba(201,168,76,.05),transparent 60%),radial-gradient(ellipse 60% 80% at 85% 80%,rgba(30,60,130,.2),transparent 60%),var(--navy);pointer-events:none}
+
+/* ── TOPBAR ── */
+.topbar{position:fixed;top:0;left:0;right:0;height:52px;background:rgba(10,14,26,.92);border-bottom:1px solid var(--border);backdrop-filter:blur(10px);z-index:100;display:flex;align-items:center;padding:0 18px;gap:14px}
+.topbar-logo{font-family:'Playfair Display',serif;font-size:1.1rem;font-weight:700;color:var(--gold-light);letter-spacing:.12em;white-space:nowrap}
+.topbar-logo span{color:var(--muted);font-weight:300;font-size:.7rem;letter-spacing:.25em;display:block;margin-top:-3px}
+.topbar-sep{flex:1}
+.tbtn{background:transparent;border:1px solid var(--border);border-radius:3px;color:var(--cream);font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;padding:6px 12px;cursor:pointer;transition:all .2s;white-space:nowrap}
+.tbtn:hover{border-color:var(--gold);color:var(--gold-light)}
+.tbtn.primary{background:linear-gradient(135deg,rgba(58,47,15,.9),var(--gold));border-color:var(--gold);color:#0a0a05;font-weight:700}
+.tbtn.primary:hover{filter:brightness(1.1)}
+.tbtn.has-notif{position:relative}
+.tbtn.has-notif::after{content:'';position:absolute;top:4px;right:4px;width:6px;height:6px;background:var(--red);border-radius:50%;border:1px solid var(--navy)}
+.post-metric{display:flex;align-items:center;gap:5px;font-family:'Josefin Sans',sans-serif;font-size:.65rem;letter-spacing:.04em;color:var(--muted);padding:5px 6px;border-radius:3px;white-space:nowrap}
+.post-metric-sep{width:1px;height:14px;background:rgba(201,168,76,.15);flex-shrink:0}
+.desktop-btns{display:flex;gap:10px;align-items:center}
+.mobile-menu-wrap{display:none;position:relative}
+.mobile-dropdown{position:absolute;top:calc(100% + 6px);right:0;background:rgba(10,14,26,.97);border:1px solid var(--border);border-radius:5px;min-width:200px;z-index:200;backdrop-filter:blur(10px);overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.6)}
+.mobile-dropdown-item{padding:12px 16px;font-family:'Josefin Sans',sans-serif;font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--cream);cursor:pointer;border-bottom:1px solid rgba(201,168,76,.08);transition:background .15s;display:flex;align-items:center;gap:8px}
+.mobile-dropdown-item:last-child{border-bottom:none}
+.mobile-dropdown-item:hover{background:rgba(201,168,76,.1);color:var(--gold-light)}
+.mobile-dropdown-item.primary-item{color:var(--gold-light);font-weight:600}
+.cooldown-warning{padding:10px 14px;border:1px solid rgba(226,200,122,.35);border-radius:4px;background:rgba(226,200,122,.07);color:#e2c87a;font-size:.78rem;line-height:1.5;margin-bottom:12px;display:none}
+.cooldown-warning.show{display:block}
+@media(max-width:700px){
+  .desktop-btns{display:none}
+  .mobile-menu-wrap{display:block}
+}
+.back-link{font-size:.62rem;color:var(--muted);text-decoration:none;letter-spacing:.1em;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.back-link:hover{color:var(--cream)}
+
+/* ── LAYOUT ── */
+.layout{display:flex;height:100vh;padding-top:52px;position:relative;z-index:1}
+.sidebar{width:var(--sidebar-w);flex-shrink:0;border-right:1px solid var(--border);padding:18px 12px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.main-feed{flex:1;min-width:0;overflow-y:auto;border-right:1px solid var(--border)}
+#feed-content{max-width:680px;margin:0 auto}
+.right-panel{width:var(--right-w);flex-shrink:0;overflow-y:auto;padding:18px 14px;display:flex;flex-direction:column;gap:16px}
+
+/* ── SIDEBAR NAV ── */
+.nav-section-title{font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);padding:10px 10px 4px;opacity:.8}
+.nav-btn{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:4px;cursor:pointer;transition:all .18s;border:none;background:transparent;color:var(--cream);font-family:'Spectral',serif;font-size:.82rem;text-align:left;width:100%}
+.nav-btn:hover{background:rgba(201,168,76,.08);color:var(--gold-light)}
+.nav-btn.active{background:rgba(201,168,76,.12);color:var(--gold-light);border-left:2px solid var(--gold)}
+.nav-btn .nav-icon{font-size:1rem;width:22px;text-align:center;flex-shrink:0}
+.nav-btn .nav-badge{margin-left:auto;background:var(--red);color:#fff;font-family:'Josefin Sans',sans-serif;font-size:.5rem;padding:2px 6px;border-radius:10px;min-width:18px;text-align:center}
+
+/* ── MY PROFILE CARD (sidebar) ── */
+.sidebar-profile{padding:12px;border:1px solid var(--border);border-radius:5px;background:rgba(201,168,76,.04);margin-bottom:8px}
+.sidebar-profile-avatar{width:44px;height:44px;border-radius:50%;border:2px solid var(--gold);object-fit:cover;background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:1.2rem;overflow:hidden;flex-shrink:0}
+.sidebar-profile-avatar img{width:100%;height:100%;object-fit:cover}
+.sidebar-profile-name{font-family:'Playfair Display',serif;font-size:.88rem;color:var(--gold-light);font-weight:600}
+.sidebar-profile-meta{font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.1em;color:var(--muted);margin-top:2px}
+
+/* ── FEED ── */
+.feed-tabs{display:flex;border-bottom:1px solid var(--border);background:rgba(10,14,26,.6);position:sticky;top:0;z-index:10;backdrop-filter:blur(8px)}
+.feed-tab{flex:1;padding:14px 0;text-align:center;font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);cursor:pointer;transition:all .2s;border-bottom:2px solid transparent}
+.feed-tab:hover{color:var(--cream)}
+.feed-tab.active{color:var(--gold-light);border-bottom-color:var(--gold)}
+
+/* ── POST CARD ── */
+.post-card{border-bottom:1px solid var(--border);padding:14px 16px;transition:background .15s;cursor:pointer}
+.post-card:hover{background:rgba(201,168,76,.03)}
+.post-header{display:flex;gap:10px;align-items:flex-start;margin-bottom:8px}
+.post-avatar{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--border);object-fit:cover;background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:1rem;overflow:hidden;flex-shrink:0;cursor:pointer}
+.post-avatar img{width:100%;height:100%;object-fit:cover}
+.post-avatar:hover{border-color:var(--gold)}
+.post-meta{flex:1;min-width:0}
+.post-username{font-family:'Playfair Display',serif;font-size:.88rem;color:var(--gold-light);font-weight:600;cursor:pointer}
+.post-username:hover{text-decoration:underline}
+.post-time{font-family:'Josefin Sans',sans-serif;font-size:1.05rem;letter-spacing:.06em;color:var(--muted);margin-top:4px;font-weight:400}
+.post-body{font-size:.88rem;line-height:1.6;color:var(--cream);margin-bottom:10px;word-break:break-word;white-space:pre-wrap}
+.post-media{max-width:100%;border-radius:6px;border:1px solid var(--border);margin-bottom:10px;max-height:400px;object-fit:contain;display:block}
+.post-media-video{max-width:100%;border-radius:6px;border:1px solid var(--border);margin-bottom:10px;max-height:300px;display:block}
+.post-actions{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.post-action{display:flex;align-items:center;gap:6px;font-family:'Josefin Sans',sans-serif;font-size:.73rem;letter-spacing:.05em;color:var(--muted);cursor:pointer;transition:color .15s;background:none;border:none;padding:5px 8px;border-radius:3px}
+.post-action:hover{color:var(--gold-light);background:rgba(201,168,76,.08)}
+.post-action.liked{color:#e27070}
+.post-action.retweeted{color:var(--green)}
+.post-action-icon{font-size:1.06rem}
+.post-retweet-label{font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.1em;text-transform:uppercase;color:var(--green);margin-bottom:6px;display:flex;align-items:center;gap:5px}
+
+/* ── COMMENT THREAD ── */
+.comments-thread{background:rgba(10,14,26,.5);border-top:1px solid var(--border);padding:12px 16px}
+.comment-card{display:flex;gap:8px;margin-bottom:10px;align-items:flex-start}
+.comment-avatar{width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:.75rem;overflow:hidden;flex-shrink:0}
+.comment-avatar img{width:100%;height:100%;object-fit:cover}
+.comment-body{background:rgba(26,36,64,.6);border:1px solid var(--border);border-radius:4px;padding:8px 10px;flex:1;min-width:0}
+.comment-user{font-family:'Playfair Display',serif;font-size:.72rem;color:var(--gold-light);margin-bottom:3px}
+.comment-text{font-size:.8rem;color:var(--cream);line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.comment-time{font-family:'Josefin Sans',sans-serif;font-size:.48rem;color:var(--muted);margin-top:4px}
+.comment-input-row{display:flex;gap:8px;align-items:center;margin-top:8px}
+.comment-input{flex:1;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:3px;padding:7px 10px;color:var(--cream);font-family:'Spectral',serif;font-size:.8rem;outline:none;transition:border-color .2s;resize:none}
+.comment-input:focus{border-color:var(--gold)}
+.comment-submit{background:linear-gradient(135deg,rgba(58,47,15,.9),var(--gold));border:none;border-radius:3px;padding:7px 14px;color:#0a0a05;font-family:'Josefin Sans',sans-serif;font-size:.58rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+
+/* ── EMPTY/LOADING ── */
+.feed-empty{padding:40px 20px;text-align:center;color:var(--muted);font-style:italic;font-size:.85rem}
+.feed-loading{padding:30px;text-align:center}
+.spin{display:inline-block;width:24px;height:24px;border:2px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── RIGHT PANEL ── */
+.panel-card{background:rgba(26,36,64,.5);border:1px solid var(--border);border-radius:5px;padding:14px;position:relative}
+.panel-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);border-radius:5px 5px 0 0}
+.panel-title{font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:10px}
+.suggest-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(201,168,76,.07)}
+.suggest-row:last-child{border-bottom:none}
+.suggest-avatar{width:30px;height:30px;border-radius:50%;border:1px solid var(--border);background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:.8rem;overflow:hidden;flex-shrink:0}
+.suggest-avatar img{width:100%;height:100%;object-fit:cover}
+.suggest-name{flex:1;font-size:.78rem;color:var(--cream);font-family:'Spectral',serif;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.follow-btn-sm{background:transparent;border:1px solid rgba(201,168,76,.4);border-radius:2px;color:var(--gold-light);font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;cursor:pointer;transition:all .18s;white-space:nowrap}
+.follow-btn-sm:hover{background:rgba(201,168,76,.12)}
+.follow-btn-sm.following{border-color:rgba(107,122,156,.4);color:var(--muted)}
+
+/* ── MODALS ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:300;display:none;align-items:center;justify-content:center;padding:20px;overflow-y:auto}
+.modal-overlay.show{display:flex}
+.modal-box{background:linear-gradient(160deg,rgba(20,28,48,.98),rgba(10,14,26,.99));border:1px solid var(--border);border-radius:6px;padding:26px 24px;width:100%;max-width:520px;position:relative;flex-shrink:0}
+.modal-box::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent);border-radius:6px 6px 0 0}
+.modal-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:16px;display:flex;align-items:center;justify-content:space-between}
+.modal-close{background:none;border:none;color:var(--muted);font-size:1.2rem;cursor:pointer;line-height:1;padding:0 4px}
+.modal-close:hover{color:var(--cream)}
+.field-label{font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);display:block;margin-bottom:5px;margin-top:12px}
+.field-input{width:100%;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:3px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.9rem;outline:none;transition:border-color .2s}
+.field-input:focus{border-color:var(--gold)}
+.field-textarea{width:100%;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:3px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.9rem;outline:none;transition:border-color .2s;resize:vertical;min-height:100px}
+.field-textarea:focus{border-color:var(--gold)}
+.char-count{text-align:right;font-family:'Josefin Sans',sans-serif;font-size:.52rem;color:var(--muted);margin-top:3px}
+.char-count.warn{color:var(--red)}
+.modal-btn{width:100%;background:linear-gradient(135deg,rgba(58,47,15,.9),var(--gold));border:none;border-radius:3px;padding:12px;color:#0a0a05;font-family:'Josefin Sans',sans-serif;font-size:.7rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;cursor:pointer;margin-top:14px;transition:all .2s}
+.modal-btn:hover{filter:brightness(1.1)}
+.modal-btn:disabled{opacity:.5;cursor:not-allowed;filter:none}
+.modal-btn.secondary{background:transparent;border:1px solid var(--border);color:var(--muted);margin-top:8px}
+.modal-btn.secondary:hover{border-color:var(--gold-light);color:var(--gold-light);filter:none}
+.modal-err{display:none;padding:8px 12px;border:1px solid rgba(192,57,43,.4);border-radius:3px;background:rgba(192,57,43,.07);color:var(--red);font-size:.78rem;margin-top:10px}
+.modal-err.show{display:block}
+.modal-ok{display:none;padding:8px 12px;border:1px solid rgba(111,207,151,.3);border-radius:3px;background:rgba(111,207,151,.05);color:var(--green);font-size:.78rem;margin-top:10px}
+.modal-ok.show{display:block}
+
+/* ── MEDIA PREVIEW ── */
+.media-preview-wrap{margin-top:10px;position:relative;display:none}
+.media-preview-wrap.show{display:block}
+.media-preview-wrap img,.media-preview-wrap video{max-width:100%;max-height:200px;border-radius:4px;border:1px solid var(--border);object-fit:contain}
+.media-remove{position:absolute;top:6px;right:6px;background:rgba(10,14,26,.85);border:1px solid var(--border);border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:.75rem;color:var(--red)}
+.media-remove:hover{background:rgba(192,57,43,.2)}
+
+/* ── AVATAR UPLOAD ── */
+.avatar-preview{width:80px;height:80px;border-radius:50%;border:2px solid var(--gold);object-fit:cover;background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:2rem;overflow:hidden;cursor:pointer;margin:0 auto 10px}
+.avatar-preview img{width:100%;height:100%;object-fit:cover}
+.avatar-preview:hover{border-color:var(--gold-light)}
+
+/* ── BLOCKS/FOLLOWS LISTS ── */
+.manage-tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:14px}
+.manage-tab{flex:1;text-align:center;padding:9px 0;font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s}
+.manage-tab.active{color:var(--gold-light);border-bottom-color:var(--gold)}
+.manage-list-item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(201,168,76,.06)}
+.manage-list-item:last-child{border-bottom:none}
+.manage-avatar{width:34px;height:34px;border-radius:50%;border:1px solid var(--border);background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:.9rem;overflow:hidden;flex-shrink:0}
+.manage-avatar img{width:100%;height:100%;object-fit:cover}
+.manage-name{flex:1;font-size:.82rem;color:var(--cream)}
+.danger-btn{background:transparent;border:1px solid rgba(192,57,43,.4);border-radius:2px;color:var(--red);font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.1em;text-transform:uppercase;padding:4px 9px;cursor:pointer;transition:all .18s;white-space:nowrap}
+.danger-btn:hover{background:rgba(192,57,43,.1)}
+
+/* ── DM PANEL ── */
+.dm-layout{display:flex;height:100%;overflow:hidden}
+.dm-list-panel{width:200px;border-right:1px solid var(--border);flex-shrink:0;overflow-y:auto;padding:10px 0}
+.dm-convo-panel{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.dm-convo-header{padding:12px 14px;border-bottom:1px solid var(--border);font-family:'Playfair Display',serif;font-size:.9rem;color:var(--gold-light);display:flex;align-items:center;gap:8px}
+.dm-messages{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.dm-input-row{padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:8px;align-items:flex-end}
+.dm-input{flex:1;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:3px;padding:8px 10px;color:var(--cream);font-family:'Spectral',serif;font-size:.82rem;outline:none;transition:border-color .2s;resize:none;max-height:100px}
+.dm-input:focus{border-color:var(--gold)}
+.dm-send{background:linear-gradient(135deg,rgba(58,47,15,.9),var(--gold));border:none;border-radius:3px;padding:8px 14px;color:#0a0a05;font-family:'Josefin Sans',sans-serif;font-size:.58rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+.dm-conv-item{display:flex;gap:8px;align-items:center;padding:8px 10px;cursor:pointer;transition:background .15s}
+.dm-conv-item:hover,.dm-conv-item.active{background:rgba(201,168,76,.08)}
+.dm-conv-avatar{width:30px;height:30px;border-radius:50%;border:1px solid var(--border);background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:.75rem;overflow:hidden;flex-shrink:0}
+.dm-conv-avatar img{width:100%;height:100%;object-fit:cover}
+.dm-conv-name{font-size:.78rem;color:var(--cream);font-family:'Spectral',serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dm-bubble{max-width:75%;padding:8px 11px;border-radius:5px;font-size:.82rem;line-height:1.5;word-break:break-word;white-space:pre-wrap}
+.dm-bubble.mine{background:linear-gradient(135deg,rgba(58,47,15,.6),rgba(201,168,76,.2));border:1px solid rgba(201,168,76,.25);align-self:flex-end;color:var(--cream)}
+.dm-bubble.theirs{background:rgba(26,36,64,.7);border:1px solid var(--border);align-self:flex-start;color:var(--cream)}
+.dm-bubble-time{font-family:'Josefin Sans',sans-serif;font-size:.46rem;color:var(--muted);margin-top:3px;text-align:right}
+.dm-new-btn{font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.12em;color:var(--gold);padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--border);text-align:center;text-transform:uppercase}
+.dm-new-btn:hover{background:rgba(201,168,76,.06)}
+
+/* ── USER PROFILE VIEW ── */
+.profile-banner{padding:20px;background:linear-gradient(160deg,rgba(26,36,64,.8),rgba(10,14,26,.95));border-bottom:1px solid var(--border);text-align:center}
+.profile-big-avatar{width:70px;height:70px;border-radius:50%;border:2px solid var(--gold);object-fit:cover;background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:1.8rem;overflow:hidden;margin:0 auto 10px}
+.profile-big-avatar img{width:100%;height:100%;object-fit:cover}
+.profile-username-big{font-family:'Playfair Display',serif;font-size:1.15rem;color:var(--gold-light);font-weight:600}
+.profile-follow-actions{display:flex;justify-content:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+
+/* ── MODERATOR BADGE ── */
+.mod-star{display:inline-block;color:#e05555;font-size:.8em;margin-left:4px;cursor:default;position:relative}
+.mod-star:hover::after{content:'Moderator';position:absolute;bottom:120%;left:50%;transform:translateX(-50%);background:#1a2440;border:1px solid #e05555;color:#e05555;font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;padding:3px 7px;border-radius:3px;white-space:nowrap;z-index:99}
+
+/* ── BAN NOTIFICATION ── */
+.ban-notice{background:rgba(192,57,43,.08);border:1px solid rgba(192,57,43,.4);border-radius:4px;padding:16px 18px;margin-bottom:16px;font-family:'Spectral',serif}
+.ban-notice-title{font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.18em;text-transform:uppercase;color:var(--red);margin-bottom:7px}
+.ban-notice-reason{font-size:.82rem;color:var(--cream);margin-top:6px;font-style:italic}
+
+/* ── MODERATION MODAL ── */
+.mod-stat-row{display:flex;gap:16px;font-family:'Josefin Sans',sans-serif;font-size:.52rem;color:var(--muted);letter-spacing:.06em;margin-top:3px}
+.mod-stat-row span{color:var(--gold-light)}
+.mod-list-row{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--border);border-radius:4px;margin-bottom:6px;background:rgba(26,36,64,.4)}
+.mod-list-name{flex:1;font-size:.82rem;color:var(--cream);font-family:'Spectral',serif}
+.mod-remove-btn{background:transparent;border:1px solid rgba(192,57,43,.35);border-radius:2px;color:var(--red);font-family:'Josefin Sans',sans-serif;font-size:.46rem;letter-spacing:.1em;text-transform:uppercase;padding:3px 7px;cursor:pointer;transition:all .18s}
+.mod-remove-btn:hover{background:rgba(192,57,43,.1)}
+
+/* ── MODERATION TAB IN PROFILE ── */
+.ban-duration-btns{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.ban-dur-btn{background:transparent;border:1px solid var(--border);border-radius:3px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.54rem;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;cursor:pointer;transition:all .18s}
+.ban-dur-btn:hover,.ban-dur-btn.selected{background:rgba(192,57,43,.12);border-color:rgba(192,57,43,.5);color:var(--red)}
+.ban-reason-input{width:100%;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:3px;padding:8px 11px;color:var(--cream);font-family:'Spectral',serif;font-size:.82rem;outline:none;transition:border-color .2s;resize:vertical;min-height:60px;margin-top:8px}
+.ban-reason-input:focus{border-color:rgba(192,57,43,.5)}
+.ban-submit-btn{background:linear-gradient(135deg,rgba(120,20,20,.9),var(--red));border:none;border-radius:3px;padding:9px 18px;color:#fff;font-family:'Josefin Sans',sans-serif;font-size:.56rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;margin-top:10px;width:100%}
+
+/* ── PERMALINK GLOBE BUTTON ── */
+.post-permalink-btn{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:transparent;border:1px solid rgba(201,168,76,.2);color:var(--muted);cursor:pointer;font-size:.75rem;transition:all .18s;flex-shrink:0;text-decoration:none}
+.post-permalink-btn:hover{background:rgba(201,168,76,.1);border-color:var(--gold);color:var(--gold)}
+
+/* ── MODERATOR DELETE BUTTON ON POSTS ── */
+.mod-delete-post-btn{display:flex;align-items:center;gap:3px;font-family:'Josefin Sans',sans-serif;font-size:.54rem;color:var(--red);cursor:pointer;background:none;border:none;padding:2px 5px;border-radius:2px;transition:all .15s;opacity:.7}
+.mod-delete-post-btn:hover{opacity:1;background:rgba(192,57,43,.08)}
+.algo-slider-group{margin-bottom:14px}
+.algo-slider-label{font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;color:var(--cream);display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.algo-slider-label span.algo-val{color:var(--gold-light);font-size:.75rem;font-weight:700;min-width:36px;text-align:right}
+.algo-slider{width:100%;-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;background:rgba(201,168,76,.2);outline:none;cursor:pointer}
+.algo-slider::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--gold);cursor:pointer;border:2px solid var(--navy)}
+.algo-slider::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--gold);cursor:pointer;border:2px solid var(--navy)}
+.algo-sum-indicator{font-family:'Josefin Sans',sans-serif;font-size:.65rem;text-align:center;padding:7px;border-radius:3px;margin:10px 0;transition:all .2s}
+.algo-sum-ok{background:rgba(111,207,151,.08);border:1px solid rgba(111,207,151,.3);color:var(--green)}
+.algo-sum-bad{background:rgba(192,57,43,.07);border:1px solid rgba(192,57,43,.4);color:var(--red)}
+.algo-divider{height:1px;background:var(--border);margin:16px 0}
+.algo-section-title{font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:12px}
+.algo-list-item{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid var(--border);border-radius:4px;margin-bottom:6px;background:rgba(26,36,64,.4)}
+.algo-list-item-name{flex:1;font-size:.82rem;color:var(--cream);font-family:'Spectral',serif}
+.algo-list-item-badge{font-family:'Josefin Sans',sans-serif;font-size:.46rem;letter-spacing:.08em;color:var(--muted)}
+.algo-edit-btn{background:transparent;border:1px solid rgba(201,168,76,.35);border-radius:2px;color:var(--gold-light);font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;padding:3px 7px;cursor:pointer;transition:all .18s}
+.algo-edit-btn:hover{background:rgba(201,168,76,.1)}
+.algo-del-btn{background:transparent;border:1px solid rgba(192,57,43,.35);border-radius:2px;color:var(--red);font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;padding:3px 7px;cursor:pointer;transition:all .18s;margin-left:3px}
+.algo-del-btn:hover{background:rgba(192,57,43,.1)}
+.algo-name-input{width:100%;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:3px;padding:8px 11px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none;transition:border-color .2s;margin-top:4px}
+.algo-name-input:focus{border-color:var(--gold)}
+
+/* ── COMMENT ACTIONS (likes, replies, stats) ── */
+.comment-actions{display:flex;gap:8px;align-items:center;margin-top:5px;flex-wrap:wrap}
+.comment-action-btn{display:flex;align-items:center;gap:3px;font-family:'Josefin Sans',sans-serif;font-size:.56rem;color:var(--muted);cursor:pointer;background:none;border:none;padding:2px 5px;border-radius:2px;transition:color .15s;letter-spacing:.03em}
+.comment-action-btn:hover{color:var(--gold-light);background:rgba(201,168,76,.06)}
+.comment-action-btn.liked{color:#e27070}
+.comment-stat{font-family:'Josefin Sans',sans-serif;font-size:.5rem;color:rgba(107,122,156,.7);letter-spacing:.04em}
+.nested-comments{margin-top:8px;padding-left:10px;border-left:2px solid rgba(201,168,76,.12)}
+.nested-comment-card{display:flex;gap:6px;margin-bottom:7px;align-items:flex-start}
+.nested-comment-body{background:rgba(10,14,26,.5);border:1px solid rgba(201,168,76,.1);border-radius:3px;padding:6px 8px;flex:1;min-width:0}
+.nested-reply-input-row{display:flex;gap:6px;align-items:center;margin-top:6px}
+.nested-reply-input{flex:1;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:3px;padding:5px 8px;color:var(--cream);font-family:'Spectral',serif;font-size:.75rem;outline:none;transition:border-color .2s;resize:none}
+.nested-reply-input:focus{border-color:var(--gold)}
+.nested-reply-submit{background:linear-gradient(135deg,rgba(58,47,15,.9),var(--gold));border:none;border-radius:3px;padding:5px 10px;color:#0a0a05;font-family:'Josefin Sans',sans-serif;font-size:.52rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+
+/* ── FROZEN METRIC ── */
+.metric-frozen{opacity:.6;font-style:italic}
+.frozen-icon{font-size:.65rem}
+
+/* ── RESPONSIVE ── */
+@media(max-width:900px){
+  .right-panel{display:none}
+  .sidebar{width:200px}
+}
+@media(max-width:640px){
+  .sidebar{display:none}
+  .layout{flex-direction:column}
+}
+</style>
+</head>
+<body>
+<div class="bg-layer"></div>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-logo">The Forum<span>Ark · Community</span></div>
+  <a href="/citizen-portal" class="back-link">← Portal</a>
+  <div class="topbar-sep"></div>
+  <!-- Desktop buttons -->
+  <div class="desktop-btns">
+    <button class="tbtn" onclick="openAppearanceModal()">⚙ Change Appearance</button>
+    <button class="tbtn" onclick="openModal('manage-modal');loadManage()">👥 Manage Blocks/Follows</button>
+    <button class="tbtn" onclick="openAlgoModal()">🎛 Edit Your Algorithm</button>
+    <button class="tbtn" id="mod-page-btn" style="display:none" onclick="openModerationModal()">🛡 Moderation</button>
+    <button class="tbtn has-notif" id="dm-topbtn" onclick="showDMSection()">✉ Messages</button>
+    <button class="tbtn primary" onclick="openModal('new-post-modal')">＋ New Post</button>
+  </div>
+  <!-- Mobile hamburger -->
+  <div class="mobile-menu-wrap" id="mobile-menu-wrap">
+    <button class="tbtn primary" onclick="toggleMobileMenu()" id="mobile-menu-btn">☰ Menu</button>
+    <div class="mobile-dropdown" id="mobile-dropdown" style="display:none">
+      <div class="mobile-dropdown-item primary-item" onclick="openModal('new-post-modal');closeMobileMenu()">＋ New Post</div>
+      <div class="mobile-dropdown-item" onclick="openAppearanceModal();closeMobileMenu()">⚙ Change Appearance</div>
+      <div class="mobile-dropdown-item" onclick="openModal('manage-modal');loadManage();closeMobileMenu()">👥 Manage Blocks/Follows</div>
+      <div class="mobile-dropdown-item" onclick="openAlgoModal();closeMobileMenu()">🎛 Edit Your Algorithm</div>
+      <div class="mobile-dropdown-item" id="mod-page-btn-mobile" style="display:none" onclick="openModerationModal();closeMobileMenu()">🛡 Moderation</div>
+      <div class="mobile-dropdown-item" id="mobile-dm-item" onclick="showDMSection();closeMobileMenu()">✉ Messages</div>
+    </div>
+  </div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout">
+
+  <!-- LEFT SIDEBAR -->
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-profile" id="sidebar-profile">
+      <div style="display:flex;gap:10px;align-items:center">
+        <div class="sidebar-profile-avatar" id="sp-avatar">🏛</div>
+        <div>
+          <div class="sidebar-profile-name" id="sp-name">Loading…</div>
+          <div class="sidebar-profile-meta" id="sp-meta">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="nav-section-title">Feed</div>
+    <button class="nav-btn active" id="nav-foryou" onclick="switchFeed('foryou')">
+      <span class="nav-icon">🌐</span> For You
+    </button>
+    <button class="nav-btn" id="nav-following" onclick="switchFeed('following')">
+      <span class="nav-icon">👥</span> Following
+    </button>
+
+    <div class="nav-section-title">Me</div>
+    <button class="nav-btn" id="nav-myprofile" onclick="showMyProfile()">
+      <span class="nav-icon">👤</span> My Posts
+    </button>
+    <button class="nav-btn" id="nav-dms" onclick="showDMSection()">
+      <span class="nav-icon">✉</span> Messages
+      <span class="nav-badge" id="unread-badge" style="display:none">!</span>
+    </button>
+  </div>
+
+  <!-- MAIN FEED -->
+  <div class="main-feed" id="main-feed">
+    <div class="feed-tabs" id="feed-tabs">
+      <div class="feed-tab active" id="tab-foryou" onclick="switchFeed('foryou')">For You</div>
+      <div class="feed-tab" id="tab-following" onclick="switchFeed('following')">Following</div>
+    </div>
+    <div id="feed-content">
+      <div class="feed-loading"><div class="spin"></div></div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel" id="right-panel">
+    <div class="panel-card">
+      <div class="panel-title">Suggested to Follow</div>
+      <div id="suggested-follows"><div class="spin" style="margin:10px auto;display:block"></div></div>
+    </div>
+    <div class="panel-card">
+      <div class="panel-title">Most Active</div>
+      <div id="active-users"><div class="spin" style="margin:10px auto;display:block"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ MODALS ═══════════════════════ -->
+
+<!-- NEW POST MODAL -->
+<div class="modal-overlay" id="new-post-modal">
+  <div class="modal-box">
+    <div class="modal-title">New Post
+      <button class="modal-close" onclick="closeModal('new-post-modal')">✕</button>
+    </div>
+    <label class="field-label">Your Message <span style="color:var(--muted);text-transform:none;letter-spacing:0;font-size:.85em">(max 300 chars)</span></label>
+    <textarea class="field-textarea" id="new-post-content" placeholder="What's happening in the Ark?" maxlength="300" oninput="updatePostCount()" rows="4"></textarea>
+    <div class="char-count" id="post-char-count">0 / 300</div>
+
+    <label class="field-label">Media <span style="color:var(--muted);text-transform:none;letter-spacing:0;font-size:.85em">(1 JPG max 1MB or MP4 max 10MB)</span></label>
+    <div style="display:flex;gap:8px;align-items:center">
+      <input type="file" id="new-post-media-input" accept="image/jpeg,image/jpg,image/png,video/mp4" style="display:none" onchange="handlePostMedia(event)">
+      <button class="tbtn" onclick="document.getElementById('new-post-media-input').click()" id="media-add-btn">+ Attach Media</button>
+      <span id="media-filename" style="font-family:'Josefin Sans',sans-serif;font-size:.56rem;color:var(--muted)"></span>
+    </div>
+    <div class="media-preview-wrap" id="media-preview-wrap"></div>
+
+    <div class="modal-err" id="new-post-err"></div>
+    <button class="modal-btn" id="new-post-submit" onclick="submitPost()">Publish Post</button>
+    <button class="modal-btn secondary" onclick="closeModal('new-post-modal')">Cancel</button>
+  </div>
+</div>
+
+<!-- CHANGE APPEARANCE MODAL -->
+<div class="modal-overlay" id="appearance-modal">
+  <div class="modal-box">
+    <div class="modal-title">Change Appearance
+      <button class="modal-close" onclick="closeModal('appearance-modal')">✕</button>
+    </div>
+    <div class="cooldown-warning" id="cooldown-warning">
+      ⏳ <strong>Cooldown Active</strong> — Appearance can only be changed once every 3 months.
+      <span id="cooldown-days-msg"></span>
+    </div>
+    <div style="text-align:center">
+      <div class="avatar-preview" id="avatar-preview" onclick="document.getElementById('avatar-file-input').click()" title="Click to change photo">🏛</div>
+      <div style="font-family:'Josefin Sans',sans-serif;font-size:.52rem;color:var(--muted);letter-spacing:.1em">Click avatar to change photo</div>
+      <input type="file" id="avatar-file-input" accept="image/jpeg,image/jpg,image/png" style="display:none" onchange="handleAvatarFile(event)">
+    </div>
+
+    <label class="field-label">Forum Username</label>
+    <input type="text" class="field-input" id="appearance-username" placeholder="Your display name on The Forum" maxlength="30">
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.5rem;color:var(--muted);margin-top:4px;letter-spacing:.06em">This name is shown publicly on posts. Your Res# is never shown.</div>
+
+    <div class="modal-err" id="appearance-err"></div>
+    <div class="modal-ok" id="appearance-ok"></div>
+    <button class="modal-btn" id="appearance-submit" onclick="saveAppearance()">Save Changes</button>
+    <button class="modal-btn secondary" onclick="closeModal('appearance-modal')">Cancel</button>
+  </div>
+</div>
+
+<!-- MANAGE BLOCKS/FOLLOWS MODAL -->
+<div class="modal-overlay" id="manage-modal">
+  <div class="modal-box" style="max-width:480px">
+    <div class="modal-title">Manage Blocks &amp; Follows
+      <button class="modal-close" onclick="closeModal('manage-modal')">✕</button>
+    </div>
+    <div class="manage-tabs">
+      <div class="manage-tab active" id="mtab-following" onclick="switchManageTab('following')">Following</div>
+      <div class="manage-tab" id="mtab-followers" onclick="switchManageTab('followers')">Followers</div>
+      <div class="manage-tab" id="mtab-blocked" onclick="switchManageTab('blocked')">Blocked</div>
+    </div>
+    <div id="manage-list" style="max-height:340px;overflow-y:auto">
+      <div class="feed-loading"><div class="spin"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- DM MODAL -->
+<div class="modal-overlay" id="dm-modal">
+  <div class="modal-box" style="max-width:640px;height:480px;display:flex;flex-direction:column;padding:0;overflow:hidden">
+    <div style="padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
+      <div style="font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light)">Messages</div>
+      <button class="modal-close" onclick="closeModal('dm-modal')">✕</button>
+    </div>
+    <div class="dm-layout" style="flex:1;overflow:hidden">
+      <div class="dm-list-panel" id="dm-list-panel">
+        <div class="dm-new-btn" onclick="promptDMUser()">+ New Message</div>
+        <div id="dm-conversations"></div>
+      </div>
+      <div class="dm-convo-panel" id="dm-convo-panel">
+        <div style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-style:italic;font-size:.82rem" id="dm-select-hint">Select a conversation</div>
+        <div id="dm-active-view" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+          <div class="dm-convo-header" id="dm-header"></div>
+          <div class="dm-messages" id="dm-messages"></div>
+          <div class="dm-input-row">
+            <textarea class="dm-input" id="dm-input" placeholder="Write a message…" rows="1" onkeydown="dmKeyDown(event)" maxlength="500"></textarea>
+            <button class="dm-send" onclick="sendDM()">Send</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- USER PROFILE MODAL -->
+<div class="modal-overlay" id="user-modal">
+  <div class="modal-box" style="max-width:480px;padding:0;overflow:hidden">
+    <div id="user-modal-inner">
+      <div class="feed-loading" style="padding:30px"><div class="spin"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODERATION MODAL -->
+<div class="modal-overlay" id="mod-modal">
+  <div class="modal-box" style="max-width:560px;max-height:90vh;overflow-y:auto">
+    <div class="modal-title">🛡 Moderation Page
+      <button class="modal-close" onclick="closeModal('mod-modal')">✕</button>
+    </div>
+
+    <div class="algo-section-title">Moderators</div>
+    <div id="mod-list-container">
+      <div class="feed-loading" style="padding:20px"><div class="spin"></div></div>
+    </div>
+
+    <div id="mod-add-section" style="display:none;margin-top:14px">
+      <div class="algo-divider"></div>
+      <div class="algo-section-title">Add Moderator <span style="color:var(--muted);text-transform:none;letter-spacing:0;font-size:.9em">(Hexarchy only)</span></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="number" class="algo-name-input" id="mod-add-resid" placeholder="Resident Number" min="1" style="flex:1">
+        <button class="modal-btn" onclick="addModerator()" style="margin-top:0;width:auto;padding:9px 16px">Appoint →</button>
+      </div>
+      <div class="modal-err" id="mod-add-err"></div>
+      <div class="modal-ok" id="mod-add-ok"></div>
+    </div>
+
+    <button class="modal-btn secondary" onclick="closeModal('mod-modal')" style="margin-top:14px">Close</button>
+  </div>
+</div>
+
+<!-- ALGORITHM EDITOR MODAL -->
+<div class="modal-overlay" id="algo-modal">
+  <div class="modal-box" style="max-width:540px;max-height:90vh;overflow-y:auto">
+    <div class="modal-title">Edit Your Algorithm
+      <button class="modal-close" onclick="closeModal('algo-modal')">✕</button>
+    </div>
+
+    <div class="algo-section-title">Account Size Mix <span style="color:var(--muted);text-transform:none;letter-spacing:0;font-size:.9em">(must sum to 100%)</span></div>
+
+    <div class="algo-slider-group">
+      <div class="algo-slider-label">Small Accounts <span class="algo-val" id="algo-small-val">34%</span></div>
+      <input type="range" class="algo-slider" id="algo-small" min="0" max="100" value="34" oninput="algoSliderChange('small')">
+    </div>
+    <div class="algo-slider-group">
+      <div class="algo-slider-label">Medium Accounts <span class="algo-val" id="algo-medium-val">33%</span></div>
+      <input type="range" class="algo-slider" id="algo-medium" min="0" max="100" value="33" oninput="algoSliderChange('medium')">
+    </div>
+    <div class="algo-slider-group">
+      <div class="algo-slider-label">Large Accounts <span class="algo-val" id="algo-large-val">33%</span></div>
+      <input type="range" class="algo-slider" id="algo-large" min="0" max="100" value="33" oninput="algoSliderChange('large')">
+    </div>
+    <div class="algo-sum-indicator algo-sum-ok" id="algo-sum-indicator">✓ Total: 100%</div>
+
+    <div class="algo-divider"></div>
+    <div class="algo-section-title">Content Mix <span style="color:var(--muted);text-transform:none;letter-spacing:0;font-size:.9em">(0 = none · 10 = max)</span></div>
+
+    <div class="algo-slider-group">
+      <div class="algo-slider-label">Controversial Posts <span style="color:var(--muted);font-size:.82em;text-transform:none;letter-spacing:0">(many comments/hr)</span> <span class="algo-val" id="algo-controversial-val">5</span></div>
+      <input type="range" class="algo-slider" id="algo-controversial" min="0" max="10" value="5" oninput="document.getElementById('algo-controversial-val').textContent=this.value">
+    </div>
+    <div class="algo-slider-group">
+      <div class="algo-slider-label">Popular Posts <span style="color:var(--muted);font-size:.82em;text-transform:none;letter-spacing:0">(lots of likes/hr)</span> <span class="algo-val" id="algo-popular-val">5</span></div>
+      <input type="range" class="algo-slider" id="algo-popular" min="0" max="10" value="5" oninput="document.getElementById('algo-popular-val').textContent=this.value">
+    </div>
+    <div class="algo-slider-group">
+      <div class="algo-slider-label">Niche Posts <span style="color:var(--muted);font-size:.82em;text-transform:none;letter-spacing:0">(few views)</span> <span class="algo-val" id="algo-niche-val">5</span></div>
+      <input type="range" class="algo-slider" id="algo-niche" min="0" max="10" value="5" oninput="document.getElementById('algo-niche-val').textContent=this.value">
+    </div>
+
+    <div class="algo-divider"></div>
+    <div class="algo-section-title">Save Algorithm</div>
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.52rem;color:var(--muted);margin-bottom:6px;letter-spacing:.06em">Name your algorithm (max 20 chars). You can have up to 3 custom algorithms.</div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <input type="text" class="algo-name-input" id="algo-save-name" placeholder="e.g. My Niche Feed" maxlength="20" style="flex:1">
+      <button class="modal-btn" onclick="saveAlgorithm()" style="margin-top:0;width:auto;padding:9px 16px" id="algo-save-btn">Save Algorithm As…</button>
+    </div>
+    <div class="modal-err" id="algo-err"></div>
+    <div class="modal-ok" id="algo-ok"></div>
+
+    <div class="algo-divider"></div>
+    <div class="algo-section-title">Your Custom Algorithms</div>
+    <div id="algo-custom-list">
+      <div style="color:var(--muted);font-style:italic;font-size:.78rem">No custom algorithms yet.</div>
+    </div>
+
+    <button class="modal-btn secondary" onclick="closeModal('algo-modal')" style="margin-top:12px">Close</button>
+  </div>
+</div>
+
+<!-- ══════════════ SCRIPTS ══════════════ -->
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let SESSION = null;
+let MY_PROFILE = null;
+let CURRENT_FEED = 'foryou';
+let FEED_OFFSET = 0;
+let FEED_LOADING = false;
+let EXPANDED_POSTS = new Set();
+let POST_MEDIA_FILE = null;
+let POST_MEDIA_DATA = null;
+let AVATAR_DATA = null;
+let DM_CURRENT_USER = null;
+let DM_POLL_INTERVAL = null;
+let MANAGE_TAB = 'following';
+let ALGO_EDITING_ID = null;
+let COMMENT_LIKES = {};
+let COMMENT_REPLIES = {};
+let IS_MODERATOR = false;
+let IS_HEXARCHY = false;
+let MY_BAN = null;          // active ban object or null
+let BAN_SELECTED_DURATION = null; // days or null=permanent
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async () => {
+  // Load session from URL or sessionStorage
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlResId = urlParams.get('resId');
+  try {
+    const raw = ArkSession.getItem('ark_portal_session');
+    if (raw) SESSION = JSON.parse(raw);
+  } catch(e) {}
+
+  if (!SESSION && urlResId) {
+    // Redirect back to portal to login
+    window.location.href = '/citizen-portal';
+    return;
+  }
+  if (!SESSION) { window.location.href = '/citizen-portal'; return; }
+
+  await loadMyProfile();
+  loadFeed();
+  loadSuggestedFollows();
+  loadActiveUsers();
+  checkDMUnread();
+  renderAlgoFeedTabs();
+
+  // Check moderator / hexarchy status
+  try {
+    const mr = await api('/api/forum/moderation/check', {});
+    const md = await mr.json();
+    IS_MODERATOR = md.isModerator || false;
+    IS_HEXARCHY  = md.isHexarchy  || false;
+    if(IS_MODERATOR || IS_HEXARCHY){
+      document.getElementById('mod-page-btn').style.display = '';
+      const mob = document.getElementById('mod-page-btn-mobile');
+      if(mob) mob.style.display = '';
+    }
+  } catch(e){}
+
+  // Check if user has an active ban (show notification)
+  await checkMyBanStatus();
+
+  // Run 2-week cleanup
+  api('/api/forum/cleanup', {}).catch(()=>{});
+
+  // Handle permalink: if URL is /forum/123, load that post
+  const pathMatch = location.pathname.match(/^\/forum\/(\d+)$/);
+  if(pathMatch){
+    const pid = parseInt(pathMatch[1]);
+    try {
+      const pr = await api('/api/forum/posts/single', {postId: pid});
+      const pd = await pr.json();
+      if(pd.post){
+        document.getElementById('feed-content').innerHTML = '';
+        appendPostToFeed(pd.post);
+        document.title = `Post #${pid} — Ark Forum`;
+      }
+    } catch(e){}
+  }
+
+  // Deep-link: /forum?dm=123 opens a direct-message conversation with that
+  // resident (used by the Message buttons on the Hexarchy page and elsewhere).
+  const dmParam = urlParams.get('dm');
+  if(dmParam && /^\d+$/.test(dmParam)){
+    openDMWithUser(parseInt(dmParam), null);
+  }
+});
+
+// ── Helper ────────────────────────────────────────────────────────────────────
+function esc(s){ if(!s) return ''; const d=document.createElement('div'); d.textContent=String(s); return d.innerHTML; }
+function timeAgo(ts){
+  if(!ts) return '';
+  const d = new Date(ts + (ts.endsWith('Z')?'':' UTC'));
+  const now = Date.now(); const diff = (now - d.getTime())/1000;
+  if(diff < 60) return Math.floor(diff)+'s';
+  if(diff < 3600) return Math.floor(diff/60)+'m';
+  if(diff < 86400) return Math.floor(diff/3600)+'h';
+  return Math.floor(diff/86400)+'d';
+}
+function avatarEl(profile, size=38, classes='post-avatar'){
+  const div = document.createElement('div');
+  div.className = classes;
+  div.style.width = size+'px'; div.style.height = size+'px';
+  if(profile && profile.avatar_filename){
+    div.innerHTML = `<img src="/api/forum/avatar/${esc(profile.avatar_filename)}" alt="">`;
+  } else {
+    div.textContent = profile && profile.forum_username ? profile.forum_username[0].toUpperCase() : '?';
+  }
+  return div;
+}
+function avatarHtml(profile, size=38){
+  if(profile && profile.avatar_filename){
+    return `<img src="/api/forum/avatar/${esc(profile.avatar_filename)}" alt="" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover">`;
+  }
+  const letter = profile && profile.forum_username ? esc(profile.forum_username[0].toUpperCase()) : '?';
+  return `<span style="font-size:${Math.floor(size*0.45)}px">${letter}</span>`;
+}
+function api(path, body){
+  return fetch(path, {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({...body, residentId: SESSION.resId, password: SESSION.password})});
+}
+
+// ── Profile ───────────────────────────────────────────────────────────────────
+async function loadMyProfile(){
+  try {
+    const r = await api('/api/forum/profile/get', {});
+    const d = await r.json();
+    MY_PROFILE = d.profile;
+    renderSidebarProfile();
+    // Pre-fill appearance modal
+    document.getElementById('appearance-username').value = MY_PROFILE.forum_username || '';
+    if(MY_PROFILE.avatar_filename){
+      document.getElementById('avatar-preview').innerHTML = `<img src="/api/forum/avatar/${esc(MY_PROFILE.avatar_filename)}" alt="">`;
+    }
+  } catch(e){}
+}
+
+function renderSidebarProfile(){
+  if(!MY_PROFILE) return;
+  const sp = document.getElementById('sp-avatar');
+  sp.innerHTML = avatarHtml(MY_PROFILE, 44);
+  sp.style.cssText = 'width:44px;height:44px;border-radius:50%;border:2px solid var(--gold);object-fit:cover;background:var(--navy-light);display:flex;align-items:center;justify-content:center;font-size:1.2rem;overflow:hidden;flex-shrink:0';
+  document.getElementById('sp-name').textContent = MY_PROFILE.forum_username || SESSION.name;
+  const parts = SESSION.name.split(' ');
+  document.getElementById('sp-meta').textContent = 'Citizen';
+}
+
+// ── Feed ──────────────────────────────────────────────────────────────────────
+function switchFeed(tab){
+  CURRENT_FEED = tab;
+  FEED_OFFSET = 0;
+  EXPANDED_POSTS.clear();
+  const baseTabs = ['foryou','following'];
+  baseTabs.forEach(t => {
+    const tabEl = document.getElementById('tab-'+t);
+    const navEl = document.getElementById('nav-'+t);
+    if(tabEl) tabEl.classList.toggle('active', t===tab);
+    if(navEl) navEl.classList.toggle('active', t===tab);
+  });
+  // Handle custom algo tabs
+  document.querySelectorAll('.feed-tab.algo-tab').forEach(el => {
+    el.classList.toggle('active', el.dataset.algoId === tab);
+  });
+  document.getElementById('nav-myprofile').classList.remove('active');
+  document.getElementById('nav-dms').classList.remove('active');
+  document.getElementById('feed-tabs').style.display='flex';
+  document.getElementById('feed-content').innerHTML='<div class="feed-loading"><div class="spin"></div></div>';
+  loadFeed();
+}
+
+async function loadFeed(append=false){
+  if(FEED_LOADING) return;
+  FEED_LOADING = true;
+  try {
+    // Determine if current feed is a custom algorithm
+    const algos = getAlgorithms();
+    const customAlgo = algos.find(a => a.id === CURRENT_FEED);
+    const apiType = customAlgo ? 'foryou' : CURRENT_FEED;
+
+    const r = await api('/api/forum/posts/feed', {feedType: apiType, offset: FEED_OFFSET, limit: 20});
+    const d = await r.json();
+    let posts = d.posts || [];
+
+    // Apply algorithm for custom feeds OR For You (with default balanced settings)
+    if(posts.length > 0){
+      const algoToUse = customAlgo || {
+        smallPct: 34, mediumPct: 33, largePct: 33,
+        controversial: 5, popular: 5, niche: 3
+      };
+      posts = applyAlgorithmFilter(posts, algoToUse);
+    }
+
+    if(!append){
+      document.getElementById('feed-content').innerHTML = posts.length ? '' :
+        '<div class="feed-empty">No posts yet. Be the first to post! 🏛</div>';
+    }
+    posts.forEach(p => (window.appendPostToFeed||appendPostToFeed)(p));
+    FEED_OFFSET += posts.length;
+  } catch(e){
+    if(!append) document.getElementById('feed-content').innerHTML = '<div class="feed-empty">Failed to load feed.</div>';
+  }
+  FEED_LOADING = false;
+}
+
+function applyAlgorithmFilter(posts, algo){
+  // ── Account size thresholds ───────────────────────────────────────────────
+  // Small  = 0-10 followers, Medium = 11-100, Large = 101+
+  function accountBucket(p){
+    const fc = (p.profile && p.profile._follower_count) || 0;
+    if (fc <= 10)  return 'small';
+    if (fc <= 100) return 'medium';
+    return 'large';
+  }
+
+  // ── Score each post ────────────────────────────────────────────────────────
+  const scored = posts.map(p => {
+    const hoursOld  = p.created_at
+      ? Math.max(0.1, (Date.now() - new Date(p.created_at + (p.created_at.endsWith('Z') ? '' : ' UTC')).getTime()) / 3600000)
+      : 1;
+    const ageH      = Math.min(hoursOld, 72);         // cap rate window at 72h
+    const likes     = p.likes_count    || 0;
+    const retweets  = p.retweets_count || 0;
+    const comments  = p.comments_count || 0;
+    const views     = p.views_count    || 1;
+    const followers = (p.profile && p.profile._follower_count) || 0;
+
+    const likesHr   = likes    / ageH;
+    const rtsHr     = retweets / ageH;
+    const cmtsHr    = comments / ageH;
+    const engRate   = (likes + retweets * 2 + comments) / views; // engagement rate
+
+    // ── Content signal scores (0–10 sliders normalised to 0–1) ───────────────
+    const controversialW = algo.controversial / 10;
+    const popularW       = algo.popular       / 10;
+    const nicheW         = algo.niche         / 10;
+
+    // Controversial = high comment rate relative to views
+    const controversialScore = cmtsHr * (1 / Math.log2(Math.max(views, 2)));
+    // Popular = high likes+retweets rate + good engagement rate
+    const popularScore       = (likesHr + rtsHr * 2) * (1 + engRate);
+    // Niche = low views but decent engagement rate (hidden gems)
+    const nicheScore         = views < 100 ? engRate * 10 : engRate * (100 / views);
+
+    // ── Recency boost: newer posts get a bonus that decays over 24h ──────────
+    const recencyBoost = Math.max(0, 1 - hoursOld / 24);
+
+    // ── Account size multiplier from sliders ─────────────────────────────────
+    const bucket = accountBucket(p);
+    const sizeWeight = bucket === 'small'  ? (algo.smallPct  || 33) / 100
+                     : bucket === 'medium' ? (algo.mediumPct || 33) / 100
+                     :                      (algo.largePct   || 34) / 100;
+    // Normalise so accounts aren't penalised just because their bucket is smaller
+    const maxWeight = Math.max(algo.smallPct || 33, algo.mediumPct || 33, algo.largePct || 34) / 100;
+    const sizeMultiplier = 0.5 + (sizeWeight / maxWeight) * 1.5;  // range 0.5 – 2.0
+
+    // ── Final score ────────────────────────────────────────────────────────────
+    let score = (
+      controversialW * controversialScore * 4 +
+      popularW       * popularScore       * 3 +
+      nicheW         * nicheScore         * 5 +
+      recencyBoost   * 2                      // always give fresh posts a small edge
+    ) * sizeMultiplier;
+
+    // Small random jitter (±5%) so identical-score posts aren't always identical order
+    score *= (0.95 + Math.random() * 0.1);
+
+    return {...p, _algoScore: score, _bucket: bucket};
+  });
+
+  return scored.sort((a, b) => b._algoScore - a._algoScore);
+}
+
+function appendPostToFeed(post){
+  const el = buildPostCard(post);
+  document.getElementById('feed-content').appendChild(el);
+}
+
+function buildPostCard(post){
+  const card = document.createElement('div');
+  card.className = 'post-card';
+  card.dataset.postId = post.id;
+
+  let html = '';
+  if(post.is_retweet && post.retweeted_by){
+    html += `<div class="post-retweet-label">🔁 ${esc(post.retweeted_by)} reposted</div>`;
+  }
+  const isMod = post.profile && post.profile._is_moderator;
+  const modBadge = isMod ? `<span class="mod-star" title="Moderator">★</span>` : '';
+  html += `<div class="post-header">
+    <div class="post-avatar" onclick="showUserProfile(${post.res_id},event)" title="View profile">${avatarHtml(post.profile, 38)}</div>
+    <div class="post-meta" style="flex:1;min-width:0">
+      <div class="post-username" onclick="showUserProfile(${post.res_id},event)">${esc(post.profile ? post.profile.forum_username : '?')}${modBadge}</div>
+      <div class="post-time">${timeAgo(post.created_at)}</div>
+    </div>
+    <a href="/forum/${post.id}" target="_blank" class="post-permalink-btn" title="Open post permalink" onclick="event.stopPropagation()">🌐</a>
+    ${(IS_MODERATOR || IS_HEXARCHY) && post.res_id !== parseInt(SESSION.resId) ? `<button class="mod-delete-post-btn" onclick="modDeletePost(${post.id},event)" title="Delete post (mod)">🗑</button>` : ''}
+  </div>
+  <div class="post-body">${esc(post.content)}</div>`;
+
+  if(post.media_filename){
+    if(post.media_type === 'video'){
+      html += `<video class="post-media-video" controls preload="metadata"><source src="/api/forum/media/${esc(post.media_filename)}" type="video/mp4"></video>`;
+    } else {
+      html += `<img class="post-media" src="/api/forum/media/${esc(post.media_filename)}" alt="Post media" loading="lazy" style="cursor:zoom-in" onclick="forumShowImgOverlay('/api/forum/media/${esc(post.media_filename)}')" title="Click to expand">`;
+    }
+  }
+
+  // Calculate metrics — freeze rates at 48h
+  const views = post.views_count || 0;
+  const pctLiked = views > 0 ? ((post.likes_count||0) / views * 100).toFixed(1) : '—';
+  const hoursOld = post.created_at ? Math.max(0.1, (Date.now() - new Date(post.created_at + (post.created_at.endsWith('Z')?'':' UTC')).getTime()) / 3600000) : 1;
+  const isFrozen = hoursOld >= 48;
+  const rateHours = isFrozen ? 48 : hoursOld;
+  const likesPerHr = ((post.likes_count||0) / rateHours).toFixed(2);
+  const cmtsPerHr = ((post.comments_count||0) / rateHours).toFixed(2);
+  const frozenClass = isFrozen ? ' metric-frozen' : '';
+  const frozenIcon = isFrozen ? ' <span class="frozen-icon" title="Rate frozen after 48 hours">❄</span>' : '';
+  html += `<div class="post-actions">
+    <button class="post-action ${post.user_liked?'liked':''}" onclick="toggleLike(${post.id},event)" id="like-btn-${post.id}">
+      <span class="post-action-icon">${post.user_liked?'❤️':'🤍'}</span>
+      <span id="like-count-${post.id}">${post.likes_count||0}</span>
+    </button>
+    <button class="post-action ${post.user_retweeted?'retweeted':''}" onclick="toggleRetweet(${post.id},event)" id="rt-btn-${post.id}">
+      <span class="post-action-icon">🔁</span>
+      <span id="rt-count-${post.id}">${post.retweets_count||0}</span>
+    </button>
+    <button class="post-action" onclick="toggleComments(${post.id},event)" id="cm-btn-${post.id}">
+      <span class="post-action-icon">💬</span>
+      <span id="cm-count-${post.id}">${post.comments_count||0}</span>
+    </button>
+    <div class="post-metric-sep"></div>
+    <div class="post-metric" title="Total unique views">👁 ${views.toLocaleString()}</div>
+    <div class="post-metric" title="Percentage of viewers who liked">% ${pctLiked === '—' ? '—' : pctLiked+'%'}</div>
+    <div class="post-metric${frozenClass}" title="${isFrozen?'Rate frozen at 48h':'Likes per hour'}">❤ ${likesPerHr}/hr${frozenIcon}</div>
+    <div class="post-metric${frozenClass}" title="${isFrozen?'Rate frozen at 48h':'Comments per hour'}">💬 ${cmtsPerHr}/hr${frozenIcon}</div>
+    ${post.res_id !== parseInt(SESSION.resId) ? `
+    <div class="post-metric-sep"></div>
+    <button class="post-action" onclick="openDMWithUser(${post.res_id},event)" title="Send message">
+      <span class="post-action-icon">✉</span>
+    </button>
+    <button class="post-action" onclick="quickFollow(${post.res_id},event)" id="follow-post-btn-${post.res_id}" title="${post.user_follows?'Unfollow':'Follow'}">
+      <span class="post-action-icon">${post.user_follows?'✅':'➕'}</span>
+    </button>` : ''}
+  </div>`;
+
+  card.innerHTML = html;
+  return card;
+}
+
+// ── Likes & Retweets ─────────────────────────────────────────────────────────
+async function toggleLike(postId, e){
+  if(e) e.stopPropagation();
+  const btn = document.getElementById('like-btn-'+postId);
+  const cnt = document.getElementById('like-count-'+postId);
+  const liked = btn.classList.contains('liked');
+  btn.classList.toggle('liked', !liked);
+  btn.querySelector('.post-action-icon').textContent = liked?'🤍':'❤️';
+  cnt.textContent = parseInt(cnt.textContent||0) + (liked?-1:1);
+  try {
+    await api('/api/forum/posts/like', {postId, unlike: liked});
+  } catch(e){}
+}
+
+async function toggleRetweet(postId, e){
+  if(e) e.stopPropagation();
+  const btn = document.getElementById('rt-btn-'+postId);
+  const cnt = document.getElementById('rt-count-'+postId);
+  const rted = btn.classList.contains('retweeted');
+  btn.classList.toggle('retweeted', !rted);
+  cnt.textContent = parseInt(cnt.textContent||0) + (rted?-1:1);
+  try {
+    await api('/api/forum/posts/retweet', {postId, unretweet: rted});
+  } catch(e){}
+}
+
+async function quickFollow(resId, e){
+  if(e) e.stopPropagation();
+  const btn = document.getElementById('follow-post-btn-'+resId);
+  const following = btn.querySelector('.post-action-icon').textContent === '✅';
+  btn.querySelector('.post-action-icon').textContent = following ? '➕' : '✅';
+  try {
+    await api('/api/forum/follow', {targetResId: resId, unfollow: following});
+  } catch(e){}
+}
+
+// ── Comments ──────────────────────────────────────────────────────────────────
+function toggleComments(postId, e){
+  if(e) e.stopPropagation();
+  const card = document.querySelector(`[data-post-id="${postId}"]`);
+  if(!card) return;
+  const existing = card.querySelector('.comments-thread');
+  if(existing){ existing.remove(); EXPANDED_POSTS.delete(postId); return; }
+  EXPANDED_POSTS.add(postId);
+  const thread = document.createElement('div');
+  thread.className = 'comments-thread';
+  thread.innerHTML = '<div class="feed-loading" style="padding:12px"><div class="spin" style="width:16px;height:16px"></div></div>';
+  card.appendChild(thread);
+  loadComments(postId, thread);
+}
+
+async function loadComments(postId, container){
+  try {
+    const r = await api('/api/forum/posts/comments', {postId});
+    const d = await r.json();
+    const comments = d.comments || [];
+    let html = '';
+    comments.forEach(c => {
+      const cid = c.id || (postId+'_'+Math.random().toString(36).slice(2));
+      const cl = COMMENT_LIKES[cid] || {liked:false, count:0};
+      const age = c.created_at ? Math.max(0.1,(Date.now()-new Date(c.created_at+(c.created_at.endsWith('Z')?'':' UTC')).getTime())/3600000) : 1;
+      const isFrozen = age >= 48;
+      const rateH = isFrozen ? 48 : age;
+      const likeRate = (cl.count / rateH).toFixed(2);
+      const frozenNote = isFrozen ? ' ❄' : '';
+      // Nested replies stored locally
+      const replies = COMMENT_REPLIES[cid] || [];
+      let repliesHtml = '';
+      if(replies.length){
+        repliesHtml = `<div class="nested-comments">${replies.map(rp=>`
+          <div class="nested-comment-card">
+            <div class="comment-avatar" style="width:22px;height:22px;font-size:.6rem">${avatarHtml(MY_PROFILE, 22)}</div>
+            <div class="nested-comment-body">
+              <div class="comment-user" style="font-size:.65rem">${esc(rp.username)}</div>
+              <div class="comment-text" style="font-size:.74rem">${esc(rp.content)}</div>
+              <div class="comment-time">${rp.time}</div>
+            </div>
+          </div>`).join('')}</div>`;
+      }
+      html += `<div class="comment-card" data-comment-id="${cid}">
+        <div class="comment-avatar">${avatarHtml(c.profile, 28)}</div>
+        <div class="comment-body">
+          <div class="comment-user">${esc(c.profile ? c.profile.forum_username : '?')}</div>
+          <div class="comment-text">${esc(c.content)}</div>
+          <div class="comment-time">${timeAgo(c.created_at)}</div>
+          ${repliesHtml}
+          <div class="comment-actions">
+            <button class="comment-action-btn ${cl.liked?'liked':''}" onclick="toggleCommentLike('${cid}',event)" id="clbtn-${cid}">
+              ${cl.liked?'❤️':'🤍'} <span id="clc-${cid}">${cl.count}</span>
+            </button>
+            <button class="comment-action-btn" onclick="toggleCommentReply('${cid}',${postId},event)">
+              💬 Reply
+            </button>
+            <span class="comment-stat">❤ ${likeRate}/hr${frozenNote}</span>
+            <span class="comment-stat">· ${cl.count} like${cl.count===1?'':'s'} · ${replies.length} repl${replies.length===1?'y':'ies'}</span>
+          </div>
+          <div class="nested-reply-input-row" id="reply-row-${cid}" style="display:none">
+            <div class="comment-avatar" style="width:22px;height:22px;font-size:.6rem;flex-shrink:0">${avatarHtml(MY_PROFILE, 22)}</div>
+            <textarea class="nested-reply-input" id="reply-input-${cid}" placeholder="Write a reply…" rows="1" maxlength="300"></textarea>
+            <button class="nested-reply-submit" onclick="submitCommentReply('${cid}',${postId},event)">Reply</button>
+          </div>
+        </div>
+      </div>`;
+    });
+    const myAvatar = avatarHtml(MY_PROFILE, 28);
+    html += `<div class="comment-card">
+      <div class="comment-avatar">${myAvatar}</div>
+      <div style="flex:1;display:flex;gap:6px;align-items:flex-end">
+        <textarea class="comment-input" id="comment-input-${postId}" placeholder="Write a reply…" rows="1" maxlength="300"></textarea>
+        <button class="comment-submit" onclick="submitComment(${postId})">Reply</button>
+      </div>
+    </div>`;
+    container.innerHTML = html;
+  } catch(e){
+    container.innerHTML = '<div style="color:var(--red);font-size:.75rem;padding:8px">Failed to load comments.</div>';
+  }
+}
+
+function toggleCommentLike(cid, e){
+  if(e) e.stopPropagation();
+  if(!COMMENT_LIKES[cid]) COMMENT_LIKES[cid] = {liked:false, count:0};
+  const cl = COMMENT_LIKES[cid];
+  cl.liked = !cl.liked;
+  cl.count = Math.max(0, cl.count + (cl.liked ? 1 : -1));
+  const btn = document.getElementById('clbtn-'+cid);
+  const cnt = document.getElementById('clc-'+cid);
+  if(btn){ btn.classList.toggle('liked', cl.liked); btn.innerHTML = `${cl.liked?'❤️':'🤍'} <span id="clc-${cid}">${cl.count}</span>`; }
+}
+
+function toggleCommentReply(cid, postId, e){
+  if(e) e.stopPropagation();
+  const row = document.getElementById('reply-row-'+cid);
+  if(!row) return;
+  const isVisible = row.style.display !== 'none';
+  row.style.display = isVisible ? 'none' : 'flex';
+  if(!isVisible){ const inp = document.getElementById('reply-input-'+cid); if(inp) inp.focus(); }
+}
+
+function submitCommentReply(cid, postId, e){
+  if(e) e.stopPropagation();
+  const inp = document.getElementById('reply-input-'+cid);
+  if(!inp || !inp.value.trim()) return;
+  const content = inp.value.trim();
+  if(!COMMENT_REPLIES[cid]) COMMENT_REPLIES[cid] = [];
+  COMMENT_REPLIES[cid].push({
+    username: MY_PROFILE ? (MY_PROFILE.forum_username || SESSION.name) : '?',
+    content,
+    time: 'just now'
+  });
+  inp.value = '';
+  document.getElementById('reply-row-'+cid).style.display = 'none';
+  // Reload the comments thread to reflect new reply
+  const thread = document.querySelector(`[data-post-id="${postId}"] .comments-thread`);
+  if(thread) loadComments(postId, thread);
+}
+
+async function submitComment(postId){
+  const input = document.getElementById('comment-input-'+postId);
+  const content = input.value.trim();
+  if(!content) return;
+  try {
+    const r = await api('/api/forum/posts/comment', {postId, content});
+    const d = await r.json();
+    if(d.success){
+      input.value = '';
+      const cnt = document.getElementById('cm-count-'+postId);
+      if(cnt) cnt.textContent = parseInt(cnt.textContent||0)+1;
+      const thread = document.querySelector(`[data-post-id="${postId}"] .comments-thread`);
+      if(thread) loadComments(postId, thread);
+    }
+  } catch(e){}
+}
+
+// ── New Post ──────────────────────────────────────────────────────────────────
+function updatePostCount(){
+  const len = document.getElementById('new-post-content').value.length;
+  const el = document.getElementById('post-char-count');
+  el.textContent = len + ' / 300';
+  el.classList.toggle('warn', len > 270);
+}
+
+async function handlePostMedia(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  const isImg = file.type.match(/image\/jpe?g/i);
+  const isVid = file.type === 'video/mp4';
+  if(!isImg && !isVid){ alert('Only JPG images or MP4 videos allowed.'); return; }
+  if(isImg && file.size > 1*1024*1024){ alert('Image must be under 1MB.'); return; }
+  if(isVid && file.size > 10*1024*1024){ alert('Video must be under 10MB.'); return; }
+  POST_MEDIA_FILE = file;
+  // Read as base64
+  POST_MEDIA_DATA = await new Promise((res,rej)=>{
+    const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(); r.readAsDataURL(file);
+  });
+  document.getElementById('media-filename').textContent = file.name;
+  const wrap = document.getElementById('media-preview-wrap');
+  if(isVid){
+    wrap.innerHTML = `<video style="max-width:100%;max-height:200px;border-radius:4px;border:1px solid var(--border)" controls><source src="${POST_MEDIA_DATA}" type="video/mp4"></video>
+      <div class="media-remove" onclick="clearPostMedia()">✕</div>`;
+  } else {
+    wrap.innerHTML = `<img src="${POST_MEDIA_DATA}" style="max-width:100%;max-height:200px;border-radius:4px;border:1px solid var(--border);object-fit:contain">
+      <div class="media-remove" onclick="clearPostMedia()">✕</div>`;
+  }
+  wrap.classList.add('show');
+  document.getElementById('media-add-btn').style.display = 'none';
+}
+
+function clearPostMedia(){
+  POST_MEDIA_FILE = null; POST_MEDIA_DATA = null;
+  document.getElementById('media-preview-wrap').innerHTML='';
+  document.getElementById('media-preview-wrap').classList.remove('show');
+  document.getElementById('media-filename').textContent='';
+  document.getElementById('media-add-btn').style.display='';
+  document.getElementById('new-post-media-input').value='';
+}
+
+async function submitPost(){
+  const content = document.getElementById('new-post-content').value.trim();
+  const err = document.getElementById('new-post-err');
+  err.classList.remove('show'); err.textContent='';
+  if(!content && !POST_MEDIA_DATA){ err.textContent='Post content is required.'; err.classList.add('show'); return; }
+  if(content.length > 300){ err.textContent='Max 300 characters.'; err.classList.add('show'); return; }
+  const btn = document.getElementById('new-post-submit');
+  btn.disabled=true; btn.textContent='Publishing…';
+  try {
+    const r = await api('/api/forum/posts/create', {content, mediaData: POST_MEDIA_DATA, mediaType: POST_MEDIA_FILE ? (POST_MEDIA_FILE.type==='video/mp4'?'video':'image') : null});
+    const d = await r.json();
+    if(d.error){ err.textContent=d.error; err.classList.add('show'); btn.disabled=false; btn.textContent='Publish Post'; return; }
+    clearPostMedia();
+    document.getElementById('new-post-content').value='';
+    updatePostCount();
+    closeModal('new-post-modal');
+    // Prepend to feed
+    FEED_OFFSET++;
+    const feed = document.getElementById('feed-content');
+    const emptyMsg = feed.querySelector('.feed-empty');
+    if(emptyMsg) emptyMsg.remove();
+    const card = buildPostCard(d.post);
+    feed.insertBefore(card, feed.firstChild);
+    if(window._viewObserver) _viewObserver.observe(card);
+  } catch(e){ err.textContent='Connection error.'; err.classList.add('show'); }
+  btn.disabled=false; btn.textContent='Publish Post';
+}
+
+// ── Appearance ────────────────────────────────────────────────────────────────
+async function handleAvatarFile(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  if(file.size > 2*1024*1024){ alert('Avatar must be under 2MB.'); return; }
+  AVATAR_DATA = await new Promise((res,rej)=>{
+    const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(); r.readAsDataURL(file);
+  });
+  document.getElementById('avatar-preview').innerHTML = `<img src="${AVATAR_DATA}" alt="">`;
+}
+
+async function saveAppearance(){
+  const username = document.getElementById('appearance-username').value.trim();
+  const err = document.getElementById('appearance-err');
+  const ok = document.getElementById('appearance-ok');
+  err.classList.remove('show'); ok.classList.remove('show');
+  if(!username){ err.textContent='Username is required.'; err.classList.add('show'); return; }
+  if(username.length < 2){ err.textContent='Username must be at least 2 characters.'; err.classList.add('show'); return; }
+  const btn = document.getElementById('appearance-submit');
+  btn.disabled=true; btn.textContent='Saving…';
+  try {
+    const r = await api('/api/forum/profile/update', {forumUsername: username, avatarData: AVATAR_DATA});
+    const d = await r.json();
+    if(d.error){ err.textContent=d.error; err.classList.add('show'); }
+    else {
+      MY_PROFILE = d.profile;
+      ok.textContent = '✓ Appearance updated!'; ok.classList.add('show');
+      renderSidebarProfile();
+      AVATAR_DATA = null;
+      if(MY_PROFILE.avatar_filename){
+        document.getElementById('avatar-preview').innerHTML = `<img src="/api/forum/avatar/${esc(MY_PROFILE.avatar_filename)}" alt="">`;
+      }
+    }
+  } catch(e){ err.textContent='Connection error.'; err.classList.add('show'); }
+  btn.disabled=false; btn.textContent='Save Changes';
+}
+
+// ── Manage Follows/Blocks ─────────────────────────────────────────────────────
+function switchManageTab(tab){
+  MANAGE_TAB = tab;
+  ['following','followers','blocked'].forEach(t=>{
+    document.getElementById('mtab-'+t).classList.toggle('active',t===tab);
+  });
+  loadManage();
+}
+
+async function loadManage(){
+  const list = document.getElementById('manage-list');
+  list.innerHTML = '<div class="feed-loading"><div class="spin"></div></div>';
+  try {
+    const r = await api('/api/forum/manage/list', {listType: MANAGE_TAB});
+    const d = await r.json();
+    const items = d.users || [];
+    if(!items.length){ list.innerHTML='<div style="padding:20px;text-align:center;color:var(--muted);font-style:italic;font-size:.82rem">No users in this list.</div>'; return; }
+    list.innerHTML = items.map(u => {
+      const action = MANAGE_TAB === 'blocked'
+        ? `<button class="danger-btn" onclick="manageAction('unblock',${u.res_id})">Unblock</button>`
+        : MANAGE_TAB === 'following'
+        ? `<button class="danger-btn" onclick="manageAction('unfollow',${u.res_id})">Unfollow</button>`
+        : `<div style="font-family:'Josefin Sans',sans-serif;font-size:.52rem;color:var(--muted);white-space:nowrap">Follows you</div>`;
+      return `<div class="manage-list-item" id="manage-item-${u.res_id}">
+        <div class="manage-avatar">${avatarHtml(u, 34)}</div>
+        <div class="manage-name">${esc(u.forum_username||'?')}</div>
+        ${action}
+      </div>`;
+    }).join('');
+  } catch(e){ list.innerHTML='<div style="color:var(--red);font-size:.78rem;padding:10px">Failed to load.</div>'; }
+}
+
+async function manageAction(action, targetResId){
+  try {
+    const path = action==='unblock' ? '/api/forum/block' : '/api/forum/follow';
+    const body = action==='unblock'
+      ? {targetResId, unblock: true}
+      : {targetResId, unfollow: true};
+    await api(path, body);
+    const item = document.getElementById('manage-item-'+targetResId);
+    if(item) item.style.opacity='0.3';
+    setTimeout(()=>loadManage(), 400);
+  } catch(e){}
+}
+
+// ── User Profile Modal ────────────────────────────────────────────────────────
+async function showUserProfile(resId, e){
+  if(e) e.stopPropagation();
+  if(resId === parseInt(SESSION.resId)){ showMyProfile(); return; }
+  openModal('user-modal');
+  document.getElementById('user-modal-inner').innerHTML='<div class="feed-loading" style="padding:30px"><div class="spin"></div></div>';
+  try {
+    const r = await api('/api/forum/profile/view', {targetResId: resId});
+    const d = await r.json();
+    const p = d.profile;
+    const posts = d.posts || [];
+    const isFollowing = d.is_following;
+    const isBlocked = d.is_blocked;
+    const canMod = IS_MODERATOR || IS_HEXARCHY;
+    const isMod = p && p._is_moderator;
+    const modBadge = isMod ? `<span class="mod-star" title="Moderator">★</span>` : '';
+
+    // Check active ban
+    const banR = await api('/api/forum/moderation/ban-status', {});
+    // we can't check target ban from here without a separate endpoint - use profile ban field
+    const targetBan = p._ban || null;
+
+    let html = `<div class="profile-banner">
+      <div class="profile-big-avatar">${avatarHtml(p, 70)}</div>
+      <div class="profile-username-big">${esc(p.forum_username||'?')}${modBadge}</div>
+      <div style="font-family:'Josefin Sans',sans-serif;font-size:.52rem;color:var(--muted);margin-top:4px;letter-spacing:.1em">${(d.followers_count||0)} followers · ${(d.following_count||0)} following</div>
+      <div class="profile-follow-actions">
+        <button class="tbtn ${isFollowing?'':'primary'}" id="profile-follow-btn" onclick="profileFollowAction(${resId}, ${isFollowing})">${isFollowing?'✓ Following':'+ Follow'}</button>
+        <button class="tbtn" onclick="openDMWithUser(${resId}, null)">✉ Message</button>
+        <button class="tbtn" id="profile-block-btn" onclick="profileBlockAction(${resId}, ${isBlocked})" style="color:var(--muted)">${isBlocked?'Unblock':'Block'}</button>
+      </div>
+    </div>
+    <!-- Profile tabs -->
+    <div class="manage-tabs" style="margin:0">
+      <div class="manage-tab active" id="ptab-posts" onclick="switchProfileTab('posts',${resId})">Posts</div>
+      ${canMod ? `<div class="manage-tab" id="ptab-mod" onclick="switchProfileTab('mod',${resId})">🛡 Moderation</div>` : ''}
+    </div>
+    <!-- Posts tab -->
+    <div id="profile-tab-posts" style="padding:14px">`;
+    if(!posts.length) html += '<div class="feed-empty">No posts yet.</div>';
+    posts.slice(0,5).forEach(post => {
+      html += `<div style="border-bottom:1px solid rgba(201,168,76,.07);padding:10px 0">
+        <div class="post-body" style="margin-bottom:6px">${esc(post.content)}</div>
+        <div style="font-family:'Josefin Sans',sans-serif;font-size:.5rem;color:var(--muted)">${timeAgo(post.created_at)} · ❤️ ${post.likes_count||0} · 🔁 ${post.retweets_count||0}
+          ${canMod ? `<button class="mod-delete-post-btn" style="display:inline-flex;margin-left:8px" onclick="modDeletePost(${post.id},event)">🗑 Delete</button>` : ''}
+        </div>
+      </div>`;
+    });
+    html += `</div>`;
+
+    if(canMod){
+      const currentBanStatus = targetBan && targetBan.active ?
+        (targetBan.is_permanent ? 'Permanently banned' : `Banned until ${targetBan.expires_at ? targetBan.expires_at.slice(0,10) : '?'}`) : 'Not banned';
+      html += `<!-- Moderation tab -->
+      <div id="profile-tab-mod" style="display:none;padding:14px">
+        <div class="algo-section-title" style="margin-bottom:10px">Ban User from Posting</div>
+        <div style="font-family:'Josefin Sans',sans-serif;font-size:.55rem;color:var(--muted);margin-bottom:10px">
+          Current status: <span style="color:${targetBan && targetBan.active ? 'var(--red)' : 'var(--green)'}">${currentBanStatus}</span>
+        </div>
+        ${targetBan && targetBan.active ? `<button class="modal-btn secondary" style="margin-bottom:12px;width:100%;padding:8px" onclick="modUnban(${resId})">🔓 Lift Current Ban</button>` : ''}
+        <div class="ban-duration-btns" id="ban-dur-btns">
+          <button class="ban-dur-btn" onclick="selectBanDur(3,this)">3 Days</button>
+          <button class="ban-dur-btn" onclick="selectBanDur(7,this)">7 Days</button>
+          <button class="ban-dur-btn" onclick="selectBanDur(14,this)">14 Days</button>
+          <button class="ban-dur-btn" onclick="selectBanDur(30,this)">30 Days</button>
+          <button class="ban-dur-btn" onclick="selectBanDur(null,this)">Permanent</button>
+        </div>
+        <textarea class="ban-reason-input" id="ban-reason-${resId}" placeholder="Reason for ban (max 300 characters)…" maxlength="300"></textarea>
+        <div class="modal-err" id="ban-err-${resId}"></div>
+        <button class="ban-submit-btn" onclick="submitBan(${resId})">Issue Ban</button>
+      </div>`;
+    }
+
+    html += `<div style="padding:10px 14px;text-align:right">
+      <button class="modal-close" onclick="closeModal('user-modal')" style="padding:6px 14px;border:1px solid var(--border);border-radius:3px;color:var(--muted);background:none;font-size:.65rem;cursor:pointer;letter-spacing:.1em">Close</button>
+    </div>`;
+    document.getElementById('user-modal-inner').innerHTML = html;
+    BAN_SELECTED_DURATION = null;
+  } catch(e){ document.getElementById('user-modal-inner').innerHTML='<div class="feed-empty">Failed to load profile.</div>'; }
+}
+
+function switchProfileTab(tab, resId){
+  ['posts','mod'].forEach(t=>{
+    const el = document.getElementById('profile-tab-'+t);
+    const btn = document.getElementById('ptab-'+t);
+    if(el) el.style.display = t===tab ? '' : 'none';
+    if(btn) btn.classList.toggle('active', t===tab);
+  });
+}
+
+function selectBanDur(days, btn){
+  BAN_SELECTED_DURATION = days;
+  document.querySelectorAll('.ban-dur-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');
+}
+
+async function submitBan(resId){
+  const errEl = document.getElementById('ban-err-'+resId);
+  errEl.classList.remove('show');
+  const reason = (document.getElementById('ban-reason-'+resId)||{}).value || '';
+  if(BAN_SELECTED_DURATION === undefined || BAN_SELECTED_DURATION === undefined){
+    // check if null was explicitly selected vs not selected
+  }
+  const btn = document.querySelector('.ban-submit-btn');
+  if(btn){ btn.disabled=true; btn.textContent='Issuing ban…'; }
+  try {
+    const r = await api('/api/forum/moderation/ban', {targetResId: resId, durationDays: BAN_SELECTED_DURATION, reason});
+    const d = await r.json();
+    if(d.success){
+      closeModal('user-modal');
+    } else {
+      errEl.textContent = d.error || 'Failed to issue ban.';
+      errEl.classList.add('show');
+    }
+  } catch(ex){
+    errEl.textContent = 'Server error.'; errEl.classList.add('show');
+  } finally {
+    if(btn){ btn.disabled=false; btn.textContent='Issue Ban'; }
+  }
+}
+
+async function modUnban(resId){
+  await api('/api/forum/moderation/unban', {targetResId: resId});
+  closeModal('user-modal');
+}
+
+async function modDeletePost(postId, e){
+  if(e) e.stopPropagation();
+  if(!confirm('Delete this post? This cannot be undone.')) return;
+  const r = await api('/api/forum/moderation/delete-post', {postId});
+  const d = await r.json();
+  if(d.success){
+    const card = document.querySelector(`[data-post-id="${postId}"]`);
+    if(card) card.remove();
+    closeModal('user-modal');
+  }
+}
+
+async function profileFollowAction(resId, isFollowing){
+  const btn = document.getElementById('profile-follow-btn');
+  btn.disabled=true;
+  await api('/api/forum/follow', {targetResId: resId, unfollow: isFollowing});
+  btn.textContent = isFollowing ? '+ Follow' : '✓ Following';
+  btn.className = `tbtn ${isFollowing?'primary':''}`;
+  btn.onclick = ()=>profileFollowAction(resId, !isFollowing);
+  btn.disabled=false;
+}
+
+async function profileBlockAction(resId, isBlocked){
+  const btn = document.getElementById('profile-block-btn');
+  btn.disabled=true;
+  await api('/api/forum/block', {targetResId: resId, unblock: isBlocked});
+  btn.textContent = isBlocked ? 'Block' : 'Unblock';
+  btn.onclick = ()=>profileBlockAction(resId, !isBlocked);
+  btn.disabled=false;
+}
+
+// ── My Profile ────────────────────────────────────────────────────────────────
+async function showMyProfile(){
+  CURRENT_FEED = 'mine';
+  ['foryou','following'].forEach(t=>{
+    document.getElementById('tab-'+t) && document.getElementById('tab-'+t).classList.remove('active');
+    document.getElementById('nav-'+t).classList.remove('active');
+  });
+  document.getElementById('nav-myprofile').classList.add('active');
+  document.getElementById('nav-dms').classList.remove('active');
+  document.getElementById('feed-tabs').style.display = 'none';
+  document.getElementById('feed-content').innerHTML = '<div class="feed-loading"><div class="spin"></div></div>';
+  try {
+    const r = await api('/api/forum/posts/mine', {offset:0, limit:30});
+    const d = await r.json();
+    const posts = d.posts || [];
+    document.getElementById('feed-content').innerHTML = posts.length ? '' : '<div class="feed-empty">You have no posts yet. Create your first post! ✍</div>';
+    posts.forEach(p => (window.appendPostToFeed||appendPostToFeed)(p));
+  } catch(e){
+    document.getElementById('feed-content').innerHTML = '<div class="feed-empty">Failed to load.</div>';
+  }
+}
+
+// ── DM System ─────────────────────────────────────────────────────────────────
+function showDMSection(){
+  openModal('dm-modal');
+  loadDMConversations();
+}
+
+async function loadDMConversations(){
+  const el = document.getElementById('dm-conversations');
+  el.innerHTML = '<div class="feed-loading" style="padding:10px"><div class="spin" style="width:16px;height:16px"></div></div>';
+  try {
+    const r = await api('/api/forum/dm/conversations', {});
+    const d = await r.json();
+    const convs = d.conversations || [];
+    if(!convs.length){ el.innerHTML='<div style="padding:14px;text-align:center;color:var(--muted);font-style:italic;font-size:.72rem">No conversations yet</div>'; return; }
+    el.innerHTML = convs.map(c=>`
+      <div class="dm-conv-item ${DM_CURRENT_USER===c.other_res_id?'active':''}" onclick="openDMConvo(${c.other_res_id}, ${JSON.stringify(esc(c.other_username)).replace(/"/g,"'")})">
+        <div class="dm-conv-avatar">${avatarHtml(c.other_profile, 30)}</div>
+        <div style="flex:1;min-width:0">
+          <div class="dm-conv-name">${esc(c.other_username||'?')}</div>
+          <div style="font-family:'Josefin Sans',sans-serif;font-size:.48rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((c.last_message||'').substring(0,30))}${(c.last_message||'').length>30?'…':''}</div>
+        </div>
+        ${c.unread_count>0?`<span style="background:var(--red);color:#fff;font-family:'Josefin Sans',sans-serif;font-size:.46rem;padding:2px 5px;border-radius:10px;flex-shrink:0">${c.unread_count}</span>`:''}
+      </div>`).join('');
+  } catch(e){}
+}
+
+async function openDMConvo(resId, username){
+  DM_CURRENT_USER = resId;
+  document.getElementById('dm-select-hint').style.display='none';
+  const view = document.getElementById('dm-active-view');
+  view.style.display='flex';
+  document.getElementById('dm-header').innerHTML = `<span>${esc(username)}</span>`;
+  document.getElementById('dm-messages').innerHTML = '<div class="feed-loading"><div class="spin" style="width:16px;height:16px"></div></div>';
+  loadDMConversations();
+  await loadDMMessages(resId);
+  if(DM_POLL_INTERVAL) clearInterval(DM_POLL_INTERVAL);
+  DM_POLL_INTERVAL = setInterval(()=>loadDMMessages(resId), 5000);
+}
+
+async function openDMWithUser(resId, e){
+  if(e) e.stopPropagation();
+  openModal('dm-modal');
+  // Get profile first
+  try {
+    const r = await api('/api/forum/profile/view', {targetResId: resId});
+    const d = await r.json();
+    const username = d.profile && d.profile.forum_username ? d.profile.forum_username : 'User';
+    await loadDMConversations();
+    openDMConvo(resId, username);
+  } catch(e){ openDMConvo(resId, 'User'); }
+}
+
+async function loadDMMessages(resId){
+  try {
+    const r = await api('/api/forum/dm/messages', {otherResId: resId});
+    const d = await r.json();
+    const msgs = d.messages || [];
+    const container = document.getElementById('dm-messages');
+    const atBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 60;
+    container.innerHTML = msgs.map(m=>`
+      <div style="display:flex;flex-direction:column;align-items:${m.sender_res_id===parseInt(SESSION.resId)?'flex-end':'flex-start'}">
+        <div class="dm-bubble ${m.sender_res_id===parseInt(SESSION.resId)?'mine':'theirs'}">${esc(m.content)}</div>
+        <div class="dm-bubble-time">${timeAgo(m.created_at)}</div>
+      </div>`).join('');
+    if(atBottom || msgs.length<5) container.scrollTop = container.scrollHeight;
+    checkDMUnread();
+  } catch(e){}
+}
+
+async function sendDM(){
+  const input = document.getElementById('dm-input');
+  const content = input.value.trim();
+  if(!content || !DM_CURRENT_USER) return;
+  input.value='';
+  try {
+    await api('/api/forum/dm/send', {receiverResId: DM_CURRENT_USER, content});
+    loadDMMessages(DM_CURRENT_USER);
+    loadDMConversations();
+  } catch(e){}
+}
+
+function dmKeyDown(e){
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendDM(); }
+}
+
+async function promptDMUser(){
+  const username = prompt('Enter the Forum username of the person you want to message:');
+  if(!username) return;
+  try {
+    const r = await api('/api/forum/profile/find', {forumUsername: username});
+    const d = await r.json();
+    if(d.error || !d.profile){ alert('User not found: '+username); return; }
+    openDMConvo(d.profile.res_id, d.profile.forum_username);
+  } catch(e){ alert('Error finding user.'); }
+}
+
+async function checkDMUnread(){
+  try {
+    const r = await api('/api/forum/dm/unread-count', {});
+    const d = await r.json();
+    const badge = document.getElementById('unread-badge');
+    const dmBtn = document.getElementById('dm-topbtn');
+    if(d.count > 0){
+      badge.style.display=''; badge.textContent=d.count;
+      dmBtn.classList.add('has-notif');
+    } else {
+      badge.style.display='none';
+      dmBtn.classList.remove('has-notif');
+    }
+  } catch(e){}
+}
+
+// ── Suggested & Active Users ──────────────────────────────────────────────────
+async function loadSuggestedFollows(){
+  try {
+    const r = await api('/api/forum/users/suggested', {});
+    const d = await r.json();
+    const users = d.users || [];
+    const el = document.getElementById('suggested-follows');
+    if(!users.length){ el.innerHTML='<div style="color:var(--muted);font-style:italic;font-size:.75rem">No suggestions yet.</div>'; return; }
+    el.innerHTML = users.slice(0,5).map(u=>`
+      <div class="suggest-row">
+        <div class="suggest-avatar" style="cursor:pointer" onclick="showUserProfile(${u.res_id},event)">${avatarHtml(u, 30)}</div>
+        <div class="suggest-name" style="cursor:pointer" onclick="showUserProfile(${u.res_id},event)">${esc(u.forum_username||'?')}</div>
+        <button class="follow-btn-sm ${u.is_following?'following':''}" id="sug-follow-${u.res_id}" onclick="sugFollow(${u.res_id})">
+          ${u.is_following?'✓ Following':'Follow'}
+        </button>
+      </div>`).join('');
+  } catch(e){}
+}
+
+async function sugFollow(resId){
+  const btn = document.getElementById('sug-follow-'+resId);
+  const following = btn.classList.contains('following');
+  btn.classList.toggle('following', !following);
+  btn.textContent = following ? 'Follow' : '✓ Following';
+  await api('/api/forum/follow', {targetResId: resId, unfollow: following});
+}
+
+async function loadActiveUsers(){
+  try {
+    const r = await api('/api/forum/users/active', {});
+    const d = await r.json();
+    const users = d.users || [];
+    const el = document.getElementById('active-users');
+    if(!users.length){ el.innerHTML='<div style="color:var(--muted);font-style:italic;font-size:.75rem">No activity yet.</div>'; return; }
+    el.innerHTML = users.slice(0,5).map(u=>`
+      <div class="suggest-row">
+        <div class="suggest-avatar" style="cursor:pointer" onclick="showUserProfile(${u.res_id},event)">${avatarHtml(u, 30)}</div>
+        <div class="suggest-name" style="cursor:pointer" onclick="showUserProfile(${u.res_id},event)">${esc(u.forum_username||'?')}</div>
+        <div style="font-family:'Josefin Sans',sans-serif;font-size:.48rem;color:var(--gold);letter-spacing:.06em">${u.post_count||0} posts</div>
+      </div>`).join('');
+  } catch(e){}
+}
+
+// ── Infinite scroll ───────────────────────────────────────────────────────────
+document.getElementById('main-feed').addEventListener('scroll', function(){
+  if(this.scrollTop + this.clientHeight > this.scrollHeight - 200){
+    const algos = getAlgorithms();
+    const isCustom = algos.some(a => a.id === CURRENT_FEED);
+    if(['foryou','following'].includes(CURRENT_FEED) || isCustom) loadFeed(true);
+  }
+});
+
+// ── Moderation Modal ──────────────────────────────────────────────────────────
+async function openModerationModal(){
+  openModal('mod-modal');
+  document.getElementById('mod-list-container').innerHTML = '<div class="feed-loading" style="padding:20px"><div class="spin"></div></div>';
+  document.getElementById('mod-add-section').style.display = IS_HEXARCHY ? '' : 'none';
+  document.getElementById('mod-add-err').classList.remove('show');
+  document.getElementById('mod-add-ok').classList.remove('show');
+  const r = await api('/api/forum/moderation/list', {});
+  const d = await r.json();
+  const mods = d.moderators || [];
+  const el = document.getElementById('mod-list-container');
+  if(!mods.length){
+    el.innerHTML = '<div style="color:var(--muted);font-style:italic;font-size:.78rem">No moderators appointed yet.</div>';
+    return;
+  }
+  el.innerHTML = mods.map(m => `
+    <div class="mod-list-row">
+      <div class="comment-avatar" style="width:30px;height:30px;font-size:.8rem;flex-shrink:0">${avatarHtml({avatar_filename:m.avatar_filename,forum_username:m.forum_username},30)}</div>
+      <div style="flex:1">
+        <div class="mod-list-name">${esc(m.forum_username)} <span style="color:var(--red);font-size:.7rem">★</span></div>
+        <div class="mod-stat-row">Res#${m.res_id} · This month: <span>${m.deletes_this_month} deleted posts</span> · <span>${m.bans_this_month} bans</span></div>
+      </div>
+      ${IS_HEXARCHY ? `<button class="mod-remove-btn" onclick="removeModerator(${m.res_id})">Remove</button>` : ''}
+    </div>`).join('');
+}
+
+async function addModerator(){
+  const errEl = document.getElementById('mod-add-err');
+  const okEl  = document.getElementById('mod-add-ok');
+  errEl.classList.remove('show'); okEl.classList.remove('show');
+  const resId = parseInt(document.getElementById('mod-add-resid').value);
+  if(!resId){ errEl.textContent='Enter a Resident Number.'; errEl.classList.add('show'); return; }
+  const r = await api('/api/forum/moderation/add', {targetResId: resId});
+  const d = await r.json();
+  if(d.success){
+    okEl.textContent = `✓ Resident #${resId} is now a moderator.`; okEl.classList.add('show');
+    document.getElementById('mod-add-resid').value = '';
+    openModerationModal();
+  } else {
+    errEl.textContent = d.error || 'Failed.'; errEl.classList.add('show');
+  }
+}
+
+async function removeModerator(resId){
+  if(!confirm(`Remove Resident #${resId} as moderator?`)) return;
+  await api('/api/forum/moderation/remove', {targetResId: resId});
+  openModerationModal();
+}
+
+// ── Ban notification check ────────────────────────────────────────────────────
+async function checkMyBanStatus(){
+  try {
+    const r = await api('/api/forum/moderation/ban-status', {});
+    const d = await r.json();
+    MY_BAN = d.ban || null;
+    renderBanNotice();
+  } catch(e){}
+}
+
+function renderBanNotice(){
+  let el = document.getElementById('ban-notice-bar');
+  if(!MY_BAN){ if(el) el.remove(); return; }
+  if(!el){
+    el = document.createElement('div');
+    el.id = 'ban-notice-bar';
+    el.className = 'ban-notice';
+    // Insert at top of feed-content
+    const feed = document.getElementById('feed-content');
+    if(feed) feed.prepend(el);
+  }
+  const duration = MY_BAN.is_permanent ? 'Permanently' : `Until ${MY_BAN.expires_at ? MY_BAN.expires_at.slice(0,10) : '?'}`;
+  el.innerHTML = `<div class="ban-notice-title">🚫 Posting Restricted</div>
+    <div>You have been restricted from posting. <strong>${duration}</strong>.</div>
+    ${MY_BAN.reason ? `<div class="ban-notice-reason">Reason: "${esc(MY_BAN.reason)}"</div>` : ''}`;
+}
+function getAlgorithms(){
+  try { return JSON.parse(localStorage.getItem('forum_algorithms') || '[]'); } catch(e){ return []; }
+}
+function saveAlgorithms(algos){
+  localStorage.setItem('forum_algorithms', JSON.stringify(algos));
+}
+
+function renderAlgoCustomList(){
+  const algos = getAlgorithms();
+  const el = document.getElementById('algo-custom-list');
+  if(!el) return;
+  if(!algos.length){
+    el.innerHTML = '<div style="color:var(--muted);font-style:italic;font-size:.78rem">No custom algorithms yet.</div>';
+    return;
+  }
+  el.innerHTML = algos.map(a => `
+    <div class="algo-list-item">
+      <div>
+        <div class="algo-list-item-name">${esc(a.name)}</div>
+        <div class="algo-list-item-badge">S:${a.smallPct}% M:${a.mediumPct}% L:${a.largePct}% · Controversial:${a.controversial} Popular:${a.popular} Niche:${a.niche}</div>
+      </div>
+      <button class="algo-edit-btn" onclick="editAlgorithm('${a.id}')">Edit</button>
+      <button class="algo-del-btn" onclick="deleteAlgorithm('${a.id}')">Delete</button>
+    </div>`).join('');
+}
+
+function renderAlgoFeedTabs(){
+  const algos = getAlgorithms();
+  // Remove existing custom algo tabs
+  document.querySelectorAll('.feed-tab.algo-tab').forEach(el => el.remove());
+  const tabContainer = document.getElementById('feed-tabs');
+  algos.forEach(a => {
+    const tab = document.createElement('div');
+    tab.className = 'feed-tab algo-tab' + (CURRENT_FEED === a.id ? ' active' : '');
+    tab.dataset.algoId = a.id;
+    tab.textContent = a.name;
+    tab.onclick = () => switchFeed(a.id);
+    tabContainer.appendChild(tab);
+  });
+}
+
+function openAlgoModal(){
+  ALGO_EDITING_ID = null;
+  // Reset sliders to defaults
+  document.getElementById('algo-small').value = 34;
+  document.getElementById('algo-medium').value = 33;
+  document.getElementById('algo-large').value = 33;
+  document.getElementById('algo-small-val').textContent = '34%';
+  document.getElementById('algo-medium-val').textContent = '33%';
+  document.getElementById('algo-large-val').textContent = '33%';
+  document.getElementById('algo-controversial').value = 5;
+  document.getElementById('algo-popular').value = 5;
+  document.getElementById('algo-niche').value = 5;
+  document.getElementById('algo-controversial-val').textContent = '5';
+  document.getElementById('algo-popular-val').textContent = '5';
+  document.getElementById('algo-niche-val').textContent = '5';
+  document.getElementById('algo-save-name').value = '';
+  document.getElementById('algo-save-btn').textContent = 'Save Algorithm As…';
+  document.getElementById('algo-err').classList.remove('show');
+  document.getElementById('algo-ok').classList.remove('show');
+  algoUpdateSum();
+  renderAlgoCustomList();
+  openModal('algo-modal');
+}
+
+function editAlgorithm(id){
+  const algos = getAlgorithms();
+  const a = algos.find(x => x.id === id);
+  if(!a) return;
+  ALGO_EDITING_ID = id;
+  document.getElementById('algo-small').value = a.smallPct;
+  document.getElementById('algo-medium').value = a.mediumPct;
+  document.getElementById('algo-large').value = a.largePct;
+  document.getElementById('algo-small-val').textContent = a.smallPct+'%';
+  document.getElementById('algo-medium-val').textContent = a.mediumPct+'%';
+  document.getElementById('algo-large-val').textContent = a.largePct+'%';
+  document.getElementById('algo-controversial').value = a.controversial;
+  document.getElementById('algo-popular').value = a.popular;
+  document.getElementById('algo-niche').value = a.niche;
+  document.getElementById('algo-controversial-val').textContent = a.controversial;
+  document.getElementById('algo-popular-val').textContent = a.popular;
+  document.getElementById('algo-niche-val').textContent = a.niche;
+  document.getElementById('algo-save-name').value = a.name;
+  document.getElementById('algo-save-btn').textContent = 'Update Algorithm';
+  document.getElementById('algo-err').classList.remove('show');
+  document.getElementById('algo-ok').classList.remove('show');
+  algoUpdateSum();
+}
+
+function deleteAlgorithm(id){
+  let algos = getAlgorithms();
+  algos = algos.filter(a => a.id !== id);
+  saveAlgorithms(algos);
+  if(CURRENT_FEED === id) switchFeed('foryou');
+  renderAlgoFeedTabs();
+  renderAlgoCustomList();
+}
+
+function algoSliderChange(which){
+  const s = parseInt(document.getElementById('algo-small').value);
+  const m = parseInt(document.getElementById('algo-medium').value);
+  const l = parseInt(document.getElementById('algo-large').value);
+  document.getElementById('algo-small-val').textContent = s+'%';
+  document.getElementById('algo-medium-val').textContent = m+'%';
+  document.getElementById('algo-large-val').textContent = l+'%';
+  algoUpdateSum();
+}
+
+function algoUpdateSum(){
+  const s = parseInt(document.getElementById('algo-small').value||0);
+  const m = parseInt(document.getElementById('algo-medium').value||0);
+  const l = parseInt(document.getElementById('algo-large').value||0);
+  const total = s + m + l;
+  const ind = document.getElementById('algo-sum-indicator');
+  if(total === 100){
+    ind.className = 'algo-sum-indicator algo-sum-ok';
+    ind.textContent = '✓ Total: 100% — Looks good!';
+  } else {
+    ind.className = 'algo-sum-indicator algo-sum-bad';
+    ind.textContent = `✗ Total: ${total}% — Must equal 100%`;
+  }
+}
+
+function saveAlgorithm(){
+  const err = document.getElementById('algo-err');
+  const ok = document.getElementById('algo-ok');
+  err.classList.remove('show'); ok.classList.remove('show');
+
+  const name = document.getElementById('algo-save-name').value.trim();
+  if(!name){ err.textContent = 'Please enter a name for your algorithm.'; err.classList.add('show'); return; }
+  if(name.length > 20){ err.textContent = 'Name must be 20 characters or less.'; err.classList.add('show'); return; }
+
+  const s = parseInt(document.getElementById('algo-small').value||0);
+  const m = parseInt(document.getElementById('algo-medium').value||0);
+  const l = parseInt(document.getElementById('algo-large').value||0);
+  if(s + m + l !== 100){ err.textContent = 'Account size percentages must sum to 100%.'; err.classList.add('show'); return; }
+
+  const controversial = parseInt(document.getElementById('algo-controversial').value||0);
+  const popular = parseInt(document.getElementById('algo-popular').value||0);
+  const niche = parseInt(document.getElementById('algo-niche').value||0);
+
+  let algos = getAlgorithms();
+
+  if(ALGO_EDITING_ID){
+    // Update existing
+    const idx = algos.findIndex(a => a.id === ALGO_EDITING_ID);
+    if(idx >= 0){
+      algos[idx] = {...algos[idx], name, smallPct:s, mediumPct:m, largePct:l, controversial, popular, niche};
+    }
+    ok.textContent = `✓ Algorithm "${name}" updated!`;
+  } else {
+    // Create new
+    if(algos.length >= 3){ err.textContent = 'You can only have 3 custom algorithms. Delete one first.'; err.classList.add('show'); return; }
+    const newAlgo = {
+      id: 'algo_' + Date.now(),
+      name, smallPct:s, mediumPct:m, largePct:l,
+      controversial, popular, niche
+    };
+    algos.push(newAlgo);
+    ok.textContent = `✓ Algorithm "${name}" saved! It now appears as a feed tab.`;
+  }
+
+  saveAlgorithms(algos);
+  ALGO_EDITING_ID = null;
+  document.getElementById('algo-save-btn').textContent = 'Save Algorithm As…';
+  ok.classList.add('show');
+  renderAlgoFeedTabs();
+  renderAlgoCustomList();
+}
+
+// ── Modal helpers ─────────────────────────────────────────────────────────────
+function openModal(id){
+  document.getElementById(id).classList.add('show');
+}
+function closeModal(id){
+  document.getElementById(id).classList.remove('show');
+  if(id==='dm-modal'){
+    if(DM_POLL_INTERVAL){ clearInterval(DM_POLL_INTERVAL); DM_POLL_INTERVAL=null; }
+    DM_CURRENT_USER = null;
+    document.getElementById('dm-active-view').style.display='none';
+    document.getElementById('dm-select-hint').style.display='';
+  }
+}
+document.querySelectorAll('.modal-overlay').forEach(ov=>{
+  ov.addEventListener('click', e=>{ if(e.target===ov) closeModal(ov.id); });
+});
+
+// ── Poll unread DMs every 30s ─────────────────────────────────────────────────
+setInterval(checkDMUnread, 30000);
+
+// ── Mobile Menu ───────────────────────────────────────────────────────────────
+function toggleMobileMenu(){
+  const dd = document.getElementById('mobile-dropdown');
+  dd.style.display = dd.style.display==='none' ? 'block' : 'none';
+}
+function closeMobileMenu(){
+  document.getElementById('mobile-dropdown').style.display='none';
+}
+// Close mobile menu when clicking outside
+document.addEventListener('click', e => {
+  const wrap = document.getElementById('mobile-menu-wrap');
+  if(wrap && !wrap.contains(e.target)) closeMobileMenu();
+});
+
+// ── View Tracking ─────────────────────────────────────────────────────────────
+let _pendingViews = new Set();
+let _viewFlushTimer = null;
+function recordView(postId){
+  _pendingViews.add(postId);
+  if(!_viewFlushTimer) _viewFlushTimer = setTimeout(flushViews, 3000);
+}
+async function flushViews(){
+  _viewFlushTimer = null;
+  if(!_pendingViews.size || !SESSION) return;
+  const ids = [..._pendingViews]; _pendingViews.clear();
+  try { await api('/api/forum/posts/view', {postIds: ids}); } catch(e){}
+}
+
+// ── Intersection observer to auto-track views ─────────────────────────────────
+const _viewObserver = new IntersectionObserver(entries => {
+  entries.forEach(e => { if(e.isIntersecting){ const pid = e.target.dataset.postId; if(pid) recordView(parseInt(pid)); }});
+}, {threshold: 0.5});
+// Patch appendPostToFeed to observe
+const _origAppend = appendPostToFeed;
+window.appendPostToFeed = function(post){
+  _origAppend(post);
+  const card = document.querySelector('[data-post-id="'+post.id+'"]');
+  if(card) _viewObserver.observe(card);
+};
+
+// ── Open Appearance Modal with cooldown check ─────────────────────────────────
+async function openAppearanceModal(){
+  openModal('appearance-modal');
+  const warning = document.getElementById('cooldown-warning');
+  const submitBtn = document.getElementById('appearance-submit');
+  const daysMsg = document.getElementById('cooldown-days-msg');
+  warning.classList.remove('show');
+  submitBtn.disabled = false;
+  try {
+    const r = await api('/api/forum/profile/cooldown', {});
+    const d = await r.json();
+    if(!d.canChange){
+      warning.classList.add('show');
+      daysMsg.textContent = d.daysLeft + ' day(s) remaining until you can change again.';
+      submitBtn.disabled = true;
+      submitBtn.title = 'Appearance locked for ' + d.daysLeft + ' more days';
+    } else if(d.lastChange){
+      // Show informational note
+      warning.classList.add('show');
+      warning.style.borderColor = 'rgba(111,207,151,.3)';
+      warning.style.background = 'rgba(111,207,151,.05)';
+      warning.style.color = '#6fcf97';
+      daysMsg.textContent = '(Last changed: '+d.lastChange.split(' ')[0]+'. Next change available in 90 days from that date.)';
+    }
+  } catch(e){}
+}
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>
+<!-- Image overlay for clickable post images -->
+<div id="forum-img-overlay" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.88);z-index:9999;align-items:center;justify-content:center;cursor:zoom-out" onclick="this.style.display='none'">
+  <img id="forum-img-overlay-img" style="max-width:94vw;max-height:94vh;border-radius:6px;box-shadow:0 0 60px rgba(0,0,0,.8)">
+</div>
+<script>
+function forumShowImgOverlay(src) {
+  document.getElementById('forum-img-overlay-img').src = src;
+  document.getElementById('forum-img-overlay').style.display = 'flex';
+}
+// Mobile algo tabs: sync custom algo tabs into mobile dropdown
+(function() {
+  function syncAlgoTabsToMobile() {
+    const dd = document.getElementById('mobile-dropdown');
+    if (!dd) return;
+    dd.querySelectorAll('.mobile-algo-item').forEach(el => el.remove());
+    document.querySelectorAll('.feed-tab.algo-tab').forEach(tab => {
+      const item = document.createElement('div');
+      item.className = 'mobile-dropdown-item mobile-algo-item';
+      item.style.cssText = 'padding:12px 16px;font-family:Josefin Sans,sans-serif;font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold-light);cursor:pointer;border-bottom:1px solid rgba(201,168,76,.08);display:flex;align-items:center;gap:8px';
+      item.innerHTML = '🎛 ' + tab.textContent;
+      item.onclick = () => { tab.click(); if(typeof closeMobileMenu==='function') closeMobileMenu(); };
+      const dmItem = document.getElementById('mobile-dm-item');
+      if (dmItem) dd.insertBefore(item, dmItem);
+      else dd.appendChild(item);
+    });
+  }
+  // Patch renderAlgoFeedTabs to also sync mobile
+  const _orig = window.renderAlgoFeedTabs;
+  window.renderAlgoFeedTabs = function() {
+    if (_orig) _orig.call(this);
+    setTimeout(syncAlgoTabsToMobile, 50);
+  };
+  // Also run on load
+  setTimeout(syncAlgoTabsToMobile, 900);
+})();
+</script>

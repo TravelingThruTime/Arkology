@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Collective Capitalism · Arena Auctions</title>
+<style>
+  :root{--void:#0a0e1a;--panel:#131a2b;--gold:#c9a84c;--goldl:#e0c584;--cream:#ece5d3;--mut:#8a8577;--grn:#6fcf97;--red:#e07070;--bd:rgba(201,168,76,.22)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:radial-gradient(1200px 500px at 50% -10%,#182036,var(--void));color:var(--cream);font-family:system-ui,-apple-system,sans-serif;min-height:100vh}
+  .wrap{max-width:430px;margin:0 auto;padding:20px 16px 110px}
+  .serif{font-family:Georgia,'Times New Roman',serif}
+  h1{font-style:italic;font-weight:700;font-size:1.5rem;color:var(--goldl);text-align:center}
+  .tag{letter-spacing:.34em;text-transform:uppercase;font-size:9px;color:var(--mut);text-align:center;margin-top:4px}
+  .lbl{letter-spacing:.22em;text-transform:uppercase;font-size:10px;font-weight:700;color:var(--gold)}
+  .mut{color:var(--mut)}.grn{color:var(--grn)}.gl{color:var(--goldl)}.red{color:var(--red)}
+  .panel{background:var(--panel);border:1px solid var(--bd);border-radius:10px;padding:15px;margin-bottom:12px}
+  .panel.click{cursor:pointer}.panel.click:active{opacity:.8}
+  input,textarea,select{width:100%;background:rgba(10,14,26,.85);border:1px solid rgba(201,168,76,.3);border-radius:5px;padding:9px 11px;color:var(--cream);font-size:14px;outline:none;font-family:inherit}
+  textarea{min-height:110px;resize:vertical}
+  .btn{display:inline-block;border-radius:5px;font-weight:700;text-transform:uppercase;letter-spacing:.16em;font-size:11px;padding:10px 16px;cursor:pointer;border:none;background:linear-gradient(135deg,var(--gold),var(--goldl));color:var(--void)}
+  .btn.sm{padding:6px 12px;font-size:10px}
+  .btn.ghost{background:transparent;color:var(--mut);border:1px solid rgba(201,168,76,.3)}
+  .btn.grnb{background:rgba(111,207,151,.12);color:var(--grn);border:1px solid rgba(111,207,151,.4)}
+  .btn.redb{background:rgba(224,112,112,.1);color:var(--red);border:1px solid rgba(224,112,112,.4)}
+  .btn:disabled{opacity:.4;cursor:default}
+  .btn:active:not(:disabled){transform:scale(.97)}
+  .chip{font-size:9px;text-transform:uppercase;letter-spacing:.12em;padding:2px 8px;border-radius:4px;border:1px solid;white-space:nowrap}
+  .row{display:flex;gap:8px;align-items:center}.between{justify-content:space-between}.wrap2{flex-wrap:wrap}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .clock{font-size:2.6rem;line-height:1;color:var(--goldl);text-align:center}
+  .bar{height:6px;background:rgba(201,168,76,.12);border-radius:3px;overflow:hidden}
+  .bar>div{height:100%;background:linear-gradient(90deg,var(--gold),var(--goldl))}
+  .bar.g>div{background:linear-gradient(90deg,#2e7b2e,var(--grn))}
+  .tabs{position:fixed;bottom:0;left:0;right:0;background:rgba(10,14,26,.96);border-top:1px solid rgba(201,168,76,.25);backdrop-filter:blur(6px)}
+  .tabs .in{max-width:430px;margin:0 auto;display:flex}
+  .tabs button{flex:1;padding:14px 0;background:none;border:none;border-top:2px solid transparent;color:var(--mut);text-transform:uppercase;font-size:10px;font-weight:700;letter-spacing:.18em;cursor:pointer}
+  .tabs button.on{color:var(--goldl);border-top-color:var(--gold)}
+  .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+  .sheet{width:100%;max-width:430px;background:#0e1424;border-top:2px solid var(--gold);border-radius:18px 18px 0 0;padding:20px 18px 34px;max-height:92vh;overflow-y:auto}
+  .notice{border-radius:6px;padding:9px 12px;font-size:12px;margin-bottom:12px;display:flex;justify-content:space-between;gap:8px}
+  .notice.err{background:rgba(224,112,112,.08);border:1px solid rgba(224,112,112,.4);color:var(--red)}
+  #arena-error[hidden],#arena-sheet-error[hidden]{display:none}
+  .notice.warn{background:rgba(201,168,76,.06);border:1px solid rgba(201,168,76,.35);color:var(--goldl)}
+  .thumb{width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid rgba(201,168,76,.4)}
+  .gal{display:flex;gap:8px;overflow-x:auto;margin:10px 0}
+  .gal img{height:130px;border-radius:8px;border:1px solid rgba(201,168,76,.3)}
+  video{width:100%;border-radius:8px;border:1px solid rgba(201,168,76,.3);margin:10px 0}
+  .foot{text-align:center;font-size:9px;color:var(--mut);margin-top:24px;line-height:1.5}
+  @media (pointer: coarse){ .tabs{backdrop-filter:none} }
+  a{color:var(--goldl)}
+  .linkish{background:none;border:none;color:var(--mut);text-decoration:underline;cursor:pointer;font-size:inherit}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div class="tabs" id="tabs" style="display:none"><div class="in">
+  <button data-t="event">Event</button><button data-t="auctions">Auctions</button>
+  <button data-t="portfolio">Portfolio</button><button data-t="manage">Manage</button>
+</div></div>
+
+<script>
+/* ── state ─────────────────────────────────────────────────────────── */
+let TOKEN = localStorage.getItem('arena-token') || '';
+let USER  = JSON.parse(localStorage.getItem('arena-user') || 'null');
+let VIEW = {page:'home', evId:null, tab:'event'};
+let EVENTS = [], EV = null, CLOCK_OFFSET = 0, MYINV = null, MYCO = null;   // server-time offset
+let ERR = '', pollTimer=null, tickTimer=null, buyWatch=null;
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const usd=n=>'$'+Number(n||0).toLocaleString('en-US',{maximumFractionDigits:0});
+const usd2=n=>'$'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const btcFmt=s=>(s/1e8).toFixed(8);
+const nowSrv=()=>Date.now()/1000+CLOCK_OFFSET;
+
+async function api(path, opts={}){
+  const h = opts.headers||{};
+  h['X-Ark-Request']='1';
+  if(TOKEN) h['X-Token']=TOKEN;
+  if(opts.json){h['Content-Type']='application/json';opts.body=JSON.stringify(opts.json);}
+  const r = await fetch(path,{...opts,headers:h});
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.error||('HTTP '+r.status));
+  return d;
+}
+function setErr(m){ERR=m;const host=document.querySelector('#sheet .sheet')||document.getElementById('app'),id=host.id==='app'?'arena-error':'arena-sheet-error';let box=document.getElementById(id);if(!box){box=document.createElement('div');box.id=id;box.className='notice err';box.setAttribute('role','alert');host.prepend(box);}box.textContent=m;box.hidden=!m;}
+function setSession(tok,user){
+  TOKEN=tok||'';USER=user||null;
+  if(tok){localStorage.setItem('arena-token',tok);localStorage.setItem('arena-user',JSON.stringify(user));}
+  else{localStorage.removeItem('arena-token');localStorage.removeItem('arena-user');}
+}
+
+/* ── clock math (mirrors server) ───────────────────────────────────── */
+function ticksOf(a,now){
+  if(!a||!(a.interval_min>0)||!a.start_ts||a.status==='ready')return 0;
+  const end=a.status==='paused'?a.pause_started:a.status==='ended'?(a.pause_started||a.ended_ts||now):now;
+  return Math.max(0,Math.floor((end-a.start_ts-(a.paused_total||0))/(a.interval_min*60)));
+}
+const curVal=(a,t)=>a.type==='bond'?Math.min(a.lim,a.start+t*a.step):Math.max(a.lim,a.start-t*a.step);
+function nextTickIn(a,now){
+  if(!(a.interval_min>0)||!a.start_ts||a.status!=='live')return null;
+  const iv=a.interval_min*60;
+  return iv-((now-a.start_ts-(a.paused_total||0))%iv);
+}
+const mmss=s=>{s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
+
+/* ── data loading ──────────────────────────────────────────────────── */
+// True when the user is actively editing ANY input/select/textarea on the page
+// (a field is focused, or a text field has unsaved content). While this holds,
+// the 8-second background poll refreshes data silently but does NOT rebuild the
+// DOM, so it can't wipe what's being typed — whether that's the sign-in form,
+// the create-event fields, a company submission, or auction settings.
+function userTyping(){
+  const a=document.activeElement;
+  if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))return true;
+  // Also hold off if any visible text field has content the user hasn't saved.
+  for(const el of document.querySelectorAll('input, textarea')){
+    if(el.type==='button'||el.type==='submit'||el.type==='hidden')continue;
+    if((el.value||'').trim()!=='' && el.offsetParent!==null)return true;
+  }
+  return false;
+}
+async function loadHome(silent){try{EVENTS=await api('/arena/api/events');if(USER){try{MYINV=await api('/arena/api/my-investments');}catch(e){}try{MYCO=await api('/arena/api/my-company-investors');}catch(e){}}if(VIEW.page==='home'&&(!silent||!userTyping()))render();}catch(e){if(!silent)setErr(e.message);}}
+async function loadEvent(silent){
+  if(!VIEW.evId)return;
+  try{
+    const requestedId=VIEW.evId;const d=await api('/arena/api/events/'+requestedId);
+    if(VIEW.page!=='event'||VIEW.evId!==requestedId)return;
+    EV=d; CLOCK_OFFSET=d.now-Date.now()/1000;
+  }catch(e){if(!silent)setErr(e.message);return;}
+  if(!(silent&&(userTyping()||document.getElementById('sheet'))))render();
+}
+function startPolling(){
+  stopPolling();
+  pollTimer=setInterval(()=>{if(!document.hidden){VIEW.page==='home'?loadHome(true):loadEvent(true);}},8000);
+  tickTimer=setInterval(()=>{if(VIEW.page==='event'&&(VIEW.tab==='auctions'))renderClocksOnly();},1000);
+}
+function stopPolling(){clearInterval(pollTimer);clearInterval(tickTimer);}
+
+/* ── render root ───────────────────────────────────────────────────── */
+function header(){
+  return `<h1 class="serif">Collective Capitalism</h1><div class="tag">Arena Auctions · under the Articles of Syndication</div>
+  ${USER?`<div style="text-align:center;font-size:10px;margin-top:6px" class="mut">signed in as <b class="gl">${esc(USER.username)}</b> · <button class="linkish" onclick="doLogout()">sign out</button></div>`:''}
+  <div id="arena-error" class="notice err" role="alert" ${ERR?'':'hidden'}>${esc(ERR)}</div>`;
+}
+function render(){
+  const app=$('#app');
+  $('#tabs').style.display = VIEW.page==='event'?'':'none';
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===VIEW.tab));
+  if(VIEW.page==='home'){app.innerHTML=header()+viewHome();}
+  else if(VIEW.page==='about'){app.innerHTML=header()+`<button class="linkish" style="letter-spacing:.18em;text-transform:uppercase;font-size:10px;text-decoration:none;margin:12px 0" onclick="goHome()">← all events</button>`+viewAbout();}
+  else if(VIEW.page==='event'&&EV){
+    let body='';
+    if(VIEW.tab==='event')body=viewEvent();
+    else if(VIEW.tab==='auctions')body=viewAuctions();
+    else if(VIEW.tab==='portfolio')body=viewPortfolio();
+    else body=viewManage();
+    app.innerHTML=header()+`<button class="linkish" style="letter-spacing:.18em;text-transform:uppercase;font-size:10px;text-decoration:none;margin:12px 0" onclick="goHome()">← all events</button>`+body;
+  } else {app.innerHTML=header()+'<div class="mut" style="margin-top:20px">loading…</div>';}
+}
+function goHome(){VIEW={page:'home',evId:null,tab:'event'};EV=null;loadHome();}
+function goAbout(){VIEW={page:'about',evId:null,tab:'event'};EV=null;render();}
+function goEvent(id){VIEW={page:'event',evId:id,tab:'event'};loadEvent();}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{VIEW.tab=b.dataset.t;render();});
+
+/* ── auth ──────────────────────────────────────────────────────────────── */
+function authPanel(note){
+  const reg = AUTH_MODE==='register';
+  return `<div class="panel" id="auth-panel">
+    <div class="lbl" id="auth-title">${reg?'Create account':'Sign in'}</div>
+    ${note?`<div class="mut" style="font-size:11px;margin-top:4px">${esc(note)}</div>`:''}
+    <div style="display:grid;gap:8px;margin-top:10px">
+      <input id="au-user" placeholder="Username (3+ characters)">
+      <input id="au-pass" type="password" placeholder="Password (12+ characters for new accounts)">
+      <div id="au-extra" style="display:${reg?'grid':'none'};grid-template-columns:1fr 1fr;gap:8px">
+        <input id="au-first" placeholder="First name">
+        <input id="au-last" placeholder="Last name">
+        <input id="au-city" placeholder="City you live in">
+        <input id="au-invest" type="number" placeholder="Est. investment $/yr">
+        <input id="au-btc" placeholder="BTC address (optional)" style="grid-column:1/3">
+        <input id="au-bch" placeholder="BCH address (optional)" style="grid-column:1/3">
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn sm" onclick="doAuth()">Continue</button>
+      <button class="linkish" style="font-size:10px;text-transform:uppercase;letter-spacing:.15em" onclick="toggleAuthMode()">${reg?'have an account? sign in':'need an account? register'}</button>
+    </div>
+  </div>`;
+}
+let AUTH_MODE='login';
+function toggleAuthMode(){
+  AUTH_MODE=AUTH_MODE==='login'?'register':'login';
+  $('#auth-title').textContent=AUTH_MODE==='login'?'Sign in':'Create account';
+  $('#au-extra').style.display=AUTH_MODE==='register'?'grid':'none';
+  document.querySelector('#auth-panel .linkish').textContent=AUTH_MODE==='login'?'need an account? register':'have an account? sign in';
+}
+async function doAuth(){
+  const u=$('#au-user').value.trim(), p=$('#au-pass').value;
+  if(u.length<3)return setErr('Username must be at least 3 characters.');
+  if(AUTH_MODE==='register'&&p.length<12)return setErr('Password must be at least 12 characters.');if(!p)return setErr('Enter your password.');
+  try{
+    let d;
+    if(AUTH_MODE==='register'){
+      d=await api('/arena/api/register',{method:'POST',json:{username:u,password:p,
+        first:$('#au-first').value,last:$('#au-last').value,city:$('#au-city').value,
+        investYear:$('#au-invest').value,
+        btcAddress:$('#au-btc').value,bchAddress:$('#au-bch').value}});
+    }else{
+      d=await api('/arena/api/login',{method:'POST',json:{username:u,password:p}});
+    }
+    setSession(d.token,{username:d.username,first:d.first,last:d.last,city:d.city,investYear:d.investYear,btcAddress:d.btcAddress||'',bchAddress:d.bchAddress||''});
+    ERR=''; VIEW.page==='home'?loadHome():loadEvent();
+  }catch(e){setErr(e.message);}
+}
+async function doLogout(){try{await api('/arena/api/logout',{method:'POST'});}catch(e){} setSession(null,null); render();}
+
+/* ── home ──────────────────────────────────────────────────────────── */
+function viewAbout(){
+  return `<div class="panel" style="border-color:rgba(201,168,76,.45)">
+    <div class="serif gl" style="font-style:italic;font-size:1.5rem">About Arena Auctions</div>
+    <div class="tag" style="margin-top:2px">Collective Capitalism · under the Articles of Syndication</div>
+  </div>
+  <div class="panel" style="line-height:1.65;font-size:14px">
+
+  <p><b class="gl">What an Arena is.</b> An Arena is a live capital-raising event. A host — the event admin — gathers a room (physical or virtual) where local companies pitch for investment and the community decides, in real time, who to back. Think of it as a farmers' market for ownership and lending: instead of produce, founders bring their businesses, and instead of haggling over a basket of tomatoes, the room competes over the terms of an investment. Everything happens transparently and on a clock, so the price you see is the price everyone sees at that moment.</p>
+
+  <p><b class="gl">The lineup.</b> Before an event, founders submit their companies to the host for approval. A submission includes the essentials an investor needs: what the company does, its address, current revenue and profit, number of employees, how much capital it's raising, up to three products with prices, an optional pitch video and PDF, and the wallet details it will use to receive money. The host reviews each submission and arranges the running order. During the event the host starts each company's auction, and auctions can run at the same time — several clocks tick side by side on the Auctions tab, and with a long tick interval they can run late into the night while investors move between them freely.</p>
+
+  <p><b class="gl">Two ways to raise.</b> Every auction is one of two kinds, and the difference is fundamental.</p>
+
+  <p><b>Bond auctions</b> are for lending. The company borrows money and promises to pay it back with interest. What makes it an auction is that the interest rate <i>climbs</i> on a clock: it starts low and ticks upward toward a maximum. Early lenders lock in a lower rate; if you wait, you earn more interest, but you risk the company filling its raise before you commit. It's a reverse race — patience is rewarded, but so is decisiveness. When you lend, your rate is fixed at the moment you buy in. Every bond is a <b>10-year bond</b>, repaid in 40 equal quarterly payments that blend principal and interest (standard amortization), so you're paid back steadily over the decade rather than all at once.</p>
+
+  <p><b>RBF auctions</b> — revenue-based financing — are for buying a slice of future revenue. Instead of a loan repaid at interest, investors purchase a percentage of the company's ongoing revenue until they've been paid back a capped multiple of what they put in. Here the auction runs the other way: the <i>price</i> of each slice <i>falls</i> on the clock. The price is quoted per 1% of revenue and drops on the clock, so as it falls the same dollars buy a larger share. Early buyers pay a premium for certainty; later buyers gamble that revenue is still unsold when the price reaches their number.</p>
+
+  <p><b class="gl">How you invest.</b> When an auction is live, tap its card and choose how you want to pay: Bitcoin, Bitcoin Cash, or US dollars through PayPal. For a bond you enter the amount you want to lend; for an RBF you enter the dollar amount you want to invest, and the app shows the share of revenue that buys at the current price. Either way it locks the current terms, computes the exact amount owed, and hands you what you need to pay: for crypto, a precise amount and address (with a copy-paste wallet link); for PayPal, a payment link for the exact dollar figure.</p>
+
+  <p><b class="gl">How payments are verified — honestly.</b> This is where the app is deliberately careful. For <b>Bitcoin and Bitcoin Cash</b>, each purchase is quoted as a unique, exact amount down to the satoshi. The server watches the public blockchain and automatically confirms your investment the moment that exact amount arrives — no human in the loop, no way to fake it, and no way for one payment to be counted twice. To keep those exact amounts stable, the exchange rate is <i>frozen</i> when an auction starts and held for the run, so the number you're asked to send is still the number the server is looking for when it lands.</p>
+
+  <p>For <b>US dollars via PayPal</b>, honesty requires a different approach. There is no way for this app to automatically confirm that a PayPal payment arrived — that would require infrastructure a community host doesn't have, and pretending otherwise would be the kind of "just trust the buyer clicked pay" hole that invites fraud. So USD investments are marked pending until the company owner checks their own PayPal account and confirms receipt. That confirmation is recorded with the confirmer's name and the time, as an audit trail. Crypto is trustless; dollars are a named human attestation. The app never hides which is which.</p>
+
+  <p><b class="gl">Your portfolio is permanent.</b> Every confirmed investment is written to a durable record that lives on your home screen, outside of any single event. If a host resets an event to run it again, or deletes it entirely, your investments do not vanish — they represent real money that changed hands, and the record survives with the company name, terms, amount, and transaction all intact. A company's owner keeps the same permanence in reverse: their investor roll survives deletion too, so they can always pay the people who backed them.</p>
+
+  <p><b class="gl">Getting paid back.</b> Company owners have an Investors view listing everyone who invested, the terms, and an estimated quarterly payment. For bonds that's the interest due; for RBF it's the investor's share of current revenue, which the owner can recalculate against real numbers as revenue changes. Payments are quarterly rather than monthly on purpose — a company with thousands of small backers shouldn't drown in tiny transactions. For the same reason there is a <b>$360 minimum investment</b> per person per company: it keeps payout lists manageable without shutting out ordinary participants. When it's time to pay, the owner generates a payout link straight to each investor's wallet address on file.</p>
+
+  <p><b class="gl">The spirit of it.</b> Arena Auctions exist to let a community fund its own enterprises directly — no distant bank, no gatekeeper deciding which local business deserves capital. The clock makes pricing fair and public; the blockchain makes crypto settlement trustless; the permanent ledger makes everyone's stake durable. Founders get funded by the people who'll actually use what they build, and investors get a real, recorded claim on the businesses growing up around them. That's collective capitalism: ownership and lending, out in the open, decided by the room.</p>
+
+  </div>
+  <div style="margin:10px 0 30px"><button class="btn" style="width:100%" onclick="goHome()">← Back to events</button></div>`;
+}
+function viewHome(){
+  let h='';
+  h+=`<div style="margin:6px 0 14px"><button class="btn ghost" style="width:100%" onclick="goAbout()">📖 About Arena Auctions</button></div>`;
+  if(!USER)h+=authPanel('Browse freely; an account is needed to create events, submit companies, or buy. Registration asks your name, city, and how much you expect to invest per year.');
+  // My Investments — durable record outside any event; survives reset/deletion.
+  if(USER&&MYINV&&MYINV.count>0){
+    h+=`<div class="panel"><div class="row between"><div class="lbl">My Investments</div>
+      <span class="gl">${usd2(MYINV.total)} total</span></div>
+      <div class="mut" style="font-size:10px;margin:2px 0 8px">Your confirmed investments, kept here permanently — even if an event is reset or deleted.</div>`+
+      MYINV.investments.map(iv=>{
+        const terms=iv.type==='bond'?`${iv.rate_pct}% · 10-yr bond`:`${iv.revenue_pct}% rev (cap ${usd2(iv.cap_total)})`;
+        return `<div class="row between" style="font-size:12px;padding:4px 0;border-top:1px solid rgba(201,168,76,.1)">
+          <div><b>${esc(iv.company)||'—'}</b> <span class="mut">· ${esc(iv.event)||''}</span><div class="mut" style="font-size:10px">${terms} · ${(iv.method||'').toUpperCase()}</div></div>
+          <div style="text-align:right">${usd2(iv.usd)}</div></div>`;
+      }).join('')+`</div>`;
+  }
+  // My Companies' Investors — durable, survives event deletion (ledger-backed).
+  if(USER&&MYCO&&MYCO.companies&&MYCO.companies.length){
+    h+=`<div class="panel"><div class="lbl">My Companies · Investors</div>
+      <div class="mut" style="font-size:10px;margin:2px 0 8px">Your investor rolls, kept here permanently — available even after an event is deleted.</div>`+
+      MYCO.companies.map(g=>`<div style="border-top:1px solid rgba(201,168,76,.1);padding:6px 0">
+        <div class="row between"><b>${esc(g.company)||'—'}</b>
+          <button class="btn sm ghost" onclick="openInvestorsLedger(${g.company_id})">${g.totals.count} investor${g.totals.count===1?'':'s'} · view</button></div>
+        <div class="mut" style="font-size:10px">${esc(g.event)||''} · raised ${usd2(g.totals.raised)}</div></div>`).join('')+`</div>`;
+  }
+  h+=`<div class="lbl" style="margin-top:6px">Events</div>`;
+  if(!EVENTS.length)h+=`<div class="mut" style="font-style:italic;font-size:13px;margin:8px 0">No events yet.</div>`;
+  for(const ev of EVENTS){
+    h+=`<div class="panel click" onclick="goEvent(${ev.id})"><div class="row between">
+      <div><div class="serif gl" style="font-style:italic;font-size:1.1rem">${esc(ev.venue)||'Untitled venue'}</div>
+      <div style="font-size:12px">${esc(ev.city)}</div>
+      <div class="mut" style="font-size:10px;text-transform:uppercase;letter-spacing:.15em;margin-top:3px">${esc(ev.date)} · ${esc(ev.time)} · ${ev.companies} companies · admin ${esc(ev.owner)}</div></div>
+      <div class="serif" style="color:var(--gold);font-size:1.3rem">→</div></div></div>`;
+  }
+  if(USER)h+=`<div class="panel"><div class="lbl">Create event — you (${esc(USER.username)}) will be its admin</div>
+    <div class="grid2" style="margin-top:8px">
+      <input id="ne-city" placeholder="City"><input id="ne-venue" placeholder="Venue">
+      <input id="ne-date" placeholder="Date"><input id="ne-time" placeholder="Time">
+    </div><div style="margin-top:10px"><button class="btn sm" onclick="arenaCreateEvent()">Create event</button></div></div>`;
+  return h;
+}
+async function arenaCreateEvent(){
+  const btn=document.querySelector('[onclick="arenaCreateEvent()"]');if(btn?.disabled)return;if(btn)btn.disabled=true;
+  try{
+    const d=await api('/arena/api/events',{method:'POST',json:{city:$('#ne-city').value,venue:$('#ne-venue').value,date:$('#ne-date').value,time:$('#ne-time').value}});
+    ERR='';goEvent(d.id); VIEW.tab='manage';
+  }catch(e){setErr(e.message);}finally{if(btn)btn.disabled=false;}
+}
+
+/* ── event tab ─────────────────────────────────────────────────────── */
+const approvedCos=()=>EV.companies.filter(c=>c.status==='approved');
+function chipFor(c){
+  const a=c.auction;
+  if(!a)return `<span class="chip mut" style="border-color:rgba(138,133,119,.4)">no auction</span>`;
+  const col=a.status==='live'?'var(--grn)':a.status==='ended'?'var(--mut)':'var(--goldl)';
+  return `<span class="chip" style="color:${col};border-color:${col}66">${a.type} · ${a.status==='ready'?'soon':a.status}</span>`;
+}
+function viewEvent(){
+  let h=`<div class="panel" style="border-color:rgba(201,168,76,.45)">
+    <div class="lbl">Collective Capitalism · Event</div>
+    <div class="serif gl" style="font-style:italic;font-size:1.4rem;margin-top:4px">${esc(EV.venue)}</div>
+    <div style="font-size:13px;margin-top:2px">${esc(EV.city)}</div>
+    <div class="mut" style="font-size:10px;text-transform:uppercase;letter-spacing:.15em;margin-top:6px">${esc(EV.date)} · ${esc(EV.time)} · admin ${esc(EV.owner)}</div>
+    ${EV.isAdmin?`<div style="margin-top:10px"><button class="btn sm ghost" onclick="openEditEvent()">Edit Event</button></div>`:''}</div>
+  <div class="row between" style="margin-bottom:8px"><div class="lbl">Lineup</div>
+    ${USER?`<button class="btn sm" onclick="openSubmit()">+ Submit a company</button>`:''}</div>`;
+  if(!USER)h+=`<div class="mut" style="font-size:11px;margin-bottom:8px">Sign in (Portfolio tab) to submit a company.</div>`;
+  const ap=approvedCos();
+  if(!ap.length)h+=`<div class="mut" style="font-style:italic;font-size:13px">No approved companies yet.</div>`;
+  if(EV.isAdmin&&ap.length>1)h+=`<div class="mut" style="font-size:10px;margin-bottom:6px">Use ↑ ↓ to set the running order before the event. Once an auction starts, it locks to its start time.</div>`;
+  ap.forEach((c,i)=>{
+    const started=c.auction&&['live','paused','ended'].includes(c.auction.status);
+    const ctrls=(EV.isAdmin&&!started)?`<div class="row" style="gap:4px;margin-left:8px" onclick="event.stopPropagation()">
+        <button class="btn sm ghost" ${i===0?'disabled':''} onclick="reorderCo(${c.id},'up')" title="Move up">↑</button>
+        <button class="btn sm ghost" ${i===ap.length-1?'disabled':''} onclick="reorderCo(${c.id},'down')" title="Move down">↓</button></div>`:'';
+    h+=`<div class="panel click" onclick="openCompany(${c.id})"><div class="row between" style="align-items:flex-start">
+      <div style="flex:1"><div class="serif" style="font-size:1.05rem">${esc(c.name)}</div>
+      <div class="mut" style="font-size:12px;margin-top:3px">${esc((c.descr||'').slice(0,90))}${(c.descr||'').length>90?'…':''}</div>
+      <div style="font-size:11px;margin-top:6px">Revenue ${usd(c.revenue)}/yr · raising ${usd(c.capital)} · tap for full pitch</div></div>
+      <div class="row" style="align-items:center">${chipFor(c)}${ctrls}</div></div></div>`;
+  });
+  const minePending=USER&&EV.companies.some(c=>c.status==='pending'&&c.mine);
+  if(minePending)h+=`<div class="gl" style="font-size:11px">Your submission is awaiting approval by ${esc(EV.owner)}.</div>`;
+  return h;
+}
+
+async function openInvestorsLedger(cid, rev){
+  sheet(`<div class="serif gl" style="font-style:italic;font-size:1.15rem">Investors</div>
+    <div id="invl-body" class="mut" style="font-size:12px;margin-top:10px">Loading…</div>
+    <div style="margin-top:14px"><button class="btn ghost" onclick="closeSheet()">Close</button></div>`);
+  try{
+    const q=(rev!==undefined&&rev!=='')?('?revenue='+encodeURIComponent(rev)):'';
+    const d=await api('/arena/api/my-company-investors'+q);
+    const g=(d.companies||[]).find(x=>x.company_id===cid);
+    if(!g){$('#invl-body').innerHTML='<span class="redb">Not found.</span>';return;}
+    let h='';
+    if(g.has_rbf){
+      h+=`<div class="panel" style="margin-bottom:10px"><div class="lbl">Current annual revenue (for RBF payouts)</div>
+        <div class="row" style="margin-top:6px"><input id="invl-rev" type="text" inputmode="decimal" placeholder="e.g. 250K" style="flex:1">
+        <button class="btn sm" onclick="openInvestorsLedger(${cid},$('#invl-rev').value)">Recalc</button></div>
+        <div class="mut" style="font-size:10px;margin-top:4px">The company may be deleted, so revenue isn't stored — type current revenue to compute RBF quarterly.</div></div>`;
+    }
+    h+=`<div class="row between" style="margin-bottom:10px"><b>${esc(g.company)}</b>
+      <span class="gl">${usd2(g.totals.raised)} · ~${usd2(g.totals.quarterly)}/qtr</span></div>`;
+    h+=g.investors.map(iv=>{
+      const terms=iv.terms.kind==='bond'?`${iv.terms.rate_pct}% · 10-yr bond`:`${iv.terms.revenue_pct}% rev (cap ${usd2(iv.terms.cap_total)})`;
+      const addrBtn=(iv.btc||iv.bch)
+        ? `<div class="row wrap2" style="margin-top:4px">${iv.btc?`<button class="btn sm ghost" onclick="payoutUri(${cid},'btc','${esc(iv.btc)}',${iv.quarterly})">Pay BTC</button>`:''}${iv.bch?`<button class="btn sm ghost" onclick="payoutUri(${cid},'bch','${esc(iv.bch)}',${iv.quarterly})">Pay BCH</button>`:''}</div>`
+        : `<div class="mut" style="font-size:10px;margin-top:4px">No crypto address on file</div>`;
+      return `<div class="panel" style="margin:6px 0"><div class="row between">
+        <div><b>${esc(iv.name)}</b><div class="mut" style="font-size:11px">${terms}</div></div>
+        <div style="text-align:right"><div>${usd2(iv.usd)}</div><div class="gl" style="font-size:11px">~${usd2(iv.quarterly)}/qtr</div></div></div>${addrBtn}</div>`;
+    }).join('');
+    $('#invl-body').innerHTML=h;
+  }catch(e){$('#invl-body').innerHTML=`<span class="redb">${esc(e.message)}</span>`;}
+}
+async function openInvestors(cid,rev){
+  sheet(`<div class="serif gl" style="font-style:italic;font-size:1.15rem">Investors</div>
+    <div id="inv-body" class="mut" style="font-size:12px;margin-top:10px">Loading…</div>
+    <div style="margin-top:14px"><button class="btn ghost" onclick="closeSheet()">Close</button></div>`);
+  try{
+    const q=(rev!==undefined&&rev!=='')?('?revenue='+encodeURIComponent(rev)):'';
+    const d=await api('/arena/api/companies/'+cid+'/investors'+q);
+    const t=d.totals;
+    let h='';
+    if(d.has_rbf){
+      h+=`<div class="panel" style="margin-bottom:10px"><div class="lbl">Current annual revenue (for RBF payouts)</div>
+        <div class="row" style="margin-top:6px">
+          <input id="inv-rev" type="text" inputmode="decimal" value="${d.revenue_used}" placeholder="e.g. 250K" style="flex:1">
+          <button class="btn sm" onclick="openInvestors(${cid},$('#inv-rev').value)">Recalc</button></div>
+        <div class="mut" style="font-size:10px;margin-top:4px">RBF quarterly = current revenue × investor's % ÷ 4. Defaults to the company's stated revenue (${usd2(d.stored_revenue)}); change it to reflect real revenue.</div></div>`;
+    }
+    h+=`<div class="row between" style="margin-bottom:10px">
+      <span>${t.count} investor${t.count===1?'':'s'} · raised ${usd2(t.raised)}</span>
+      <span class="gl">~${usd2(t.quarterly)}/qtr total</span></div>`;
+    if(!d.investors.length){h+=`<div style="font-style:italic">No confirmed investors yet.</div>`;}
+    else{
+      h+=d.investors.map(iv=>{
+        const terms=iv.terms.kind==='bond'
+          ? `${iv.terms.rate_pct}% · 10-yr bond`
+          : `${iv.terms.revenue_pct}% rev (cap ${usd2(iv.terms.cap_total)})`;
+        const addrBtn=(iv.btc||iv.bch)
+          ? `<div class="row wrap2" style="margin-top:4px">${iv.btc?`<button class="btn sm ghost" onclick="payoutUri(${cid},'btc','${esc(iv.btc)}',${iv.quarterly})">Pay BTC</button>`:''}${iv.bch?`<button class="btn sm ghost" onclick="payoutUri(${cid},'bch','${esc(iv.bch)}',${iv.quarterly})">Pay BCH</button>`:''}</div>`
+          : `<div class="mut" style="font-size:10px;margin-top:4px">No crypto address on file</div>`;
+        return `<div class="panel" style="margin:6px 0"><div class="row between">
+          <div><b>${esc(iv.name)}</b><div class="mut" style="font-size:11px">${terms}</div></div>
+          <div style="text-align:right"><div>${usd2(iv.usd)}</div><div class="gl" style="font-size:11px">~${usd2(iv.quarterly)}/qtr</div></div></div>
+          ${addrBtn}</div>`;
+      }).join('');
+      h+=`<div class="mut" style="font-size:10px;margin-top:8px">Quarterly is an estimate. Bonds: amount × rate ÷ 4. RBF: current revenue × the investor's % ÷ 4 (until the cap is reached).</div>`;
+    }
+    $('#inv-body').innerHTML=h;
+  }catch(e){$('#inv-body').innerHTML=`<span class="redb">${esc(e.message)}</span>`;}
+}
+async function payoutUri(cid,coin,addr,usd){
+  try{
+    const d=await api('/arena/api/companies/'+cid+'/investor-uri',{method:'POST',json:{coin:coin,addr:addr,usd:usd}});
+    await navigator.clipboard.writeText(d.uri).catch(()=>{});
+    alert(`Send ${d.amount} ${d.coin} (~${usd2(d.usd)})\n\n${d.uri}\n\nCopied to clipboard — paste into your wallet.`);
+  }catch(e){setErr(e.message);}
+}
+function openEditEvent(){
+  sheet(`<div class="serif gl" style="font-style:italic;font-size:1.15rem">Edit Event</div>
+    <div class="grid2" style="margin-top:12px">
+      <div><div class="lbl">City</div><input id="ee-city" value="${esc(EV.city)}" style="margin-top:4px"></div>
+      <div><div class="lbl">Venue</div><input id="ee-venue" value="${esc(EV.venue)}" style="margin-top:4px"></div>
+      <div><div class="lbl">Date</div><input id="ee-date" value="${esc(EV.date)}" style="margin-top:4px"></div>
+      <div><div class="lbl">Time</div><input id="ee-time" value="${esc(EV.time)}" style="margin-top:4px"></div>
+    </div>
+    <div class="lbl" style="margin-top:12px">BTC/USD rate (used only until each auction locks its own rate at start)</div>
+    <input id="ee-rate" type="number" value="${EV.btcRate}" style="margin-top:4px">
+    <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="closeSheet()">Cancel</button>
+      <button class="btn" id="ee-go" onclick="saveEditEvent()">Save</button></div>`);
+}
+async function saveEditEvent(){
+  const btn=$('#ee-go'); btn.disabled=true; btn.textContent='Saving…';
+  try{
+    await api('/arena/api/events/'+EV.id,{method:'PUT',json:{
+      city:$('#ee-city').value, venue:$('#ee-venue').value,
+      date:$('#ee-date').value, time:$('#ee-time').value, btcRate:$('#ee-rate').value}});
+    closeSheet(); loadEvent();
+  }catch(e){setErr(e.message);btn.disabled=false;btn.textContent='Save';}
+}
+async function reorderCo(id,dir){
+  try{await api('/arena/api/companies/'+id+'/reorder',{method:'POST',json:{dir:dir}});loadEvent();}
+  catch(e){setErr(e.message);}
+}
+
+/* company detail sheet */
+function openCompany(id){
+  const c=EV.companies.find(x=>x.id===id); if(!c)return;
+  const imgs=(c.images||[]).map(f=>`<img src="/arena/media/${esc(f)}" alt="" loading="lazy" decoding="async">`).join('');
+  sheet(`
+    <div class="row between" style="align-items:flex-start">
+      <div class="serif gl" style="font-style:italic;font-size:1.25rem">${esc(c.name)}</div>
+      <span class="chip" style="color:${c.operating?'var(--grn)':'var(--red)'};border-color:${c.operating?'var(--grn)':'var(--red)'}66">${c.operating?'operating':'pre-launch'}</span>
+    </div>
+    <div class="grid2" style="margin:12px 0;font-size:12px">
+      <div>Raising <b class="gl">${usd(c.capital)}</b></div><div>Employees <b>${c.employees}</b></div>
+      <div>Revenue <b>${usd(c.revenue)}/yr</b></div><div>Profit <b>${usd(c.profit)}/yr</b></div>
+      ${c.address?`<div class="mut" style="grid-column:1/3">${esc(c.address)}</div>`:''}
+    </div>
+    ${c.video?`<video src="/arena/media/${esc(c.video)}" controls playsinline preload="metadata"></video>`:''}
+    ${imgs?`<div class="gal">${imgs}</div>`:''}
+    <div style="font-size:13px;line-height:1.55;white-space:pre-wrap">${esc(c.descr)||'<span class="mut" style="font-style:italic">No description provided.</span>'}</div>
+    ${(c.products||[]).some(p=>p.name)?`<div class="lbl" style="margin-top:14px">Products</div>
+      <div style="font-size:13px;margin:4px 0">${(c.products||[]).filter(p=>p.name).map(p=>`<div class="row between" style="padding:3px 0;border-bottom:1px solid rgba(201,168,76,.1)"><span>${esc(p.name)}</span><span class="gl">${esc(p.price||'')}</span></div>`).join('')}</div>`:''}
+    ${c.pdf?`<div style="margin-top:12px"><a class="btn sm ghost" href="/arena/media/${esc(c.pdf)}" target="_blank" rel="noopener">📄 View PDF</a></div>`:''}
+    <div style="margin-top:16px"><button class="btn ghost" onclick="closeSheet()">Close</button></div>`);
+}
+
+/* sheet helpers */
+function sheet(html){
+  closeSheet();
+  const bg=document.createElement('div');bg.className='sheet-bg';bg.id='sheet';
+  bg.innerHTML=`<div class="sheet" onclick="event.stopPropagation()">${html}</div>`;
+  bg.onclick=closeSheet; document.body.appendChild(bg);
+}
+function closeSheet(){const s=$('#sheet');if(s)s.remove();clearInterval(buyWatch);buyWatch=null;}
+
+/* ── edit company (creator, while unlocked) ──────────────────────────── */
+function openEditCompany(id){
+  const c=EV.companies.find(x=>x.id===id); if(!c)return;
+  sheet(`
+    <div class="serif gl" style="font-style:italic;font-size:1.15rem">Edit company</div>
+    <div class="mut" style="font-size:11px;margin:4px 0 14px">Locked 7 days before the event and once the auction starts.</div>
+    <div class="lbl">Title</div>
+    <input id="ec-name" maxlength="120" value="${esc(c.name||'')}" style="margin:4px 0 12px">
+    <div class="lbl">Description</div>
+    <textarea id="ec-desc" maxlength="1800" style="margin:4px 0 12px">${esc(c.descr||'')}</textarea>
+    <div class="lbl" style="margin-bottom:4px">Products &amp; prices (2 &amp; 3 optional)</div>
+    <div class="grid2" style="margin-bottom:12px">
+      <input id="ec-prod1" maxlength="120" value="${esc((c.products&&c.products[0]&&c.products[0].name)||'')}" placeholder="Product 1"><input id="ec-price1" maxlength="120" value="${esc((c.products&&c.products[0]&&c.products[0].price)||'')}" placeholder="Price 1">
+      <input id="ec-prod2" maxlength="120" value="${esc((c.products&&c.products[1]&&c.products[1].name)||'')}" placeholder="Product 2"><input id="ec-price2" maxlength="120" value="${esc((c.products&&c.products[1]&&c.products[1].price)||'')}" placeholder="Price 2">
+      <input id="ec-prod3" maxlength="120" value="${esc((c.products&&c.products[2]&&c.products[2].name)||'')}" placeholder="Product 3"><input id="ec-price3" maxlength="120" value="${esc((c.products&&c.products[2]&&c.products[2].price)||'')}" placeholder="Price 3">
+    </div>
+    <div class="grid2" style="margin-bottom:4px">
+      <div><div class="lbl">Capital needed $</div><input id="ec-cap" type="text" inputmode="decimal" value="${c.capital||0}" placeholder="e.g. 1M" style="margin-top:4px"></div>
+      <div><div class="lbl">Employees</div><input id="ec-emp" type="number" value="${c.employees||0}" style="margin-top:4px"></div>
+      <div><div class="lbl">Revenue $/yr</div><input id="ec-rev" type="text" inputmode="decimal" value="${c.revenue||0}" placeholder="e.g. 250K" style="margin-top:4px"></div>
+      <div><div class="lbl">Profit $/yr</div><input id="ec-prof" type="text" inputmode="decimal" value="${c.profit||0}" placeholder="e.g. 50K" style="margin-top:4px"></div>
+    </div>
+    <div class="mut" style="font-size:10px;margin:0 0 12px">Shorthand ok: 1K · 1M · 1B</div>
+    <div class="lbl">Address</div>
+    <input id="ec-addr" value="${esc(c.address||'')}" style="margin:4px 0 12px">
+    <div class="lbl">PDF attachment ${c.pdf?`· <a href="/arena/media/${esc(c.pdf)}" target="_blank" rel="noopener" class="gl">current ↗</a>`:'(none)'} · ≤10MB</div>
+    <input id="ec-pdf" type="file" accept="application/pdf" style="display:none" onchange="ecPdfPick()">
+    <div class="row" style="margin:6px 0 14px"><button class="btn sm ghost" onclick="$('#ec-pdf').click()">${c.pdf?'Replace PDF':'+ Add PDF'}</button><span id="ec-pdfname" class="grn" style="font-size:11px"></span></div>
+    <div class="row"><button class="btn ghost" onclick="closeSheet()">Cancel</button>
+      <button class="btn" id="ec-go" onclick="saveEditCompany(${id})">Save changes</button></div>`);
+}
+let EC_PDF=null;
+function ecPdfPick(){const f=$('#ec-pdf').files[0];if(!f)return;
+  if(f.size>10*1024*1024){setErr('PDF must be ≤10MB.');return;}
+  EC_PDF=f;$('#ec-pdfname').textContent=f.name+' ✓';}
+async function saveEditCompany(id){
+  const btn=$('#ec-go'); btn.disabled=true; btn.textContent='Saving…';
+  const vals={
+    name:$('#ec-name').value, descr:$('#ec-desc').value, address:$('#ec-addr').value,
+    capital:$('#ec-cap').value, revenue:$('#ec-rev').value, profit:$('#ec-prof').value,
+    employees:parseInt($('#ec-emp').value)||0,
+    product1:$('#ec-prod1').value, product2:$('#ec-prod2').value, product3:$('#ec-prod3').value,
+    price1:$('#ec-price1').value, price2:$('#ec-price2').value, price3:$('#ec-price3').value
+  };
+  try{
+    if(EC_PDF){
+      const fd=new FormData();
+      for(const k in vals)fd.append(k,vals[k]);
+      fd.append('pdf',EC_PDF);
+      await api('/arena/api/companies/'+id,{method:'PUT',body:fd});
+    }else{
+      await api('/arena/api/companies/'+id,{method:'PUT',json:vals});
+    }
+    EC_PDF=null;closeSheet();loadEvent();
+  }catch(e){setErr(e.message);btn.disabled=false;btn.textContent='Save changes';}
+}
+
+/* ── submit company ────────────────────────────────────────────────── */
+function openSubmit(){
+  sheet(`
+    <div class="serif gl" style="font-style:italic;font-size:1.15rem">Submit a company</div>
+    <div class="mut" style="font-size:11px;margin:4px 0 14px">Goes to the event admin (${esc(EV.owner)}) for approval. You'll be this company's admin.</div>
+    <div class="lbl">Title · <span id="sc-nleft">120</span> left</div>
+    <input id="sc-name" maxlength="120" placeholder="Company name" oninput="$('#sc-nleft').textContent=120-this.value.length" style="margin:4px 0 12px">
+    <div class="lbl">Description · <span id="sc-dleft">1800</span> left</div>
+    <textarea id="sc-desc" maxlength="1800" placeholder="What you do, why you're raising, what the money builds…" oninput="$('#sc-dleft').textContent=1800-this.value.length" style="margin:4px 0 12px"></textarea>
+    <div class="lbl" style="margin-bottom:4px">Products &amp; prices (1 required; 2 &amp; 3 optional)</div>
+    <div class="grid2" style="margin-bottom:12px">
+      <input id="sc-prod1" maxlength="120" placeholder="Product 1"><input id="sc-price1" maxlength="120" placeholder="Price 1">
+      <input id="sc-prod2" maxlength="120" placeholder="Product 2 (optional)"><input id="sc-price2" maxlength="120" placeholder="Price 2 (optional)">
+      <input id="sc-prod3" maxlength="120" placeholder="Product 3 (optional)"><input id="sc-price3" maxlength="120" placeholder="Price 3 (optional)">
+    </div>
+    <div class="grid2" style="margin-bottom:12px">
+      <div><div class="lbl">Capital needed $</div><input id="sc-cap" type="text" inputmode="decimal" placeholder="e.g. 1M or 500000" style="margin-top:4px"></div>
+      <div><div class="lbl">Employees</div><input id="sc-emp" type="number" style="margin-top:4px"></div>
+      <div><div class="lbl">Current revenue $/yr</div><input id="sc-rev" type="text" inputmode="decimal" placeholder="e.g. 250K" style="margin-top:4px"></div>
+      <div><div class="lbl">Current profit $/yr</div><input id="sc-prof" type="text" inputmode="decimal" placeholder="e.g. 50K" style="margin-top:4px"></div>
+    </div>
+    <div class="mut" style="font-size:10px;margin:-6px 0 12px">Amounts accept shorthand: 1K = 1,000 · 1M = 1,000,000 · 1B = 1,000,000,000</div>
+    <div class="lbl">Address (optional)</div>
+    <input id="sc-addr" placeholder="123 Main St, City" style="margin:4px 0 12px">
+    <div class="lbl" style="margin-bottom:4px">Payment details buyers will use (all optional, but add at least one)</div>
+    <input id="sc-btc" placeholder="BTC address (optional)" style="margin:0 0 8px">
+    <input id="sc-bch" placeholder="BCH address (optional)" style="margin:0 0 8px">
+    <input id="sc-pp" placeholder="PayPal.me username or email (optional)" style="margin:0 0 12px">
+    <div class="row" style="margin-bottom:12px"><div class="lbl">Currently operating?</div>
+      <button class="btn sm grnb" id="sc-op-y" onclick="scOp(1)">Yes</button>
+      <button class="btn sm ghost" id="sc-op-n" onclick="scOp(0)">No</button></div>
+    <div class="lbl">Photos · up to 6 JPGs (<span id="sc-icount">0</span>/6)</div>
+    <input id="sc-imgs" type="file" accept="image/jpeg,image/jpg,image/png" multiple style="display:none" onchange="scImgs()">
+    <div class="row wrap2" style="margin:6px 0 12px" id="sc-ipreview"><button class="btn sm ghost" onclick="$('#sc-imgs').click()">+ Add photos</button></div>
+    <div class="lbl">Pitch video · 1 MP4, ≤50MB</div>
+    <input id="sc-vid" type="file" accept="video/mp4" style="display:none" onchange="scVid()">
+    <div class="row" style="margin:6px 0 12px"><button class="btn sm ghost" onclick="$('#sc-vid').click()">+ Add video</button><span id="sc-vname" class="grn" style="font-size:11px"></span></div>
+    <div class="lbl">Attachment · 1 PDF, ≤10MB (optional)</div>
+    <input id="sc-pdf" type="file" accept="application/pdf" style="display:none" onchange="scPdf()">
+    <div class="row" style="margin:6px 0 16px"><button class="btn sm ghost" onclick="$('#sc-pdf').click()">+ Add PDF</button><span id="sc-pdfname" class="grn" style="font-size:11px"></span></div>
+    <div class="row"><button class="btn ghost" onclick="closeSheet()">Cancel</button>
+      <button class="btn" id="sc-go" onclick="submitCompany()">Submit for approval</button></div>`);
+  SC={operating:1,imgs:[],vid:null,pdf:null};
+}
+let SC={operating:1,imgs:[],vid:null,pdf:null};
+function scOp(v){SC.operating=v;$('#sc-op-y').className='btn sm '+(v?'grnb':'ghost');$('#sc-op-n').className='btn sm '+(v?'ghost':'redb');}
+function scImgs(){
+  const files=[...$('#sc-imgs').files];
+  for(const f of files){if(SC.imgs.length>=6)break;SC.imgs.push(f);}
+  $('#sc-icount').textContent=SC.imgs.length;
+  const pv=$('#sc-ipreview');
+  pv.innerHTML=`<button class="btn sm ghost" onclick="$('#sc-imgs').click()">+ Add photos</button>`+
+    SC.imgs.map((f,i)=>`<span style="position:relative"><img class="thumb" src="${URL.createObjectURL(f)}"><button onclick="SC.imgs.splice(${i},1);scImgs2()" style="position:absolute;top:-5px;right:-5px;background:var(--red);color:#fff;border:none;border-radius:50%;width:16px;height:16px;font-size:9px;cursor:pointer">✕</button></span>`).join('');
+}
+function scImgs2(){$('#sc-imgs').value='';scImgs();}
+function scVid(){const f=$('#sc-vid').files[0];if(!f)return;
+  if(f.size>50*1024*1024){setErr('Video must be ≤50MB.');return;}
+  SC.vid=f;$('#sc-vname').textContent=f.name+' ✓';}
+function scPdf(){const f=$('#sc-pdf').files[0];if(!f)return;
+  if(f.size>10*1024*1024){setErr('PDF must be ≤10MB.');return;}
+  SC.pdf=f;$('#sc-pdfname').textContent=f.name+' ✓';}
+async function submitCompany(){
+  const btn=$('#sc-go');btn.disabled=true;btn.textContent='Uploading…';
+  const fd=new FormData();
+  fd.append('name',$('#sc-name').value);fd.append('descr',$('#sc-desc').value);
+  fd.append('capital',$('#sc-cap').value);fd.append('employees',$('#sc-emp').value);
+  fd.append('revenue',$('#sc-rev').value);fd.append('profit',$('#sc-prof').value);
+  fd.append('address',$('#sc-addr').value);fd.append('operating',SC.operating?'1':'0');
+  fd.append('btcAddress',$('#sc-btc').value);fd.append('bchAddress',$('#sc-bch').value);
+  fd.append('paypalHandle',$('#sc-pp').value);
+  for(const i of [1,2,3]){fd.append('product'+i,$('#sc-prod'+i).value);fd.append('price'+i,$('#sc-price'+i).value);}
+  if(SC.pdf)fd.append('pdf',SC.pdf);
+  for(const f of SC.imgs)fd.append('images',f);
+  if(SC.vid)fd.append('video',SC.vid);
+  try{await api('/arena/api/events/'+EV.id+'/companies',{method:'POST',body:fd});closeSheet();loadEvent();}
+  catch(e){setErr(e.message);btn.disabled=false;btn.textContent='Submit for approval';}
+}
+
+/* ── auctions tab ──────────────────────────────────────────────────── */
+function auctionCard(c){
+  const a=c.auction,t=ticksOf(a,nowSrv()),isB=a.type==='bond',cur=curVal(a,t);
+  const atLim=isB?cur>=a.lim:cur<=a.lim;
+  const next=nextTickIn(a,nowSrv());
+  const sold=isB?(c.sold?.bond_usd||0):(c.sold?.rbf_pct||0);
+  const total=isB?c.capital:a.total_pct;
+  const yieldPct=!isB&&cur>0?(c.revenue/100)/cur*100:0;
+  const buyable=a.status==='live'&&sold<total-1e-9;
+  return `<div class="panel${buyable?' click':''}" ${a.status==='live'?'style="border-color:rgba(111,207,151,.35)"':''} ${buyable?`onclick="openBuy(${c.id})"`:''}>
+    <div class="row between"><button class="linkish serif" style="font-size:1.05rem;color:var(--cream);text-decoration:none" onclick="event.stopPropagation();openCompany(${c.id})">${esc(c.name)}</button>
+      <span class="chip" style="color:${isB?'var(--goldl)':'var(--grn)'};border-color:${isB?'var(--goldl)':'var(--grn)'}66">${isB?'Bond · rate climbs':'RBF · price falls'}</span></div>
+    <div style="margin:12px 0" data-clock="${c.id}">
+      <div class="serif clock" id="clk-num-${c.id}" ${atLim?'style="color:var(--red)"':''}>${isB?cur.toFixed(2)+'%':usd(cur)}</div>
+      <div class="mut" style="font-size:10px;text-transform:uppercase;letter-spacing:.2em;text-align:center;margin-top:4px">
+        ${isB?'annual interest':`per 1% of revenue · ≈${yieldPct.toFixed(1)}% yield · ${a.cap_mult}× cap`}</div>
+      <div style="font-size:11px;text-align:center;margin-top:6px" id="clk-sub-${c.id}" class="${a.status==='live'?'grn':a.status==='paused'?'gl':'mut'}">
+        ${a.status==='live'&&next!=null?`next tick in ${mmss(next)} · every ${a.interval_min} min · ${isB?`+${a.step}% → max ${a.lim}%`:`−${usd(a.step)} → floor ${usd(a.lim)}`}`:
+          a.status==='paused'?'clock paused':a.status==='ended'?'auction closed':'waiting for the company to start the clock'}</div>
+    </div>
+    <div class="row between mut" style="font-size:10px;margin-bottom:4px">
+      <span>${isB?usd(sold)+' raised':sold.toFixed(2)+'% claimed'}</span><span>${isB?usd(total)+' goal':total+'% offered'}</span></div>
+    <div class="bar"><div style="width:${Math.min(100,total>0?sold/total*100:0)}%"></div></div>
+    ${a.status==='live'&&sold<total-1e-9?`<div style="margin-top:12px"><button class="btn" onclick="event.stopPropagation();openBuy(${c.id})">Buy at this ${isB?'rate':'price'}</button></div>`:''}
+  </div>`;
+}
+function viewAuctions(){
+  const cos=approvedCos().filter(c=>c.auction);
+  if(!cos.length)return `<div class="panel mut" style="font-size:13px">No auctions yet — approved companies start their clocks in Manage.</div>`;
+  return cos.map(auctionCard).join('');
+}
+function renderClocksOnly(){ // 1s refresh: touch ONLY the clock text nodes.
+  // (A full render() here rebuilt the entire DOM every second — images, video
+  // posters, layout — which was a major mobile lag source. Structural changes
+  // still arrive via the 8s poll; this just keeps numbers and countdowns live.)
+  if(VIEW.tab!=='auctions'||!EV)return;
+  for(const c of approvedCos().filter(x=>x.auction)){
+    const a=c.auction,isB=a.type==='bond';
+    const cur=curVal(a,ticksOf(a,nowSrv()));
+    const numEl=document.getElementById('clk-num-'+c.id);
+    if(numEl){
+      numEl.textContent=isB?cur.toFixed(2)+'%':usd(cur);
+      const atLim=isB?cur>=a.lim:cur<=a.lim;
+      numEl.style.color=atLim?'var(--red)':'var(--goldl)';
+    }
+    const subEl=document.getElementById('clk-sub-'+c.id);
+    if(subEl&&a.status==='live'){
+      const next=nextTickIn(a,nowSrv());
+      if(next!=null)subEl.textContent='next tick in '+mmss(next)+' · every '+a.interval_min+' min · '+(isB?('+'+a.step+'% → max '+a.lim+'%'):('−'+usd(a.step)+' → floor '+usd(a.lim)));
+    }
+  }
+}
+
+/* ── buy flow ──────────────────────────────────────────────────────── */
+function openBuy(cid){
+  if(!USER){sheet(authPanel('Sign in to buy.'));return;}
+  const c=EV.companies.find(x=>x.id===cid),a=c.auction,isB=a.type==='bond';
+  const cur=curVal(a,ticksOf(a,nowSrv()));
+  sheet(`
+    <div class="serif gl" style="font-style:italic;font-size:1.15rem">${esc(c.name)}</div>
+    <div class="mut" style="font-size:10px;text-transform:uppercase;letter-spacing:.18em;margin:4px 0 14px">
+      ${isB?`Bond · rate ≈${cur.toFixed(2)}% (server locks exact rate)`:`RBF · ≈${usd(cur)} per 1% (server locks exact price)`}</div>
+    ${isB
+      ?`<div class="lbl">Amount to lend (USD)</div><input id="by-amt" type="number" placeholder="500" style="margin:4px 0 12px" oninput="buyCalc(${cid})">`
+      :`<div class="lbl">Amount to invest (USD)${a.remaining_pct!=null?` · ${a.remaining_pct.toFixed(4)}% of revenue left`:''}</div>
+        <input id="by-amt" type="number" placeholder="1000" style="margin:4px 0 12px" oninput="buyCalc(${cid})">`}
+    <div class="panel" style="background:rgba(201,168,76,.05)" id="by-calc"></div>
+    <div class="lbl" style="margin-top:6px">Pay with</div>
+    <div class="row wrap2" style="margin:8px 0 12px">
+      <button class="btn sm ghost" id="by-btc" onclick="byMethod('btc',${cid})" ${c.pay&&c.pay.btc?'':'disabled'}>Bitcoin · auto-verified</button>
+      <button class="btn sm ghost" id="by-bch" onclick="byMethod('bch',${cid})" ${c.pay&&c.pay.bch?'':'disabled'}>Bitcoin Cash</button>
+      <button class="btn sm ghost" id="by-usd" onclick="byMethod('usd',${cid})" ${c.pay&&c.pay.paypal?'':'disabled'}>USD · PayPal</button></div>
+    <div id="by-note" class="mut" style="font-size:11px;margin-bottom:12px"></div>
+    <div class="row"><button class="btn ghost" onclick="closeSheet()">Cancel</button>
+      <button class="btn" id="by-go" disabled onclick="doBuy(${cid})">Lock terms & pay</button></div>
+    <div id="by-result"></div>`);
+  BY={method:null};buyCalc(cid);
+}
+let BY={method:null};
+function byMethod(m,cid){BY.method=m;
+  $('#by-btc').className='btn sm '+(m==='btc'?'':'ghost');
+  $('#by-bch').className='btn sm '+(m==='bch'?'':'ghost');
+  $('#by-usd').className='btn sm '+(m==='usd'?'':'ghost');
+  const notes={
+    btc:`You'll get an <b class="gl">exact BTC amount unique to this purchase</b>; the server watches the blockchain and confirms automatically — no human involved.`,
+    bch:`You'll get an <b class="gl">exact BCH amount</b> and a wallet link to copy. The server watches the BCH chain and confirms automatically — same as Bitcoin.`,
+    usd:`Opens a <b>PayPal</b> payment for the exact amount. USD can't be machine-verified here, so the position records with an <b>unverified</b> badge until the company confirms it.`
+  };
+  $('#by-note').innerHTML=notes[m]||'';
+  $('#by-go').disabled=false; buyCalc(cid);}
+function bondQuarterly(principal,annualRatePct){
+  // Equal quarterly payment, fully-amortizing 10-year bond (40 quarters).
+  const P=parseFloat(principal)||0; if(P<=0)return 0;
+  const r=((parseFloat(annualRatePct)||0)/100)/4, n=40;
+  if(r<=0)return P/n;
+  return P*r/(1-Math.pow(1+r,-n));
+}
+function buyCalc(cid){
+  const c=EV.companies.find(x=>x.id===cid),a=c.auction,isB=a.type==='bond';
+  const cur=curVal(a,ticksOf(a,nowSrv()));
+  let cost,inner;
+  if(isB){cost=parseFloat($('#by-amt')?.value)||0;
+    const q=bondQuarterly(cost,cur);
+    const total=q*40;
+    inner=`Lend <b class="gl">${usd2(cost)}</b> at <b>${cur.toFixed(2)}%</b> · 10-year bond<br>
+      Est. quarterly payment to you: <b class="grn">${usd2(q)}</b> (40 quarterly payments)<br>
+      Total repaid over 10 years: <b class="grn">${usd2(total)}</b>
+      <span class="mut">(equal blended payments of principal + interest)</span>`;}
+  else{
+    cost=parseFloat($('#by-amt')?.value)||0;          // dollars entered (outer)
+    const pricePerPct=cur;                             // $ per 1% of revenue
+    const pct=pricePerPct>0?cost/pricePerPct:0;        // derived % of revenue
+    const rev=c.revenue||0;
+    const quarterly=rev*(pct/100)/4;                    // at CURRENT revenue
+    const annual=rev*(pct/100);                         // annualized, no growth assumed
+    const capTotal=cost*a.cap_mult;
+    const annualRoi=cost>0?(annual/cost*100):0;
+    let warn='';
+    if(a.remaining_pct!=null && pct>a.remaining_pct+1e-9){
+      const maxUsd=a.remaining_pct*pricePerPct;
+      warn=`<br><span class="redb">Only ${a.remaining_pct.toFixed(4)}% left (≈${usd2(maxUsd)}).</span>`;
+    }
+    if(cost>0 && cost<360) warn+=`<br><span class="redb">Below the $360 minimum.</span>`;
+    inner=`Invest <b class="gl">${usd2(cost)}</b> → buys <b class="gl">${pct.toFixed(4)}%</b> of revenue (at ${usd(pricePerPct)}/1%)<br>
+      Est. quarterly payout: <b class="grn">${usd2(quarterly)}</b> · annual ≈ <b class="grn">${usd2(annual)}</b>
+      <span class="mut">(at today's revenue of ${usd(rev)}/yr, no growth assumed)</span><br>
+      Est. annual ROI: <b class="grn">${annualRoi.toFixed(1)}%</b> · repaid until <b>${a.cap_mult}×</b> cap (${usd2(capTotal)}), then it ends.${warn}`;
+  }
+  $('#by-calc').innerHTML=`<div style="font-size:13px;line-height:1.6">${inner}</div>`;
+}
+async function doBuy(cid){
+  const c=EV.companies.find(x=>x.id===cid),a=c.auction,isB=a.type==='bond';
+  const body={method:BY.method};
+  if(isB)body.usd=parseFloat($('#by-amt').value)||0; else body.usd=parseFloat($('#by-amt').value)||0;
+  const btn=$('#by-go');btn.disabled=true;btn.textContent='Placing…';
+  try{
+    const d=await api('/arena/api/companies/'+cid+'/purchase',{method:'POST',json:body});
+    btn.style.display='none';
+    if(d.method==='usd'){
+      const link = d.paypalUrl
+        ? `<a class="btn sm" href="${d.paypalUrl}" target="_blank" rel="noopener">Open PayPal · $${d.usd.toFixed(2)}</a>`
+        : `<div class="mut" style="font-size:11px">Send <b class="gl">$${d.usd.toFixed(2)}</b> to PayPal <b>${esc(d.paypal)}</b> (email address — open PayPal and send manually).</div>`;
+      $('#by-result').innerHTML=`<div style="text-align:center;margin-top:14px">
+        <div class="lbl">Pay by PayPal</div>
+        <div style="margin:10px 0">${link}</div>
+        <div class="mut" style="font-size:10px">Recorded as <b>unverified</b> until the company confirms your payment. It's in your Portfolio now.</div>
+        <div class="row" style="justify-content:center;margin-top:10px">
+          <button class="btn sm" onclick="closeSheet();VIEW.tab='portfolio';loadEvent()">Done</button></div></div>`;
+      return;
+    }
+    // BTC or BCH: show exact amount + address + a copy-paste wallet URI
+    const coin=d.coin||'BTC';
+    $('#by-result').innerHTML=`<div style="text-align:center;margin-top:14px">
+      <div class="lbl">Send exactly</div>
+      <div class="serif gl" style="font-size:1.6rem;margin:8px 0">${d.amount} ${coin}</div>
+      <div style="font-size:11px;word-break:break-all;padding:8px;border:1px solid rgba(201,168,76,.25);border-radius:6px;background:rgba(10,14,26,.7)">${esc(d.addr)}</div>
+      <div class="mut" style="font-size:10px;margin-top:8px">The exact amount is your fingerprint — ${d.autoverify?'the server matches it to you on-chain (checking every 30s).':'confirmation is manual for BCH right now.'} You can close this; it's in your Portfolio.</div>
+      <div class="row wrap2" style="justify-content:center;margin-top:10px">
+        <button class="btn sm ghost" onclick="navigator.clipboard.writeText('${d.amount}')">Copy amount</button>
+        <button class="btn sm ghost" onclick="navigator.clipboard.writeText('${esc(d.addr)}')">Copy address</button>
+        <button class="btn sm ghost" onclick="navigator.clipboard.writeText('${esc(d.uri)}')">Copy wallet link</button>
+        <button class="btn sm" onclick="closeSheet();VIEW.tab='portfolio';loadEvent()">Done</button></div>
+      <div id="by-live" class="mut" style="font-size:11px;margin-top:10px">${d.autoverify?'watching the blockchain…':''}</div></div>`;
+    if(d.autoverify){
+      buyWatch=setInterval(async()=>{
+        try{const p=await api('/arena/api/purchases/'+d.id);
+          if(p.status==='confirmed'){$('#by-live').innerHTML=`<span class="grn">✓ Payment seen on-chain — position confirmed.</span>`;clearInterval(buyWatch);loadEvent();}
+        }catch(e){}
+      },10000);
+    }
+  }catch(e){setErr(e.message);btn.disabled=false;btn.style.display='';btn.textContent='Lock terms & pay';}
+}
+
+/* ── portfolio ─────────────────────────────────────────────────────── */
+function viewPortfolio(){
+  if(!USER)return authPanel('Your portfolio is tied to your account.');
+  const mine=EV.myPurchases||[];
+  const co=id=>EV.companies.find(x=>x.id===id);
+  const monthly=p=>{const c=co(p.company_id);if(!c)return 0;
+    return p.type==='bond'?p.usd*p.rate/1200:c.revenue*p.pct/100/12;};
+  const received=p=>{const m=Math.max(0,(nowSrv()-(p.confirmed_ts||p.ts))/(30.44*86400));
+    const g=monthly(p)*m;return p.type==='rbf'?Math.min(g,p.usd*p.cap_mult):g;};
+  let h='';
+  if(!mine.length)h+=`<div class="mut" style="font-style:italic;font-size:13px">Nothing yet at this event. BTC buys confirm automatically when payment lands on-chain.</div>`;
+  else{
+    const inv=mine.reduce((s,p)=>s+p.usd,0);
+    const mo=mine.filter(p=>p.status==='confirmed').reduce((s,p)=>s+monthly(p),0);
+    h+=`<div class="panel" style="background:rgba(201,168,76,.05)"><div class="row between" style="font-size:13px">
+      <span>Invested <b class="gl">${usd(inv)}</b></span><span>Est. monthly <b class="grn">${usd2(mo)}</b></span></div></div>`;
+  }
+  for(const p of mine){
+    const cap=p.type==='rbf'?p.usd*p.cap_mult:null;
+    const rec=p.status==='confirmed'?received(p):0;
+    const badge=p.status==='pending'?`<span class="chip gl" style="border-color:var(--goldl)66">awaiting BTC · watching chain</span>`
+      :p.unverified?`<span class="chip gl" style="border-color:var(--goldl)66">recorded · usd unverified</span>`
+      :`<span class="chip grn" style="border-color:var(--grn)66">confirmed on-chain</span>`;
+    h+=`<div class="panel"><div class="row between" style="align-items:flex-start">
+      <div class="serif">${esc(p.cname)}</div>${badge}</div>
+      <div class="mut" style="font-size:12px;margin-top:6px">
+        ${p.type==='bond'
+          ?`Bond · ${usd(p.usd)} at <span class="gl">${(p.rate||0).toFixed(2)}%</span> → est. <span class="grn">${usd2(monthly(p))}/mo</span>`
+          :`${(p.pct||0).toFixed(2)}% of revenue · ${usd(p.usd)} · est. <span class="grn">${usd2(monthly(p))}/mo</span> until <span class="gl">${p.cap_mult}× (${usd(cap)})</span>`}
+        ${p.method==='btc'&&p.status==='pending'?`<div style="margin-top:4px">send exactly <span class="gl">${btcFmt(p.sats)} BTC</span></div>`:''}
+        ${p.txid?`<div style="margin-top:4px;font-size:10px;word-break:break-all">tx ${esc(p.txid.slice(0,20))}…</div>`:''}
+      </div>
+      ${p.type==='rbf'&&p.status==='confirmed'?`
+        <div class="row between mut" style="font-size:10px;margin:8px 0 4px"><span>projected received ${usd2(rec)}</span><span>${cap>0?((rec/cap)*100).toFixed(1):0}% to extinguishment</span></div>
+        <div class="bar g"><div style="width:${Math.min(100,cap>0?rec/cap*100:0)}%"></div></div>`:''}
+      ${p.type==='bond'&&p.status==='confirmed'?`<div class="mut" style="font-size:10px;margin-top:4px">projected interest accrued: ${usd2(received(p))}</div>`:''}
+    </div>`;
+  }
+  h+=`<div class="mut" style="font-size:10px;margin-top:6px">Monthly figures are estimates at flat revenue — actual payouts are made by each company per its terms.</div>`;
+  return h;
+}
+
+/* ── manage ────────────────────────────────────────────────────────── */
+function viewManage(){
+  if(!USER)return authPanel('Sign in to manage your event or companies.');
+  let h='';
+  if(EV.isAdmin){
+    h+=`<div class="panel"><div class="lbl">Event admin</div>
+      <div class="mut" style="font-size:11px;margin-top:4px">Edit event details from the "Edit Event" button on the event card. BTC/BCH rates are locked in automatically when each auction starts.</div></div>`;
+    const pend=EV.companies.filter(c=>c.status==='pending');
+    h+=`<div class="panel"><div class="lbl">Approvals · ${pend.length} waiting</div>`;
+    if(!pend.length)h+=`<div class="mut" style="font-size:12px;margin-top:6px">No submissions waiting.</div>`;
+    for(const c of pend){
+      h+=`<div style="border-top:1px solid rgba(201,168,76,.12);margin-top:8px;padding-top:8px">
+        <div class="row between"><button class="linkish serif" style="color:var(--cream);text-decoration:none" onclick="openCompany(${c.id})">${esc(c.name)}</button>
+          <span class="row"><button class="btn sm grnb" onclick="decide(${c.id},true)">Approve</button>
+          <button class="btn sm redb" onclick="decide(${c.id},false)">Reject</button></span></div>
+        <div class="mut" style="font-size:11px;margin-top:3px">by ${esc(c.owner)} · raising ${usd(c.capital)} · revenue ${usd(c.revenue)}/yr · ${c.employees} employees · tap name for full pitch</div></div>`;
+    }
+    h+=`</div>`;
+  }
+  const mine=EV.companies.filter(c=>c.manageable&&c.status!=='rejected');
+  if(!mine.length&&!EV.isAdmin)h+=`<div class="panel mut" style="font-size:13px">You don't manage anything at this event yet. Submit a company from the Event tab.</div>`;
+  for(const c of mine)h+=manageCard(c);
+  if(EV.isAdmin)h+=`<div class="panel"><div class="lbl">Admin actions</div>
+    <div class="mut" style="font-size:10px;margin:4px 0 8px">Reset Auctions rewinds every clock to "ready" so the lineup can run again — it keeps all investments (the portfolio is untouched). Delete Event removes the whole event; confirmed investments still survive in each investor's portfolio.</div>
+    <div class="row wrap2">
+      <button class="btn sm ghost" onclick="resetAuctions()">Reset Auctions</button>
+      <button class="btn sm redb" onclick="delEvent()">Delete event</button></div></div>`;
+  return h;
+}
+function manageCard(c){
+  const a=c.auction;
+  let h=`<div class="panel"><div class="row between">
+    <div class="serif" style="font-size:1.05rem">${esc(c.name)}</div>
+    <span class="row"><span class="chip" style="color:${c.status==='approved'?'var(--grn)':'var(--goldl)'};border-color:${c.status==='approved'?'var(--grn)':'var(--goldl)'}66">${c.status}</span>
+    ${a?`<span class="chip" style="color:${a.status==='live'?'var(--grn)':'var(--goldl)'};border-color:${a.status==='live'?'var(--grn)':'var(--goldl)'}66">${a.type} · ${a.status}</span>`:''}</span></div>`;
+  if(c.status==='pending')h+=`<div class="mut" style="font-size:11px;margin-top:4px">Awaiting approval by ${esc(EV.owner)}; auctions unlock once approved.</div>`;
+  // Missing-payment warning: buyers can't pay if none of BTC/BCH/PayPal is set.
+  if(c.missing_payment){
+    h+=`<div style="margin-top:10px;padding:8px 10px;border:1px solid var(--red)66;border-radius:6px;background:rgba(200,60,60,.08);font-size:11px;color:var(--red)">
+      ⚠ No payment details yet. Add a BTC address, BCH address, or PayPal so buyers can invest.</div>`;
+  }
+  const locked=c.edit_locked;
+  if(locked){
+    h+=`<div class="mut" style="font-size:11px;margin-top:10px;font-style:italic">🔒 ${esc(locked)}</div>`;
+  }
+  const ro = locked ? 'disabled' : '';
+  h+=`<div class="lbl" style="margin-top:10px">Payment details buyers will use</div>
+    <input value="${esc(c.btc_address||'')}" placeholder="BTC address (bc1q…)" ${ro} style="margin-top:4px" onblur="coEdit(${c.id},'btcAddress',this.value)">
+    <input value="${esc(c.bch_address||'')}" placeholder="BCH address (bitcoincash:q…)" ${ro} style="margin-top:8px" onblur="coEdit(${c.id},'bchAddress',this.value)">
+    <input value="${esc(c.paypal_handle||'')}" placeholder="PayPal.me username or email" ${ro} style="margin-top:8px" onblur="coEdit(${c.id},'paypalHandle',this.value)">`;
+  // Let the creator edit core company details too, while unlocked.
+  if(c.mine && !locked){
+    h+=`<div class="row" style="margin-top:10px"><button class="btn sm ghost" onclick="openEditCompany(${c.id})">Edit company details</button></div>`;
+  }
+  if(c.mine){
+    h+=`<div class="row" style="margin-top:8px"><button class="btn sm ghost" onclick="openInvestors(${c.id})">📋 Investors</button></div>`;
+  }
+  if(c.status==='approved'&&!a){
+    h+=`<div class="row" style="margin-top:12px">
+      <button class="btn sm ghost" onclick="mkAuction(${c.id},'bond')">Set up Bond auction</button>
+      <button class="btn sm ghost" onclick="mkAuction(${c.id},'rbf')">Set up RBF auction</button></div>`;
+  }
+  if(a&&a.status==='ready'){
+    const isB=a.type==='bond';
+    const fields=isB
+      ?[['start','Starting rate %'],['step','Rate interval +%'],['lim','Max rate %']]
+      :[['start','Starting price $/1%'],['step','Price interval −$'],['lim','Floor price $'],['total_pct','Total % offered'],['cap_mult','Cap multiple ×']];
+    h+=`<div class="grid3" style="margin-top:12px">`+
+      fields.map(([k,l])=>`<div><div class="mut" style="font-size:9px;text-transform:uppercase">${l}</div>
+        <input type="number" id="ac-${c.id}-${k}" value="${a[k]}" style="margin-top:2px"></div>`).join('')+
+      `<div><div class="mut" style="font-size:9px;text-transform:uppercase">Tick every (min)</div>
+        <input type="number" id="ac-${c.id}-interval" value="${a.interval_min}" style="margin-top:2px"></div></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn sm grnb" onclick="startAuction(${c.id},'${a.type}')">▶ Start clock</button>
+        <button class="btn sm redb" onclick="rmAuction(${c.id})">Remove</button></div>`;
+  }
+  if(a&&(a.status==='live'||a.status==='paused')){
+    h+=`<div class="row" style="margin-top:12px">
+      ${a.status==='live'
+        ?`<button class="btn sm ghost" onclick="actAuction(${c.id},'pause')">Pause</button>`
+        :`<button class="btn sm grnb" onclick="actAuction(${c.id},'resume')">Resume</button>`}
+      <button class="btn sm redb" onclick="actAuction(${c.id},'end')">End auction</button></div>`;
+  }
+  const ps=(EV.managePurchases||[]).filter(p=>p.company_id===c.id&&p.status!=='void');
+  if(ps.length){
+    h+=`<div style="border-top:1px solid rgba(201,168,76,.12);margin-top:12px;padding-top:8px">
+      <div class="mut" style="font-size:9px;text-transform:uppercase;letter-spacing:.15em;margin-bottom:4px">Purchases</div>`+
+      ps.map(p=>{
+        let stat;
+        if(p.method==='usd'){
+          stat = p.status==='confirmed'
+            ? `USD ✓ confirmed${p.confirmed_by_name?' by '+esc(p.confirmed_by_name):''}`
+            : 'USD · awaiting confirmation';
+        }else{
+          const coin=(p.method||'btc').toUpperCase();
+          stat = p.status==='pending' ? 'awaiting '+btcFmt(p.sats)+' '+coin : 'on-chain ✓';
+        }
+        const usdConfirmBtn = (p.method==='usd'&&p.status==='pending')
+          ? `<button class="btn sm" onclick="confirmUsd(${p.id})" title="I received this PayPal payment">Mark received</button>` : '';
+        return `<div class="row between" style="font-size:11px;padding:3px 0;gap:6px">
+          <span style="flex:1">${esc(p.buyer)} · ${usd2(p.usd)} · ${stat}</span>
+          ${usdConfirmBtn}
+          <button class="btn sm redb" onclick="voidP(${p.id})">void</button></div>`;
+      }).join('')+`</div>`;
+  }
+  return h+`</div>`;
+}
+async function evEdit(k,v){try{await api('/arena/api/events/'+EV.id,{method:'PUT',json:{[k]:v}});loadEvent(true);}catch(e){setErr(e.message);}}
+async function delEvent(){
+  const t=prompt('This deletes the entire event for everyone. Confirmed investments will still survive in each investor\'s portfolio.\n\nType "delete" to confirm:');
+  if(t===null)return;
+  if(t.trim().toLowerCase()!=='delete'){setErr('You must type "delete" to confirm.');return;}
+  try{await api('/arena/api/events/'+EV.id,{method:'DELETE',json:{confirm:t}});goHome();}catch(e){setErr(e.message);}
+}
+async function resetAuctions(){
+  const t=prompt('This rewinds every auction clock to "ready" so the lineup can run again. Investments are KEPT (portfolios are untouched).\n\nType "reset" to confirm:');
+  if(t===null)return;
+  if(t.trim().toLowerCase()!=='reset'){setErr('You must type "reset" to confirm.');return;}
+  try{const d=await api('/arena/api/events/'+EV.id+'/reset-auctions',{method:'POST',json:{confirm:t}});
+    setErr('');loadEvent();}catch(e){setErr(e.message);}
+}
+async function decide(cid,ok){try{await api('/arena/api/companies/'+cid+'/decide',{method:'POST',json:{approve:ok}});loadEvent();}catch(e){setErr(e.message);}}
+async function coEdit(cid,k,v){try{await api('/arena/api/companies/'+cid,{method:'PUT',json:{[k]:v}});loadEvent(true);}catch(e){setErr(e.message);}}
+async function mkAuction(cid,type){try{await api('/arena/api/companies/'+cid+'/auction',{method:'POST',json:{type}});loadEvent();}catch(e){setErr(e.message);}}
+async function rmAuction(cid){try{await api('/arena/api/companies/'+cid+'/auction',{method:'DELETE'});loadEvent();}catch(e){setErr(e.message);}}
+async function startAuction(cid,type){
+  const g=k=>parseFloat($(`#ac-${cid}-${k}`)?.value);
+  const body={type,start:g('start'),step:g('step'),lim:g('lim'),intervalMin:g('interval')};
+  if(type==='rbf'){body.totalPct=g('total_pct');body.capMult=g('cap_mult');}
+  try{await api('/arena/api/companies/'+cid+'/auction',{method:'POST',json:body});
+    await api('/arena/api/companies/'+cid+'/auction/start',{method:'POST'});loadEvent();}
+  catch(e){setErr(e.message);}
+}
+async function actAuction(cid,act){try{await api('/arena/api/companies/'+cid+'/auction/'+act,{method:'POST'});loadEvent();}catch(e){setErr(e.message);}}
+async function voidP(pid){try{await api('/arena/api/purchases/'+pid+'/void',{method:'POST'});loadEvent();}catch(e){setErr(e.message);}}
+async function confirmUsd(pid){
+  if(!confirm("Confirm you have RECEIVED this PayPal payment in your account.\n\nThis records your name and the time as the verifier. Only do this after you've checked PayPal."))return;
+  try{await api('/arena/api/purchases/'+pid+'/confirm-usd',{method:'POST'});loadEvent();}
+  catch(e){setErr(e.message);}
+}
+
+/* ── boot ──────────────────────────────────────────────────────────── */
+document.body.insertAdjacentHTML('beforeend','');
+loadHome(); startPolling();
+const foot=document.createElement('div');foot.className='foot wrap';
+foot.innerHTML='Prototype — BTC verifies automatically on-chain (server-side); USD apps cannot be machine-verified without a processor backend. Not investment advice; real public offerings run under Reg CF / A+.';
+</script>
+</body>
+</html>

@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Ark — Government Employees</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Josefin+Sans:wght@300;400;600&family=Spectral:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0a0e1a;--navy-mid:#111827;--navy-light:#1a2440;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#f0e8d5;--muted:#6b7a9c;--border:rgba(201,168,76,.25);--border-h:rgba(201,168,76,.6);--err:#c0392b;--ok:#2ecc71}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--navy);color:var(--cream);font-family:'Spectral',Georgia,serif;min-height:100vh}
+.bg-layer{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse 80% 60% at 15% 20%,rgba(201,168,76,.06),transparent 60%),radial-gradient(ellipse 60% 80% at 85% 80%,rgba(30,60,130,.25),transparent 60%),var(--navy)}
+.hex-bg{position:fixed;inset:0;z-index:0;opacity:.04;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='104'%3E%3Cpolygon points='60,2 112,30 112,74 60,102 8,74 8,30' fill='none' stroke='%23c9a84c' stroke-width='1'/%3E%3C/svg%3E");background-size:120px 104px}
+.page{position:relative;z-index:1;min-height:100vh;max-width:1200px;margin:0 auto;padding:0 20px 80px}
+
+/* HEADER */
+header{display:flex;align-items:center;justify-content:space-between;padding:28px 0 20px;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:12px}
+.hdr-left{display:flex;align-items:center;gap:14px}
+.hdr-icon{font-size:2rem}
+.hdr-title{font-family:'Playfair Display',serif;font-size:1.6rem;font-weight:700;letter-spacing:.1em;color:var(--gold-light)}
+.hdr-sub{font-size:.68rem;letter-spacing:.3em;color:var(--muted);text-transform:uppercase;margin-top:3px}
+.back-link{font-family:'Josefin Sans',sans-serif;font-size:.72rem;color:var(--muted);text-decoration:none;letter-spacing:.12em;border:1px solid var(--border);padding:8px 16px;border-radius:2px;transition:all .2s}
+.back-link:hover{border-color:var(--gold);color:var(--gold)}
+
+/* TOOLBAR */
+.toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:20px 0 16px}
+.sort-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sort-label{font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.2em;color:var(--muted);text-transform:uppercase}
+.sort-btn{background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.65rem;letter-spacing:.12em;text-transform:uppercase;padding:7px 12px;cursor:pointer;transition:all .2s;white-space:nowrap}
+.sort-btn:hover,.sort-btn.active{border-color:var(--gold);color:var(--gold-light);background:rgba(201,168,76,.06)}
+.sort-btn.active::after{content:' ↑';opacity:.7}
+.sort-btn.active.desc::after{content:' ↓'}
+.search-wrap{display:flex;align-items:center;gap:8px}
+.search-input{background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:8px 13px;color:var(--cream);font-family:'Spectral',serif;font-size:.85rem;outline:none;transition:border-color .2s;min-width:180px}
+.search-input:focus{border-color:var(--gold)}
+.search-input::placeholder{color:rgba(107,122,156,.5)}
+.add-btn{background:linear-gradient(135deg,#3a2f0f,var(--gold));border:none;border-radius:2px;color:#080807;font-family:'Josefin Sans',sans-serif;font-size:.68rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;padding:9px 18px;cursor:pointer;transition:all .2s;white-space:nowrap}
+.add-btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
+
+/* STATS */
+.stats-bar{display:flex;gap:20px;flex-wrap:wrap;padding:12px 16px;background:rgba(201,168,76,.05);border:1px solid var(--border);border-radius:3px;margin-bottom:18px}
+.stat{text-align:center}
+.stat-num{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold);font-weight:700}
+.stat-lbl{font-family:'Josefin Sans',sans-serif;font-size:.58rem;color:var(--muted);letter-spacing:.15em;text-transform:uppercase;margin-top:2px}
+
+/* TABLE */
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:3px}
+table{width:100%;border-collapse:collapse;min-width:700px}
+thead tr{background:linear-gradient(135deg,#1a1a0e,#2a2510)}
+th{padding:13px 14px;font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);font-weight:600;text-align:left;white-space:nowrap;border-bottom:1px solid var(--border)}
+th.center{text-align:center}
+tbody tr{border-bottom:1px solid rgba(201,168,76,.08);transition:background .15s;cursor:default}
+tbody tr:hover{background:rgba(201,168,76,.04)}
+tbody tr.inactive-row{opacity:.5}
+td{padding:11px 14px;font-size:.88rem;color:var(--cream);vertical-align:middle}
+td.center{text-align:center}
+td.mono{font-family:monospace;font-size:.82rem;color:var(--muted)}
+td.salary{font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light);text-align:right;padding-right:20px}
+.badge{display:inline-block;font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;padding:3px 9px;border-radius:2px}
+.badge-active{background:rgba(46,204,113,.1);border:1px solid rgba(46,204,113,.3);color:#7ec87a}
+.badge-inactive{background:rgba(192,57,43,.1);border:1px solid rgba(192,57,43,.3);color:#e07070}
+.pos-badge{display:inline-block;font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.08em;padding:3px 8px;border-radius:2px;border:1px solid}
+
+/* Position color coding */
+.pos-hexarchy{color:#e2c87a;border-color:rgba(226,200,122,.3);background:rgba(226,200,122,.08)}
+.pos-development{color:#7abfcf;border-color:rgba(122,191,207,.3);background:rgba(122,191,207,.08)}
+.pos-artistic{color:#b07acf;border-color:rgba(176,122,207,.3);background:rgba(176,122,207,.08)}
+.pos-education{color:#7ec87a;border-color:rgba(126,200,122,.3);background:rgba(126,200,122,.08)}
+.pos-health{color:#cf7a9a;border-color:rgba(207,122,154,.3);background:rgba(207,122,154,.08)}
+.pos-judge{color:#cfab7a;border-color:rgba(207,171,122,.3);background:rgba(207,171,122,.08)}
+.pos-deputy{color:#7aaacf;border-color:rgba(122,170,207,.3);background:rgba(122,170,207,.08)}
+.pos-paw{color:#cf9b7a;border-color:rgba(207,155,122,.3);background:rgba(207,155,122,.08)}
+.pos-other{color:#a0a0a0;border-color:rgba(160,160,160,.3);background:rgba(160,160,160,.08)}
+
+/* Action buttons */
+.action-btns{display:flex;gap:6px;justify-content:center}
+.edit-btn,.del-btn{background:transparent;border:1px solid;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;padding:5px 10px;cursor:pointer;transition:all .2s}
+.edit-btn{border-color:rgba(201,168,76,.3);color:var(--muted)}
+.edit-btn:hover{border-color:var(--gold);color:var(--gold-light)}
+.del-btn{border-color:rgba(192,57,43,.3);color:rgba(192,57,43,.7)}
+.del-btn:hover{border-color:var(--err);color:var(--err)}
+
+/* MODAL */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:1000;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-bg.open{display:flex}
+.modal{background:linear-gradient(160deg,#0e0e0e,#131310);border:1px solid var(--border);border-radius:4px;padding:32px 36px;width:100%;max-width:480px;position:relative;animation:fadeSlide .25s ease}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.modal::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent);border-radius:4px 4px 0 0}
+.modal-title{font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--gold-light);margin-bottom:22px}
+.modal-close{position:absolute;top:14px;right:16px;background:none;border:none;color:var(--muted);font-size:1.2rem;cursor:pointer}
+.modal-close:hover{color:var(--cream)}
+.mrow{margin-bottom:14px}
+.mlabel{display:block;font-family:'Josefin Sans',sans-serif;font-size:.63rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin-bottom:5px}
+.minput,.mselect{width:100%;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.9rem;outline:none;transition:border-color .2s}
+.minput:focus,.mselect:focus{border-color:var(--gold)}
+.mselect{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23c9a84c' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;padding-right:30px}
+.mselect option{background:var(--navy-mid);color:var(--cream)}
+.mrow-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.modal-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.mbtn-save{background:linear-gradient(135deg,#3a2f0f,var(--gold));border:none;border-radius:2px;color:#080807;font-family:'Josefin Sans',sans-serif;font-size:.68rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;padding:11px 22px;cursor:pointer}
+.mbtn-cancel{background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.68rem;letter-spacing:.2em;text-transform:uppercase;padding:11px 18px;cursor:pointer}
+.mbtn-cancel:hover{border-color:var(--border-h);color:var(--cream)}
+.merr{color:#e07070;font-size:.75rem;font-family:'Josefin Sans',sans-serif;margin-top:10px;min-height:18px}
+
+/* Empty state */
+.empty-state{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty-icon{font-size:2.5rem;margin-bottom:12px;opacity:.4}
+.empty-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--muted)}
+
+/* Loading */
+#loading{text-align:center;padding:60px;font-family:'Josefin Sans',sans-serif;font-size:.7rem;letter-spacing:.25em;text-transform:uppercase;color:var(--muted)}
+
+footer{border-top:1px solid var(--border);padding:16px 0;text-align:center;font-family:'Josefin Sans',sans-serif;font-size:.62rem;color:rgba(107,122,156,.5);letter-spacing:.12em;text-transform:uppercase;margin-top:40px}
+
+@media(max-width:700px){
+  .toolbar{flex-direction:column;align-items:flex-start}
+  .sort-group{gap:6px}
+  .sort-btn{font-size:.58rem;padding:6px 9px}
+  .stats-bar{gap:14px}
+  .hdr-title{font-size:1.2rem}
+  .modal{padding:24px 18px}
+  .mrow-2{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="bg-layer"></div>
+<div class="hex-bg"></div>
+
+<div class="page">
+  <header>
+    <div class="hdr-left">
+      <div class="hdr-icon">🏛️</div>
+      <div>
+        <div class="hdr-title">Government Employees</div>
+        <div class="hdr-sub">Arkology Civic Roster · All Positions &amp; Salaries</div>
+      </div>
+    </div>
+    <a href="/citizen-portal" class="back-link">← Citizen Portal</a>
+  </header>
+
+  <!-- Hexarchy access notice -->
+  <div id="hexarchy-banner" style="display:none;margin-top:14px;padding:10px 16px;border-radius:3px;font-size:.78rem;font-family:'Josefin Sans',sans-serif;letter-spacing:.04em"></div>
+
+  <div class="toolbar">
+    <div class="sort-group">
+      <span class="sort-label">Sort by:</span>
+      <button class="sort-btn" id="sb-emp"  onclick="sortBy('empNum')">Emp #</button>
+      <button class="sort-btn" id="sb-res"  onclick="sortBy('resNum')">Res #</button>
+      <button class="sort-btn" id="sb-name" onclick="sortBy('lastName')">Name</button>
+      <button class="sort-btn" id="sb-pos"  onclick="sortBy('position')">Position</button>
+      <button class="sort-btn" id="sb-sal"  onclick="sortBy('salary')">Salary</button>
+      <button class="sort-btn" id="sb-date" onclick="sortBy('dateHired')">Date Hired</button>
+    </div>
+    <div class="search-wrap">
+      <input class="search-input" id="search-box" placeholder="Search name, position…" oninput="renderTable()">
+      <button class="add-btn" id="add-emp-btn" onclick="addEmployeeCheck()" style="display:none">+ Add Employee</button>
+    </div>
+  </div>
+
+  <div class="stats-bar" id="stats-bar">
+    <div class="stat"><div class="stat-num" id="stat-total">—</div><div class="stat-lbl">Total Employees</div></div>
+    <div class="stat"><div class="stat-num" id="stat-active">—</div><div class="stat-lbl">Active</div></div>
+    <div class="stat"><div class="stat-num" id="stat-payroll">—</div><div class="stat-lbl">UBI-Viable Payroll</div></div>
+    <div class="stat"><div class="stat-num" id="stat-positions">—</div><div class="stat-lbl">Distinct Positions</div></div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="center">Emp #</th>
+          <th class="center">Res #</th>
+          <th>Name</th>
+          <th>Position</th>
+          <th style="text-align:right;padding-right:20px">Monthly Salary</th>
+          <th>Date Hired / Elected</th>
+          <th class="center">Active</th>
+          <th class="center">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="emp-tbody">
+        <tr><td colspan="8"><div id="loading">Loading employees…</div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<footer>Ark Community · Government Roster · v6.1</footer>
+
+<!-- EDIT / ADD MODAL -->
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-title" id="modal-title">Add Employee</div>
+    <input type="hidden" id="m-emp-num">
+    <div class="mrow-2">
+      <div>
+        <label class="mlabel">Resident #</label>
+        <input class="minput" id="m-res-num" type="number" placeholder="e.g. 42">
+        <div style="font-size:.55rem;color:var(--muted);margin-top:3px;font-style:italic">Name auto-pulled from Res#. No Res# = inactive.</div>
+      </div>
+      <div>
+        <label class="mlabel">Active</label>
+        <select class="mselect" id="m-active">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+    </div>
+    <div class="mrow">
+      <label class="mlabel">Position</label>
+      <select class="mselect" id="m-position">
+        <option value="">— Select position —</option>
+        <optgroup label="Leadership">
+          <option>Hexarchy (1st Place)</option>
+          <option>Hexarchy (2nd Place)</option>
+          <option>Hexarchy (3rd Place)</option>
+          <option>Hexarchy (4th Place)</option>
+          <option>Hexarchy (5th Place)</option>
+          <option>Hexarchy (6th Place)</option>
+        </optgroup>
+        <optgroup label="Councils">
+          <option>Development Council</option>
+          <option>Artistic Council</option>
+          <option>Education Council</option>
+          <option>Health Council</option>
+        </optgroup>
+        <optgroup label="Courts">
+          <option>Immigration Judge</option>
+          <option>Criminal Court Judge</option>
+          <option>Civil Court Judge</option>
+        </optgroup>
+        <optgroup label="Law Enforcement">
+          <option>Deputy</option>
+        </optgroup>
+        <optgroup label="Services">
+          <option>Paw Patrol</option>
+          <option>Auditor</option>
+          <option>Infrastructure Contractor</option>
+          <option>Misc Employee</option>
+        </optgroup>
+      </select>
+    </div>
+    <div class="mrow-2">
+      <div>
+        <label class="mlabel">Monthly Salary ($)
+          <span id="salary-lock-note" style="display:none;font-size:.6rem;color:var(--muted);font-style:italic;margin-left:6px">— 1st Place only</span>
+        </label>
+        <input class="minput" id="m-salary" type="number" placeholder="e.g. 5000">
+      </div>
+      <div>
+        <label class="mlabel">Date Hired / Elected</label>
+        <input class="minput" id="m-date" type="date">
+      </div>
+    </div>
+    <div class="merr" id="m-err"></div>
+    <div class="modal-footer">
+      <button class="mbtn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="mbtn-save" onclick="saveEmployee()">Save Employee</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let allEmployees = [];
+let sortField = 'empNum';
+let sortDesc = false;
+let isHexarchy = false;
+let isHexRank1 = false;
+let sessionData = null;
+
+// ── Citizen Portal Session ────────────────────────────────────────────────────
+(async function initSession() {
+  const banner = document.getElementById('hexarchy-banner');
+  try {
+    const raw = ArkSession.getItem('ark_portal_session');
+    if (!raw) {
+      banner.style.display = 'block';
+      banner.style.background = 'rgba(201,168,76,.06)';
+      banner.style.border = '1px solid rgba(201,168,76,.2)';
+      banner.style.color = 'var(--muted)';
+      banner.innerHTML = '🔒 View-only mode — <a href="/citizen-portal" style="color:var(--gold-light)">Sign in via Citizen Portal</a> to edit (Hexarchy members only)';
+      return;
+    }
+    const session = JSON.parse(raw);
+    const res = await fetch('/api/hexarchy-check', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ residentId: session.resId, password: session.password })
+    });
+    const data = await res.json();
+    if (data.isHexarchy) {
+      isHexarchy = true;
+      sessionData = session;
+      // Check if this user is the #1 ranked Hexarchy member
+      try {
+        const empRes = await fetch('/api/gov-employees');
+        const empData = await empRes.json();
+        const rank1 = (empData.employees || []).find(function(e) {
+          return (e.position || '').toLowerCase().includes('1st place')
+              && String(e.resNum) === String(session.resId)
+              && (e.active || '').toString().toLowerCase() === 'yes';
+        });
+        if (rank1) isHexRank1 = true;
+      } catch(e) {}
+      document.getElementById('add-emp-btn').style.display = '';
+      banner.style.display = 'block';
+      banner.style.background = 'rgba(201,168,74,.07)';
+      banner.style.border = '1px solid rgba(201,168,74,.25)';
+      banner.style.color = 'var(--gold-light)';
+      banner.innerHTML = '⬡ Logged in as <strong>' + session.name + '</strong> (Hexarchy Member'
+        + (isHexRank1 ? ' · <span style="color:#6fcf97">1st Place — Salary Edit Access</span>' : '')
+        + ') · Edit access granted';
+      renderTable();
+    } else {
+      banner.style.display = 'block';
+      banner.style.background = 'rgba(107,122,156,.06)';
+      banner.style.border = '1px solid rgba(107,122,156,.2)';
+      banner.style.color = 'var(--muted)';
+      const name = session.name || 'Unknown';
+      banner.innerHTML = 'Logged in as <strong style="color:var(--cream)">' + name + '</strong> · View-only (editing requires Hexarchy membership)';
+    }
+  } catch(e) { console.warn('Session check:', e); }
+})();
+
+function addEmployeeCheck() {
+  if (!isHexarchy) { alert('Only Hexarchy members can add employees.'); return; }
+  openModal();
+}
+
+// Position → CSS class
+function posCls(pos) {
+  if (!pos) return 'pos-other';
+  const p = pos.toLowerCase();
+  if (p.includes('hexarchy')) return 'pos-hexarchy';
+  if (p.includes('development')) return 'pos-development';
+  if (p.includes('artistic')) return 'pos-artistic';
+  if (p.includes('education')) return 'pos-education';
+  if (p.includes('health')) return 'pos-health';
+  if (p.includes('judge') || p.includes('immigration')) return 'pos-judge';
+  if (p.includes('deputy')) return 'pos-deputy';
+  if (p.includes('paw')) return 'pos-paw';
+  return 'pos-other';
+}
+
+function fmt$$(n) {
+  if (n == null) return '—';
+  return '$' + Number(n).toLocaleString('en-US', {minimumFractionDigits:0, maximumFractionDigits:0});
+}
+
+async function loadEmployees() {
+  try {
+    const res = await fetch('/api/gov-employees');
+    allEmployees = await res.json();
+    renderTable();
+    renderStats();
+  } catch(e) {
+    document.getElementById('emp-tbody').innerHTML =
+      `<tr><td colspan="8" style="text-align:center;padding:40px;color:#e07070;font-family:'Josefin Sans',sans-serif;font-size:.72rem">Failed to load employees. Is the server running?</td></tr>`;
+  }
+}
+
+function renderStats() {
+  const active = allEmployees.filter(e => e.active === 'Yes');
+  const ubiViable = allEmployees.filter(e => e.ubiViable);
+  const payroll = ubiViable.reduce((s,e) => s + (e.salary||0), 0);
+  const positions = new Set(allEmployees.map(e => e.position).filter(Boolean)).size;
+  document.getElementById('stat-total').textContent  = allEmployees.length;
+  document.getElementById('stat-active').textContent = active.length;
+  document.getElementById('stat-payroll').textContent = '$' + payroll.toLocaleString('en-US');
+  document.getElementById('stat-positions').textContent = positions;
+}
+
+function renderTable() {
+  const query = (document.getElementById('search-box').value || '').toLowerCase().trim();
+  let list = allEmployees.filter(e => {
+    if (!query) return true;
+    return [e.firstName, e.lastName, e.position, String(e.resNum||''), String(e.empNum||'')]
+      .some(v => v && v.toLowerCase().includes(query));
+  });
+
+  // Sort
+  list = list.sort((a, b) => {
+    let av = a[sortField], bv = b[sortField];
+    if (av == null) av = sortDesc ? '' : '\uffff';
+    if (bv == null) bv = sortDesc ? '' : '\uffff';
+    if (typeof av === 'number' && typeof bv === 'number') return sortDesc ? bv - av : av - bv;
+    return sortDesc
+      ? String(bv).localeCompare(String(av))
+      : String(av).localeCompare(String(bv));
+  });
+
+  if (!list.length) {
+    document.getElementById('emp-tbody').innerHTML =
+      `<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">🏛️</div><div class="empty-title">${query ? 'No employees match your search' : 'No employees on record'}</div></div></td></tr>`;
+    return;
+  }
+
+  const rows = list.map(e => {
+    const cls = posCls(e.position);
+    const activeBadge = e.active === 'Yes'
+      ? '<span class="badge badge-active">Active</span>'
+      : '<span class="badge badge-inactive">Inactive</span>' + (e._inactiveReason ? '<div style="font-size:.48rem;color:#e07070;margin-top:2px">'+e._inactiveReason+'</div>' : '');
+    const displayName = [e.firstName, e.lastName].filter(Boolean).join(' ') || '<span style="color:var(--muted);font-style:italic">—</span>';
+    const dateDisplay = e.dateHired ? e.dateHired.slice(0,10) : '—';
+    return `<tr class="${e.active !== 'Yes' ? 'inactive-row' : ''}">
+      <td class="center mono">${e.empNum ?? '—'}</td>
+      <td class="center mono">${e.resNum ?? '<span style="color:#e07070">—</span>'}</td>
+      <td>${displayName}</td>
+      <td><span class="pos-badge ${cls}">${e.position || '—'}</span></td>
+      <td class="salary">${fmt$$(e.salary)}</td>
+      <td style="font-size:.82rem;color:var(--muted)">${dateDisplay}</td>
+      <td class="center">${activeBadge}</td>
+      <td><div class="action-btns">
+        ${(() => {
+          if (!isHexarchy) return '<span style="font-size:.6rem;color:var(--muted);font-style:italic">View only</span>';
+          const isHexPos = (e.position || '').toLowerCase().includes('hexarchy');
+          if (isHexPos && !isHexRank1) return '<span style="font-size:.55rem;color:var(--gold);font-style:italic">1st Place Only</span>';
+          return `<button class="edit-btn" onclick='openModal(${JSON.stringify(e)})'>Edit</button><button class="del-btn" onclick="deleteEmployee(${e.empNum})">Del</button>`;
+        })()}
+      </div></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('emp-tbody').innerHTML = rows;
+}
+
+function sortBy(field) {
+  if (sortField === field) { sortDesc = !sortDesc; }
+  else { sortField = field; sortDesc = false; }
+  // Update button states
+  document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active','desc'));
+  const map = {empNum:'sb-emp',resNum:'sb-res',lastName:'sb-name',position:'sb-pos',salary:'sb-sal',dateHired:'sb-date'};
+  const btn = document.getElementById(map[field]);
+  if (btn) { btn.classList.add('active'); if (sortDesc) btn.classList.add('desc'); }
+  renderTable();
+}
+
+function openModal(emp) {
+  document.getElementById('m-err').textContent = '';
+  // Lock salary only for hexarchy-position rows when not rank1
+  var salaryInput = document.getElementById('m-salary');
+  var salaryNote  = document.getElementById('salary-lock-note');
+  var isHexPos = emp && (emp.position || '').toLowerCase().includes('hexarchy');
+  var lockSalary = isHexPos && !isHexRank1;
+  if (lockSalary) {
+    salaryInput.disabled = true;
+    salaryInput.style.opacity = '0.4';
+    salaryInput.title = 'Only the #1 ranked Hexarchy member can edit hexarchy salaries';
+    if (salaryNote) salaryNote.style.display = '';
+  } else {
+    salaryInput.disabled = false;
+    salaryInput.style.opacity = '';
+    salaryInput.title = '';
+    if (salaryNote) salaryNote.style.display = 'none';
+  }
+  if (emp) {
+    document.getElementById('modal-title').textContent = 'Edit Employee';
+    document.getElementById('m-emp-num').value = emp.empNum ?? '';
+    document.getElementById('m-res-num').value = emp.resNum ?? '';
+    document.getElementById('m-position').value= emp.position ?? '';
+    document.getElementById('m-salary').value  = emp.salary ?? '';
+    document.getElementById('m-date').value    = emp.dateHired ? emp.dateHired.slice(0,10) : '';
+    document.getElementById('m-active').value  = emp.active ?? 'Yes';
+  } else {
+    document.getElementById('modal-title').textContent = 'Add Employee';
+    ['m-emp-num','m-res-num','m-salary','m-date'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('m-position').value = '';
+    document.getElementById('m-active').value = 'Yes';
+  }
+  document.getElementById('modal-bg').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal-bg').classList.remove('open');
+}
+
+async function saveEmployee() {
+  const errEl = document.getElementById('m-err');
+  errEl.textContent = '';
+  const empNum  = document.getElementById('m-emp-num').value;
+  const pos     = document.getElementById('m-position').value.trim();
+  if (!pos) { errEl.textContent = 'Position is required.'; return; }
+  const payload = {
+    resNum:    parseInt(document.getElementById('m-res-num').value) || null,
+    lastName:  '',
+    firstName: '',
+    position:  pos,
+    dateHired: document.getElementById('m-date').value || null,
+    active:    document.getElementById('m-active').value,
+    residentId: sessionData ? sessionData.resId : null,
+    password:   sessionData ? sessionData.password : '',
+  };
+  payload.salary = parseFloat(document.getElementById('m-salary').value) || null;
+  try {
+    const url = empNum ? `/api/gov-employees/${empNum}` : '/api/gov-employees';
+    const method = empNum ? 'PUT' : 'POST';
+    const res = await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+    const d = await res.json();
+    if (!res.ok || d.error) { errEl.textContent = d.error || 'Save failed.'; return; }
+    closeModal();
+    await loadEmployees();
+  } catch(e) { errEl.textContent = e.message || 'Network error.'; }
+}
+
+async function deleteEmployee(empNum) {
+  if (!confirm(`Remove employee #${empNum} from the roster?`)) return;
+  try {
+    await fetch(`/api/gov-employees/${empNum}`, {
+      method: 'DELETE',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ residentId: sessionData ? sessionData.resId : null, password: sessionData ? sessionData.password : '' })
+    });
+    await loadEmployees();
+  } catch(e) { alert('Delete failed: ' + e.message); }
+}
+
+// Close modal on background click
+document.getElementById('modal-bg').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-bg')) closeModal();
+});
+
+// Init sort button
+document.getElementById('sb-emp').classList.add('active');
+
+loadEmployees();
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

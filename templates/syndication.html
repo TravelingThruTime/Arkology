@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Articles of Syndication - Arkology</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="/static/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0a0e1a;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#e8dcc8;--muted:#7a8099;--border:rgba(201,168,76,.2);--green:#6fcf97;--red:#e07070}
+html,body{min-height:100%;background:var(--navy);color:var(--cream);font-family:'Spectral',serif}
+.page-header{background:linear-gradient(180deg,rgba(17,24,39,.98),rgba(10,14,26,.92));border-bottom:1px solid var(--border);padding:14px 24px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:100;backdrop-filter:blur(8px)}
+.page-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light)}
+.back-btn{padding:6px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;text-decoration:none;transition:all .2s}
+.back-btn:hover{border-color:var(--gold);color:var(--gold-light)}
+.content{max-width:1100px;margin:0 auto;padding:24px 18px}
+.filter-bar{background:rgba(201,168,76,.03);border:1px solid var(--border);border-radius:4px;padding:18px 20px;margin-bottom:24px}
+.filter-lbl{font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:10px}
+.industry-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.ind-cb-label{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:.8rem;color:var(--cream)}
+.ind-cb-label input{width:14px;height:14px;accent-color:var(--gold);cursor:pointer}
+.sort-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sort-lbl{font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-right:4px}
+.sort-btn{padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.56rem;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.sort-btn.active,.sort-btn:hover{border-color:var(--gold);color:var(--gold-light);background:rgba(201,168,76,.07)}
+.corps-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:768px){.corps-grid{grid-template-columns:1fr}}
+.corp-card{background:linear-gradient(160deg,rgba(17,24,39,.9),rgba(10,14,26,.9));border:1px solid var(--border);border-radius:4px;padding:20px;cursor:pointer;transition:all .22s;position:relative}
+.corp-card:hover{border-color:var(--gold);transform:translateY(-2px);box-shadow:0 8px 32px rgba(0,0,0,.4)}
+@keyframes elecBlink{0%,100%{border-color:rgba(224,112,112,.8);box-shadow:0 0 14px rgba(224,48,48,.4)}50%{border-color:rgba(224,112,112,.2);box-shadow:none}}
+.corp-election-active{animation:elecBlink 1.2s ease-in-out infinite!important}
+.corp-card-type{font-family:'Josefin Sans',sans-serif;font-size:.46rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:6px}
+.corp-card-name{font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light);margin-bottom:10px;line-height:1.3}
+.corp-card-meta{font-size:.76rem;color:var(--muted);line-height:1.7}
+.corp-card-meta span{color:var(--cream)}
+.corp-card-banner{width:100%;height:80px;object-fit:cover;border-radius:2px;margin-bottom:10px;display:block;background:rgba(201,168,76,.04)}
+.corp-token-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.corp-token-pill{font-family:'Josefin Sans',sans-serif;font-size:.42rem;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--border);border-radius:2px;padding:2px 7px;color:var(--muted)}
+.corp-badge{font-family:'Josefin Sans',sans-serif;font-size:.42rem;letter-spacing:.1em;text-transform:uppercase;border:1px solid rgba(111,207,151,.4);color:var(--green);border-radius:2px;padding:2px 7px;position:absolute;top:14px;right:14px}
+@keyframes coinMatchFlash{0%,100%{border-color:rgba(201,168,76,.8);box-shadow:0 0 16px rgba(201,168,76,.3)}50%{border-color:rgba(201,168,76,.2);box-shadow:none}}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:1000;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto}
+.modal-bg.open{display:flex}
+.modal{background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid var(--border);border-radius:5px;width:100%;padding:28px 24px;margin:auto;position:relative}
+.modal-close{position:absolute;top:14px;right:16px;background:none;border:none;color:var(--muted);font-size:1.1rem;cursor:pointer;line-height:1}
+.modal-close:hover{color:var(--cream)}
+.modal h2{font-family:'Playfair Display',serif;font-size:1.05rem;color:var(--gold-light);margin-bottom:4px}
+.modal-sub{font-size:.74rem;color:var(--muted);margin-bottom:20px}
+.section-label{font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin:18px 0 10px;padding-bottom:5px;border-bottom:1px solid rgba(201,168,76,.12)}
+.field{margin-bottom:12px}
+.field label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.13em;text-transform:uppercase;color:var(--gold);margin-bottom:5px}
+.field input,.field select{width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none;transition:border-color .2s}
+.field input:focus,.field select:focus{border-color:rgba(201,168,76,.5)}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field-row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.btn{padding:9px 18px;border:none;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a}
+.btn-gold:hover{box-shadow:0 4px 16px rgba(201,168,76,.35);transform:translateY(-1px)}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.btn-ghost:hover{border-color:var(--gold);color:var(--gold-light)}
+.btn-green{padding:7px 14px;background:rgba(111,207,151,.12);border:1px solid rgba(111,207,151,.4);border-radius:2px;color:var(--green);font-family:'Josefin Sans',sans-serif;font-size:.58rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase;cursor:pointer}
+.btn-green:hover{background:rgba(111,207,151,.22)}
+.err{display:none;padding:8px 12px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:var(--red);font-size:.8rem;margin-bottom:10px}
+.ok{display:none;padding:8px 12px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:var(--green);font-size:.8rem;margin-bottom:10px}
+.stat-pills{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
+.stat-pill{padding:6px 14px;border:1px solid var(--border);border-radius:2px;font-size:.76rem}
+.stat-pill span{color:var(--gold-light);font-family:'Playfair Display',serif}
+.contact-row{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 14px}
+.contact-row a,.contact-row span{font-size:.76rem;color:var(--gold);text-decoration:none}
+.contact-row a:hover{color:var(--gold-light)}
+.member-table{width:100%;border-collapse:collapse;font-size:.78rem;margin-top:10px}
+.member-table th{font-family:'Josefin Sans',sans-serif;font-size:.44rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-align:left;padding:7px 8px;border-bottom:1px solid rgba(201,168,76,.12)}
+.member-table td{padding:8px 8px;border-bottom:1px solid rgba(201,168,76,.04);vertical-align:middle}
+.member-table tr.ceo-row{background:rgba(201,168,76,.04)}
+.member-table tr.paid-row td{color:var(--green)}
+.member-table tr.paid-row{background:rgba(111,207,151,.05)}
+.pay-btn{padding:4px 10px;font-size:.5rem;font-family:'Josefin Sans',sans-serif;font-weight:700;letter-spacing:.1em;text-transform:uppercase;background:rgba(201,168,76,.1);border:1px solid rgba(201,168,76,.35);border-radius:2px;color:var(--gold);cursor:pointer;transition:all .2s;white-space:nowrap}
+.pay-btn:hover{background:rgba(201,168,76,.2)}
+.paid-check{color:var(--green);font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.08em}
+.bch-amount-display{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold-light);margin:10px 0 4px}
+.bch-addr-display{font-size:.6rem;color:var(--muted);word-break:break-all;margin-bottom:16px}
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <div style="display:flex;align-items:center;gap:14px">
+    <a href="/citizen-portal" class="back-btn">&larr; Citizen Portal</a>
+    <div class="page-title">&#9878; Articles of Syndication</div>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <div id="session-indicator" style="font-family:'Josefin Sans',sans-serif;font-size:.52rem;color:var(--muted);letter-spacing:.1em"></div>
+    <a href="/static/articles_of_syndication.pdf" target="_blank" rel="noopener" class="btn" style="font-size:.58rem;padding:7px 14px;background:transparent;border:1px solid rgba(201,168,76,.5);color:var(--gold-light);border-radius:2px;text-decoration:none;white-space:nowrap;font-family:'Josefin Sans',sans-serif;letter-spacing:.1em;text-transform:uppercase">&#128196; The One Page Contract</a>
+    <button class="btn btn-gold" style="font-size:.58rem;padding:7px 14px" onclick="openCreate()">+ Add Corporation</button>
+  </div>
+</div>
+
+<div class="content">
+  <div class="filter-bar">
+    <div class="filter-lbl">Filter by Industry</div>
+    <div class="industry-filters" id="industry-filters">
+      <span style="font-size:.76rem;color:var(--muted);font-style:italic">Loading industries...</span>
+    </div>
+    <div class="sort-row">
+      <span class="sort-lbl">Sort by</span>
+      <button class="sort-btn active" id="srt-profit"    onclick="setSort('profit')">$ Profit</button>
+      <button class="sort-btn"        id="srt-profitemp" onclick="setSort('profitemp')">$/Employee</button>
+      <button class="sort-btn"        id="srt-rating"    onclick="setSort('rating')">&#9733; Rating</button>
+      <button class="sort-btn"        id="srt-coin"     onclick="setSort('coin')">Coin %</button>
+      <button class="sort-btn"        id="srt-mind"     onclick="setSort('mind')">Mind %</button>
+      <button class="sort-btn"        id="srt-hand"     onclick="setSort('hand')">Hand %</button>
+      <button class="sort-btn"        id="srt-revenue"   onclick="setSort('revenue')">Revenue</button>
+      <button class="sort-btn"        id="srt-employees" onclick="setSort('employees')"># Employees</button>
+      <button class="sort-btn"        id="srt-name"      onclick="setSort('name')">A-Z Name</button>
+    </div>
+  </div>
+  <div id="corps-grid" class="corps-grid">
+    <div style="grid-column:1/-1;text-align:center;padding:60px;color:var(--muted);font-style:italic">Loading corporations...</div>
+  </div>
+</div>
+
+<!-- Detail modal -->
+<div class="modal-bg" id="modal-detail">
+  <div class="modal" style="max-width:720px">
+    <button class="modal-close" onclick="closeDetail()">&#10005;</button>
+    <div id="detail-content"></div>
+  </div>
+</div>
+
+<!-- Pay modal -->
+<div class="modal-bg" id="modal-pay">
+  <div class="modal" style="max-width:420px;text-align:center">
+    <button class="modal-close" onclick="closePay()">&#10005;</button>
+    <h2 id="pay-title">Pay Employee</h2>
+    <p class="modal-sub" id="pay-sub"></p>
+    <div class="bch-amount-display" id="pay-bch-amount"></div>
+    <div class="bch-addr-display" id="pay-bch-addr"></div>
+    <div id="qr-wrap" style="margin:18px auto;display:flex;justify-content:center"></div>
+    <div class="err" id="pay-err"></div>
+    <div class="ok"  id="pay-ok"></div>
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap">
+      <button class="btn btn-ghost" onclick="closePay()">Cancel</button>
+      <button class="btn btn-gold" id="pay-confirm-btn" onclick="confirmPayment()">&#10003; I Have Paid</button>
+    </div>
+  </div>
+</div>
+
+<!-- Corp login modal -->
+<!-- Create corp modal -->
+<div class="modal-bg" id="modal-create">
+  <div class="modal" style="max-width:660px">
+    <button class="modal-close" onclick="document.getElementById('modal-create').classList.remove('open')">&#10005;</button>
+    <h2>Register New Corporation</h2>
+    <p class="modal-sub">Fill in the details below. You will be the CEO and can add employees after registration.</p>
+    <div class="field"><label>Display Name (optional)</label><input id="cr-dispname" maxlength="120" placeholder="Optional public-facing short name"></div>
+    <div class="field"><label>Legal / Official Name *</label><input id="cr-name" maxlength="120" placeholder="Official registered name"></div>
+    <div class="field"><label>Industry / Corp Type *</label><select id="cr-type" onchange="applyIndustryRatios(this.value)"><option value="">-- Select Industry --</option></select></div>
+    <div class="field-row">
+      <div class="field"><label>CEO Res# *</label><input type="number" id="cr-res" min="1" placeholder="Your Res#"></div>
+    </div>
+    <div class="field-row3">
+      <div class="field"><label>Est. Monthly Profit ($)</label><input type="number" id="cr-profit" min="0" step="0.01" placeholder="0.00"></div>
+      <div class="field"><label>Est. Monthly Revenue ($)</label><input type="number" id="cr-revenue" min="0" step="0.01" placeholder="0.00"></div>
+      <div class="field"><label>Max Debt (% of Revenue)</label><input type="number" id="cr-maxdebt" value="0" min="0" max="100" step="0.1"></div>
+    </div>
+    <div class="field-row3">
+      <div class="field"><label>Phone (optional)</label><input type="tel" id="cr-phone" placeholder="+1 (555) 000-0000"></div>
+      <div class="field"><label>Email (optional)</label><input type="email" id="cr-email" placeholder="contact@corp.com"></div>
+      <div class="field"><label>Twitter/X (optional)</label><input id="cr-twitter" placeholder="@handle" maxlength="80"></div>
+    </div>
+    <div class="section-label">Token Distribution (%)</div>
+    <div class="field-row3">
+      <div class="field"><label>Coin %</label><input type="number" id="cr-coin" value="33" min="0" max="100" step="0.1"></div>
+      <div class="field"><label>Mind %</label><input type="number" id="cr-mind" value="34" min="0" max="100" step="0.1"></div>
+      <div class="field"><label>Hand %</label><input type="number" id="cr-hand" value="33" min="0" max="100" step="0.1"></div>
+    </div>
+    <div class="field">
+      <label>Banner Image — 16:9, JPG/PNG, 2MB max (shown on card)</label>
+      <input type="file" id="cr-banner-input" accept="image/jpeg,image/jpg,image/png" style="display:none" onchange="handleCrBanner(event)">
+      <div style="margin-top:4px;display:flex;gap:8px;align-items:center">
+        <button type="button" class="btn btn-ghost" style="font-size:.56rem;padding:6px 12px" onclick="document.getElementById('cr-banner-input').click()">+ Upload Banner</button>
+        <div id="cr-banner-preview"></div>
+      </div>
+    </div>
+    <div class="field">
+      <label>Gallery Images (up to 6, JPG/PNG, 2MB each)</label>
+      <input type="file" id="cr-imgs-input" accept="image/jpeg,image/jpg,image/png" multiple style="display:none" onchange="handleCrImgs(event)">
+      <div style="margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="btn btn-ghost" style="font-size:.56rem;padding:6px 12px" onclick="document.getElementById('cr-imgs-input').click()">+ Add Images</button>
+        <div id="cr-imgs-thumbs" style="display:flex;gap:4px;flex-wrap:wrap"></div>
+      </div>
+    </div>
+    <div class="field">
+      <label>Video (MP4, 20MB max)</label>
+      <input type="file" id="cr-vid-input" accept="video/mp4" style="display:none" onchange="handleCrVid(event)">
+      <div style="margin-top:4px;display:flex;gap:8px;align-items:center">
+        <button type="button" class="btn btn-ghost" style="font-size:.56rem;padding:6px 12px" onclick="document.getElementById('cr-vid-input').click()">+ Add Video</button>
+        <span id="cr-vid-status" style="font-size:.72rem;color:var(--muted)"></span>
+      </div>
+    </div>
+    <div class="field">
+      <label>PDF Brochure (10MB max)</label>
+      <input type="file" id="cr-pdf-input" accept="application/pdf" style="display:none" onchange="handleCrPdf(event)">
+      <div style="margin-top:4px;display:flex;gap:8px;align-items:center">
+        <button type="button" class="btn btn-ghost" style="font-size:.56rem;padding:6px 12px" onclick="document.getElementById('cr-pdf-input').click()">+ Add PDF</button>
+        <span id="cr-pdf-status" style="font-size:.72rem;color:var(--muted)"></span>
+      </div>
+    </div>
+    <div class="err" id="cr-err"></div>
+    <div class="ok"  id="cr-ok"></div>
+    <div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-create').classList.remove('open')">Cancel</button>
+      <button class="btn btn-gold" id="cr-btn" onclick="submitCreate()">Register Corporation</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Employee modal -->
+<div class="modal-bg" id="modal-add-emp">
+  <div class="modal" style="max-width:520px">
+    <button class="modal-close" onclick="document.getElementById('modal-add-emp').classList.remove('open')">&#10005;</button>
+    <h2>Add / Update Employee</h2>
+    <p class="modal-sub">Enter the employee's Res# and token allocation. Updating an existing member replaces their values.</p>
+    <div class="field"><label>Resident # *</label><input type="number" id="ae-res" min="1" placeholder="Employee Res#"></div>
+    <div class="field-row3">
+      <div class="field"><label>Coin tokens</label><input type="number" id="ae-coin" value="0" min="0" step="0.01"></div>
+      <div class="field"><label>Mind tokens</label><input type="number" id="ae-mind" value="0" min="0" step="0.01"></div>
+      <div class="field"><label>Hand tokens</label><input type="number" id="ae-hand" value="0" min="0" step="0.01"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Salary ($/mo, optional)</label><input type="number" id="ae-salary" min="0" step="0.01" placeholder="Optional"></div>
+      <div class="field"><label>Hand / Week (auto-dist)</label><input type="number" id="ae-hpw" min="0" step="0.01" placeholder="e.g. 5.00"></div>
+    </div>
+    <div class="err" id="ae-err"></div>
+    <div class="ok"  id="ae-ok"></div>
+    <div style="display:flex;gap:10px;margin-top:8px">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-add-emp').classList.remove('open')">Cancel</button>
+      <button class="btn btn-gold" id="ae-btn" onclick="submitAddEmp()">Save Employee</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var ALL_CORPS=[],CORP_TYPES={},SORT_KEY='profit',ACTIVE_INDUSTRIES=new Set();
+var SESSION=null,MY_CORP_IDS=[];
+var PAY_STATE={corp_id:null,payee_res:null,payee_name:'',bch_addr:'',bch_amount:0,usd_amount:0};
+var BCH_RATE=460;
+var AE_CORP_ID=null;
+var CR_BANNER=null,CR_IMGS=[],CR_VID=null,CR_PDF=null;
+
+function applyIndustryRatios(ind){
+  if(!ind||!CORP_TYPES[ind])return;
+  var t=CORP_TYPES[ind];
+  if(t.coin!=null)document.getElementById('cr-coin').value=t.coin;
+  if(t.mind!=null)document.getElementById('cr-mind').value=t.mind;
+  if(t.hand!=null)document.getElementById('cr-hand').value=t.hand;
+}
+function handleCrBanner(ev){
+  var f=ev.target.files[0];ev.target.value='';if(!f)return;
+  if(f.size>2*1024*1024){alert('Banner must be under 2MB');return;}
+  var r=new FileReader();r.onload=function(e){
+    CR_BANNER=e.target.result;
+    document.getElementById('cr-banner-preview').innerHTML='<img src="'+CR_BANNER+'" style="height:40px;border-radius:2px;border:1px solid var(--border);margin-left:6px">';
+  };r.readAsDataURL(f);
+}
+function handleCrImgs(ev){
+  Array.from(ev.target.files).slice(0,6-CR_IMGS.length).forEach(function(f){
+    if(f.size>2*1024*1024){alert(f.name+' exceeds 2MB');return;}
+    var r=new FileReader();r.onload=function(e){
+      CR_IMGS.push(e.target.result);
+      var img=document.createElement('img');img.src=e.target.result;
+      img.style.cssText='width:48px;height:36px;object-fit:cover;border-radius:2px;border:1px solid var(--border)';
+      document.getElementById('cr-imgs-thumbs').appendChild(img);
+    };r.readAsDataURL(f);
+  });ev.target.value='';
+}
+function handleCrVid(ev){
+  var f=ev.target.files[0];ev.target.value='';if(!f)return;
+  if(f.size>20*1024*1024){alert('Video must be under 20MB');return;}
+  var r=new FileReader();r.onload=function(e){CR_VID=e.target.result;document.getElementById('cr-vid-status').textContent='Ready: '+f.name;};r.readAsDataURL(f);
+}
+function handleCrPdf(ev){
+  var f=ev.target.files[0];ev.target.value='';if(!f)return;
+  if(f.size>10*1024*1024){alert('PDF must be under 10MB');return;}
+  var r=new FileReader();r.onload=function(e){CR_PDF=e.target.result;document.getElementById('cr-pdf-status').textContent='Ready: '+f.name;};r.readAsDataURL(f);
+}
+
+function esc(s){var d=document.createElement('div');d.textContent=String(s||'');return d.innerHTML;}
+function fmt(n){if(n===null||n===undefined)return '--';return Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function fmtN(n){if(!n&&n!==0)return '--';return Number(n).toLocaleString('en-US');}
+
+function loadSession(){
+  try{var r=ArkSession.getItem('ark_portal_session');if(r)SESSION=JSON.parse(r);}catch(e){}
+  
+  if(SESSION)document.getElementById('session-indicator').textContent='Resident #'+SESSION.resId+' signed in';
+}
+
+function setSort(k){
+  SORT_KEY=k;
+  document.querySelectorAll('.sort-btn').forEach(function(b){b.classList.remove('active');});
+  var el=document.getElementById('srt-'+k);if(el)el.classList.add('active');
+  renderGrid();
+}
+
+async function loadCorpTypes(){
+  try{
+    var d=await fetch('/api/syndication/corp-types').then(function(r){return r.json();});
+    CORP_TYPES=d.types||{};
+    var inds=Object.keys(CORP_TYPES);
+    inds.forEach(function(i){ACTIVE_INDUSTRIES.add(i);});
+    var con=document.getElementById('industry-filters');
+    if(!inds.length){con.innerHTML='<span style="font-size:.76rem;color:var(--muted)">No industries in Art_Syn.xlsx</span>';return;}
+    con.innerHTML=inds.map(function(i,idx){
+      return '<label class="ind-cb-label"><input type="checkbox" checked data-idx="'+idx+'" onchange="toggleInd(this)"> '+esc(i)+'</label>';
+    }).join('');
+    window._IND_LIST=inds;
+    var sel=document.getElementById('cr-type');
+    sel.innerHTML='<option value="">-- Select Industry --</option>'+inds.map(function(i){return '<option value="'+esc(i)+'">'+esc(i)+'</option>';}).join('');
+  }catch(e){}
+}
+
+async function checkCoinMatchFlash(){
+  if(!SESSION||!ALL_CORPS.length)return;
+  // For each corp the user has a buy order in, check if a matching sell exists
+  for(var i=0;i<ALL_CORPS.length;i++){
+    try{
+      var ob=await fetch('/api/coin/orderbook/'+ALL_CORPS[i].corp_id+'?res_id='+SESSION.resId).then(function(r){return r.json();});
+      if(ob.pendingMatches&&ob.pendingMatches.length){
+        // Flash the corp card
+        var cards=document.querySelectorAll('.corp-card');
+        cards.forEach(function(card){
+          if(card.getAttribute('onclick')&&card.getAttribute('onclick').indexOf('/'+ALL_CORPS[i].corp_id)>=0){
+            card.style.animation='coinMatchFlash 1s ease-in-out infinite';
+            card.style.borderColor='rgba(201,168,76,.8)';
+          }
+        });
+      }
+    }catch(e){}
+  }
+}
+
+async function checkCorpElectionFlash(){
+  if(!SESSION||!SESSION.resId)return;
+  try{
+    var d=await fetch('/api/corp/active-elections?res_id='+SESSION.resId).then(function(r){return r.json();});
+    var active=d.corps||[];
+    // For each active corp election, check if user already voted
+    var unvoted=[];
+    for(var i=0;i<active.length;i++){
+      var v=await fetch('/api/corp/election-voted?corp_id='+active[i]+'&res_id='+SESSION.resId).then(function(r){return r.json();}).catch(function(){return{voted:false};});
+      if(!v.voted) unvoted.push(active[i]);
+    }
+    // Flash only the cards where user hasn't voted yet
+    document.querySelectorAll('.corp-card[data-corp-id]').forEach(function(card){
+      var cid=parseInt(card.getAttribute('data-corp-id'));
+      if(unvoted.indexOf(cid)>=0) card.classList.add('corp-election-active');
+      else card.classList.remove('corp-election-active');
+    });
+  }catch(e){}
+}
+
+function toggleInd(el){
+  var i=(window._IND_LIST||[])[parseInt(el.dataset.idx)];
+  if(!i)return;
+  if(ACTIVE_INDUSTRIES.has(i))ACTIVE_INDUSTRIES.delete(i);else ACTIVE_INDUSTRIES.add(i);
+  renderGrid();
+}
+
+async function loadCorps(){
+  try{
+    var d=await fetch('/api/syndication/view-all').then(function(r){return r.json();});
+    ALL_CORPS=d.corporations||[];
+    if(SESSION&&SESSION.resId){
+      var cm=await fetch('/api/syndication/check-member',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({res_id:SESSION.resId})}).then(function(r){return r.json();});
+      MY_CORP_IDS=cm.corps||[];
+      checkCoinMatchFlash();
+      checkCorpElectionFlash();
+    }
+    renderGrid();
+  }catch(e){
+    document.getElementById('corps-grid').innerHTML='<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--red)">Failed to load corporations.</div>';
+  }
+}
+
+function sortedCorps(){
+  var f=ALL_CORPS.filter(function(c){return ACTIVE_INDUSTRIES.size===0||ACTIVE_INDUSTRIES.has(c.corp_type);});
+  f.sort(function(a,b){
+    if(SORT_KEY==='profit')return(b.est_monthly_profit||0)-(a.est_monthly_profit||0);
+    if(SORT_KEY==='revenue')return(b.est_monthly_revenue||0)-(a.est_monthly_revenue||0);
+    if(SORT_KEY==='employees')return(b.member_count||0)-(a.member_count||0);
+    if(SORT_KEY==='profitemp'){
+      var ape=a.member_count>0?(a.est_monthly_profit||0)/a.member_count:0;
+      var bpe=b.member_count>0?(b.est_monthly_profit||0)/b.member_count:0;
+      return bpe-ape;
+    }
+    if(SORT_KEY==='rating') return (b.avg_rating||0)-(a.avg_rating||0);
+    if(SORT_KEY==='name')return(a.name||'').localeCompare(b.name||'');
+    if(SORT_KEY==='coin')return(b.coin_pct||0)-(a.coin_pct||0);
+    if(SORT_KEY==='mind')return(b.mind_pct||0)-(a.mind_pct||0);
+    if(SORT_KEY==='hand')return(b.hand_pct||0)-(a.hand_pct||0);
+    return 0;
+  });
+  return f;
+}
+
+function renderGrid(){
+  var corps=sortedCorps();
+  var g=document.getElementById('corps-grid');
+  if(!corps.length){g.innerHTML='<div style="grid-column:1/-1;text-align:center;padding:60px;color:var(--muted);font-style:italic">No corporations match the current filters.</div>';return;}
+  g.innerHTML=corps.map(function(c){
+    var isMember=MY_CORP_IDS.indexOf(c.corp_id)!==-1;
+    var badge=isMember?'<span class="corp-badge">Member</span>':'';
+    var dn=c.display_name||c.name||('Corp #'+c.corp_id);
+    var bannerHtml=c.banner?'<img class="corp-card-banner" src="/api/syndication/media/'+esc(c.banner)+'" alt="" loading="lazy">':'';
+    var avg=c.avg_rating!=null?c.avg_rating:null;
+    var cardBg=avg===null?'linear-gradient(160deg,rgba(17,24,39,.9),rgba(10,14,26,.9))':
+               avg>=8?'linear-gradient(160deg,rgba(20,60,30,.85),rgba(10,24,14,.9))':
+               avg>=6?'linear-gradient(160deg,rgba(55,50,8,.85),rgba(20,18,4,.9))':
+               avg>=3?'linear-gradient(160deg,rgba(60,15,15,.85),rgba(24,8,8,.9))':
+                      'linear-gradient(160deg,rgba(8,4,4,.95),rgba(4,2,2,.98))';
+    var cardBorder=avg===null?'var(--border)':
+                  avg>=8?'rgba(111,207,151,.45)':
+                  avg>=6?'rgba(230,200,40,.45)':
+                  avg>=3?'rgba(224,112,112,.45)':
+                         'rgba(180,30,30,.6)';
+    var ratingBadge=avg!==null?'<div style="position:absolute;bottom:10px;right:10px;padding:3px 8px;border-radius:2px;font-family:\'Josefin Sans\',sans-serif;font-size:.44rem;letter-spacing:.1em;text-transform:uppercase;background:rgba(0,0,0,.55);color:'+(avg>=8?'#6fcf97':avg>=6?'#e6c828':avg>=3?'#e07070':'#c03030')+';border:1px solid currentColor">&#9733; '+avg.toFixed(1)+'</div>':'';
+    return '<div class="corp-card" data-corp-id="'+c.corp_id+'" onclick="window.location.href=\'/syndication/'+c.corp_id+'\'" style="background:'+cardBg+';border-color:'+cardBorder+'">'
+      +badge
+      +ratingBadge
+      +bannerHtml
+      +'<div class="corp-card-type">'+esc(c.corp_type)+' #'+c.corp_id+'</div>'
+      +'<div class="corp-card-name">'+esc(dn)+'</div>'
+      +'<div class="corp-card-meta">'
+        +'Profit: <span>$'+fmt(c.est_monthly_profit)+'/mo</span><br>'
+        +(c.est_monthly_revenue!=null?'Revenue: <span>$'+fmt(c.est_monthly_revenue)+'/mo</span><br>':'')
+        +'Employees: <span>'+fmtN(c.member_count)+'</span><br>'
+        +(c.member_count>0&&c.est_monthly_profit?'Profit/Employee: <span>$'+Math.round((c.est_monthly_profit||0)/c.member_count).toLocaleString()+'</span><br>':'')
+        +'CEO: <span>'+esc(c.ceo_name)+' (Res #'+c.ceo_res_id+')</span>'
+      +'</div>'
+      +'<div class="corp-token-row">'
+        +'<span class="corp-token-pill">Coin '+c.coin_pct+'%</span>'
+        +'<span class="corp-token-pill">Mind '+c.mind_pct+'%</span>'
+        +'<span class="corp-token-pill">Hand '+c.hand_pct+'%</span>'
+      +'</div>'
+    +'</div>';
+  }).join('');
+}
+
+async function openDetail(corp_id){
+  var corp=ALL_CORPS.find(function(c){return c.corp_id===corp_id;});
+  if(!corp)return;
+  document.getElementById('modal-detail').classList.add('open');
+  var isMember=MY_CORP_IDS.indexOf(corp_id)!==-1;
+  var isCeo=SESSION&&parseInt(SESSION.resId)===parseInt(corp.ceo_res_id);
+  var isCorpAuth=SESSION&&MY_CORP_IDS.indexOf(corp_id)>=0;
+  var canPay=isCeo||isCorpAuth;
+  var dn=corp.display_name||corp.name||('Corp #'+corp.corp_id);
+  var html='<h2>'+esc(dn)+'</h2>';
+  html+='<div style="font-family:"Josefin Sans",sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:14px">'+esc(corp.corp_type)+' &bull; Corp #'+corp.corp_id+'</div>';
+  html+='<div class="stat-pills">';
+  html+='<div class="stat-pill">Profit: <span>$'+fmt(corp.est_monthly_profit)+'/mo</span></div>';
+  if(corp.est_monthly_revenue!=null)html+='<div class="stat-pill">Revenue: <span>$'+fmt(corp.est_monthly_revenue)+'/mo</span></div>';
+  html+='<div class="stat-pill">Employees: <span>'+fmtN(corp.member_count)+'</span></div>';
+  html+='<div class="stat-pill">Coin '+corp.coin_pct+'% &bull; Mind '+corp.mind_pct+'% &bull; Hand '+corp.hand_pct+'%</div>';
+  html+='</div>';
+  html+='<div class="section-label">Chief Executive Officer</div>';
+  html+='<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px;font-size:.84rem">';
+  html+='<span><span style="color:var(--muted)">Name:</span> <strong>'+esc(corp.ceo_name)+'</strong></span>';
+  html+='<span><span style="color:var(--muted)">Res #:</span> <strong>'+corp.ceo_res_id+'</strong></span>';
+  html+='</div>';
+  if(corp.phone||corp.email||corp.twitter){
+    html+='<div class="contact-row">';
+    if(corp.phone)html+='<span>Tel: '+esc(corp.phone)+'</span>';
+    if(corp.email)html+='<a href="mailto:'+esc(corp.email)+'">'+esc(corp.email)+'</a>';
+    if(corp.twitter)html+='<a href="https://twitter.com/'+esc(corp.twitter.replace(/^@/,''))+'" target="_blank" rel="noopener">'+esc(corp.twitter)+'</a>';
+    html+='</div>';
+  }
+  var btnRow='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">';
+  btnRow+='<button class="btn btn-ghost" onclick="closeDetail()">Close</button>';
+  if(isCeo)btnRow+='<button class="btn-green" onclick="openAddEmp('+corp_id+')">+ Add Employee</button>';
+  btnRow+='</div>';
+  if(isMember||canPay){
+    html+='<div class="section-label">Member Roster</div>';
+    html+='<div id="member-table-wrap"><div style="color:var(--muted);font-style:italic;font-size:.82rem;padding:12px 0">Loading members...</div></div>';
+    html+=btnRow;
+    document.getElementById('detail-content').innerHTML=html;
+    loadMemberTable(corp,canPay);
+  } else {
+    html+=btnRow;
+    document.getElementById('detail-content').innerHTML=html;
+  }
+}
+
+async function loadMemberTable(corp,canPay){
+  if(!SESSION)return;
+  var corp_id=corp.corp_id;
+  try{
+    var mRes=await fetch('/api/syndication/get-corp-members',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({corp_id:corp_id,res_id:SESSION.resId})}).then(function(r){return r.json();});
+    var pRes=await fetch('/api/syndication/payment-status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({corp_id:corp_id})}).then(function(r){return r.json();});
+    var members=mRes.members||[];
+    var paid=pRes.paid||{};
+    var profit=corp.est_monthly_profit||0;
+    var totalCoin=members.reduce(function(s,m){return s+(m.coin_amount||0);},0);
+    var totalMind=members.reduce(function(s,m){return s+(m.mind_amount||0);},0);
+    var totalHand=members.reduce(function(s,m){return s+(m.hand_amount||0);},0);
+    var html='<div style="overflow-x:auto"><table class="member-table"><thead><tr>'
+      +'<th>Res #</th><th>Name</th><th>Coin</th><th>Mind</th><th>Hand</th>'
+      +'<th>Salary/mo</th><th>Hand/wk</th><th>Share/mo</th>'+(canPay?'<th>Pay</th>':'')
+    +'</tr></thead><tbody>';
+    members.forEach(function(m){
+      var share=0;
+      if(totalCoin>0)share+=((m.coin_amount||0)/totalCoin)*(corp.coin_pct/100)*profit;
+      if(totalMind>0)share+=((m.mind_amount||0)/totalMind)*(corp.mind_pct/100)*profit;
+      if(totalHand>0)share+=((m.hand_amount||0)/totalHand)*(corp.hand_pct/100)*profit;
+      share=Math.round(share*100)/100;
+      var isPaid=!!(paid[String(m.res_id)]||paid[m.res_id]);
+      var rowCls=m.is_ceo?'ceo-row':(isPaid?'paid-row':'');
+      var payCell='';
+      if(canPay&&!m.is_ceo){
+        if(isPaid){
+          payCell='<td><span class="paid-check">&#10003; Paid</span></td>';
+        }else if(m.bch_address&&share>0){
+          var payKey=corp_id+'_'+m.res_id;
+          window._PAY_DATA=window._PAY_DATA||{};
+          window._PAY_DATA[payKey]={corp_id:corp_id,res_id:m.res_id,name:m.name,addr:m.bch_address,usd:share};
+          payCell='<td><button class="pay-btn" onclick="openPayByKey(\'' + payKey + '\')">Pay</button></td>';
+        }else{
+          payCell='<td><span style="color:var(--muted);font-size:.68rem">No BCH addr</span></td>';
+        }
+      }
+      html+='<tr class="'+rowCls+'">'
+        +'<td>'+m.res_id+(m.is_ceo?' <span style="font-size:.48rem;color:var(--gold)">CEO</span>':'')+'</td>'
+        +'<td>'+esc(m.name)+'</td>'
+        +'<td>'+fmtN(m.coin_amount)+'</td>'
+        +'<td>'+fmtN(m.mind_amount)+'</td>'
+        +'<td>'+fmtN(m.hand_amount)+'</td>'
+        +'<td>'+(m.salary!=null?'$'+fmt(m.salary):'--')+'</td>'
+        +'<td>'+(m.hand_per_week!=null?m.hand_per_week+'/wk':'--')+'</td>'
+        +'<td>$'+fmt(share)+'</td>'
+        +(canPay?payCell:'')
+      +'</tr>';
+    });
+    html+='</tbody></table></div>';
+    var wrap=document.getElementById('member-table-wrap');
+    if(wrap)wrap.innerHTML=html;
+  }catch(e){
+    var wrap=document.getElementById('member-table-wrap');
+    if(wrap)wrap.innerHTML='<div style="color:var(--red);font-size:.8rem">Failed to load members: '+esc(e.message)+'</div>';
+  }
+}
+
+function closeDetail(){document.getElementById('modal-detail').classList.remove('open');}
+
+async function fetchBchRate(){
+  try{var r=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin-cash&vs_currencies=usd');var d=await r.json();BCH_RATE=d['bitcoin-cash']['usd']||460;}catch(e){}
+}
+
+
+function openPayByKey(key){
+  var d=(window._PAY_DATA||{})[key];
+  if(d)openPay(d.corp_id,d.res_id,d.name,d.addr,d.usd);
+}
+
+function openPay(corp_id,payee_res,payee_name,bch_addr,shareUsd){
+  PAY_STATE={corp_id:corp_id,payee_res:payee_res,payee_name:payee_name,bch_addr:bch_addr,usd_amount:shareUsd};
+  var bchAmt=Math.round(shareUsd/BCH_RATE*1e8)/1e8;
+  PAY_STATE.bch_amount=bchAmt;
+  document.getElementById('pay-title').textContent='Pay '+payee_name;
+  document.getElementById('pay-sub').textContent='Send the BCH amount below to this employee wallet for this month profit share.';
+  document.getElementById('pay-bch-amount').textContent=bchAmt.toFixed(8)+' BCH  ($'+fmt(shareUsd)+')';
+  document.getElementById('pay-bch-addr').textContent=bch_addr;
+  document.getElementById('pay-err').style.display='none';
+  document.getElementById('pay-ok').style.display='none';
+  document.getElementById('pay-confirm-btn').disabled=false;
+  document.getElementById('pay-confirm-btn').textContent='&#10003; I Have Paid';
+  var qrWrap=document.getElementById('qr-wrap');
+  qrWrap.innerHTML='';
+  try{
+    if(typeof QRCode!=='undefined'){
+      var qrEl=document.createElement('div');
+      qrWrap.appendChild(qrEl);
+      var qrUri='bitcoincash:'+bch_addr.replace('bitcoincash:','')+'?amount='+bchAmt.toFixed(8);
+      new QRCode(qrEl,{text:qrUri,width:200,height:200,colorDark:'#c9a84c',colorLight:'#0a0e1a',correctLevel:QRCode.CorrectLevel.M});
+      setTimeout(function(){
+        var img=qrEl.querySelector('img,canvas');
+        if(img)img.style.cssText='border:3px solid var(--gold);border-radius:4px';
+      },100);
+    }else{
+      qrWrap.innerHTML='<div style="font-size:.72rem;color:var(--muted);padding:16px">QR unavailable - send manually to address above</div>';
+    }
+  }catch(e){qrWrap.innerHTML='<div style="font-size:.72rem;color:var(--muted);padding:16px">Send manually to address above</div>';}
+  document.getElementById('modal-pay').classList.add('open');
+}
+
+function closePay(){document.getElementById('modal-pay').classList.remove('open');}
+
+async function confirmPayment(){
+  var errEl=document.getElementById('pay-err');errEl.style.display='none';
+  var okEl=document.getElementById('pay-ok');okEl.style.display='none';
+  var btn=document.getElementById('pay-confirm-btn');
+  btn.disabled=true;btn.textContent='Checking blockchain...';
+  try{
+    var vRes=await fetch('/verify-bch-payment',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address:PAY_STATE.bch_addr,expected_bch:PAY_STATE.bch_amount})}).then(function(r){return r.json();});
+    if(vRes.verified){
+      await fetch('/api/syndication/record-payment',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({corp_id:PAY_STATE.corp_id,payer_res_id:SESSION?SESSION.resId:0,payee_res_id:PAY_STATE.payee_res,bch_amount:PAY_STATE.bch_amount,txhash:vRes.txhash||''})});
+      okEl.textContent='&#10003; Payment confirmed on blockchain! Row will turn green.';okEl.style.display='';
+      btn.textContent='Confirmed';
+      setTimeout(function(){
+        closePay();
+        var corp=ALL_CORPS.find(function(c){return c.corp_id===PAY_STATE.corp_id;});
+        if(corp)loadMemberTable(corp,true);
+      },1800);
+    }else{
+      errEl.textContent=vRes.message||'Payment not yet detected. Wait 1-2 min and try again.';errEl.style.display='';
+      btn.disabled=false;btn.textContent='&#10003; I Have Paid';
+    }
+  }catch(e){
+    errEl.textContent='Blockchain check failed: '+e.message;errEl.style.display='';
+    btn.disabled=false;btn.textContent='&#10003; I Have Paid';
+  }
+}
+
+
+function openCreate(){CR_BANNER=null;CR_IMGS=[];CR_VID=null;CR_PDF=null;document.getElementById('cr-banner-preview').innerHTML='';document.getElementById('cr-imgs-thumbs').innerHTML='';document.getElementById('cr-vid-status').textContent='';document.getElementById('cr-pdf-status').textContent='';document.getElementById('cr-err').style.display='none';document.getElementById('cr-ok').style.display='none';document.getElementById('modal-create').classList.add('open');}
+
+async function submitCreate(){
+  var errEl=document.getElementById('cr-err');errEl.style.display='none';
+  var okEl=document.getElementById('cr-ok');okEl.style.display='none';
+  var name=document.getElementById('cr-name').value.trim();
+  var dispname=document.getElementById('cr-dispname').value.trim();
+  var ctype=document.getElementById('cr-type').value;
+  var res_id=parseInt(document.getElementById('cr-res').value);
+    var profit=parseFloat(document.getElementById('cr-profit').value)||0;
+  var rev=document.getElementById('cr-revenue').value;
+  var phone=document.getElementById('cr-phone').value.trim();
+  var email=document.getElementById('cr-email').value.trim();
+  var twitter=document.getElementById('cr-twitter').value.trim();
+  var coin=parseFloat(document.getElementById('cr-coin').value)||33;
+  var mind=parseFloat(document.getElementById('cr-mind').value)||34;
+  var hand=parseFloat(document.getElementById('cr-hand').value)||33;
+  if(!name||!ctype||!res_id||!pw){errEl.textContent='Fill in all required (*) fields.';errEl.style.display='';return;}
+  var btn=document.getElementById('cr-btn');btn.disabled=true;btn.textContent='Registering...';
+  try{
+    var d=await fetch('/api/syndication/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,display_name:dispname,corp_type:ctype,creator_res_id:res_id,est_monthly_profit:profit,est_monthly_revenue:rev?parseFloat(rev):null,max_debt_pct:parseFloat(document.getElementById('cr-maxdebt').value)||0,phone:phone,email:email,twitter:twitter,coin_pct:coin,mind_pct:mind,hand_pct:hand,banner:CR_BANNER||'',images:CR_IMGS,video:CR_VID||'',pdf:CR_PDF||''})}).then(function(r){return r.json();});
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';btn.disabled=false;btn.textContent='Register Corporation';return;}
+    okEl.textContent='Corporation #'+d.corp_id+' registered! Reloading...';okEl.style.display='';
+    setTimeout(function(){document.getElementById('modal-create').classList.remove('open');loadCorps();},1400);
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;btn.textContent='Register Corporation';
+}
+
+function openAddEmp(corp_id){
+  AE_CORP_ID=corp_id;
+  ['ae-res','ae-salary','ae-hpw'].forEach(function(id){document.getElementById(id).value='';});
+  document.getElementById('ae-coin').value='0';
+  document.getElementById('ae-mind').value='0';
+  document.getElementById('ae-hand').value='0';
+  document.getElementById('ae-err').style.display='none';
+  document.getElementById('ae-ok').style.display='none';
+  document.getElementById('ae-btn').disabled=false;
+  document.getElementById('ae-btn').textContent='Save Employee';
+  document.getElementById('modal-add-emp').classList.add('open');
+}
+
+async function submitAddEmp(){
+  var errEl=document.getElementById('ae-err');errEl.style.display='none';
+  var okEl=document.getElementById('ae-ok');okEl.style.display='none';
+  var res_id=parseInt(document.getElementById('ae-res').value);
+  var coin=parseFloat(document.getElementById('ae-coin').value)||0;
+  var mind=parseFloat(document.getElementById('ae-mind').value)||0;
+  var hand=parseFloat(document.getElementById('ae-hand').value)||0;
+  var salary=document.getElementById('ae-salary').value;
+  var hpw=document.getElementById('ae-hpw').value;
+  if(!res_id){errEl.textContent='Enter a Resident #.';errEl.style.display='';return;}
+  if(!AE_CORP_ID||!SESSION){errEl.textContent='Log in via Citizen Portal first.';errEl.style.display='';return;}
+  var btn=document.getElementById('ae-btn');btn.disabled=true;btn.textContent='Saving...';
+  try{
+    var d=await fetch('/api/syndication/add-member',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({corp_id:AE_CORP_ID,residentId:SESSION.resId,password:SESSION.password,res_id:res_id,coin_amount:coin,mind_amount:mind,hand_amount:hand,salary:salary?parseFloat(salary):null,hand_per_week:hpw?parseFloat(hpw):null})}).then(function(r){return r.json();});
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';btn.disabled=false;btn.textContent='Save Employee';return;}
+    okEl.textContent='Employee saved!';okEl.style.display='';
+    await loadCorps();
+    setTimeout(function(){document.getElementById('modal-add-emp').classList.remove('open');openDetail(AE_CORP_ID);},900);
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;btn.textContent='Save Employee';
+}
+
+loadSession();
+fetchBchRate();
+loadCorpTypes();
+loadCorps();
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

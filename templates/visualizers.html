@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Visualizers — Arkology</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0e1a;color:#e8e0cc;font-family:'Josefin Sans',sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center}
+@import url('https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;400;600&family=Playfair+Display:ital,wght@0,700;1,400&display=swap');
+.wrap{max-width:700px;width:100%;padding:40px 20px;text-align:center}
+h1{font-family:'Playfair Display',serif;font-size:2.4rem;color:#c9a84c;margin-bottom:8px}
+.sub{color:rgba(232,224,204,.45);font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;margin-bottom:48px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.card{background:rgba(26,36,64,.6);border:1px solid rgba(201,168,76,.18);border-radius:6px;padding:32px 20px;cursor:pointer;transition:border-color .2s,background .2s;text-decoration:none;display:block}
+.card:hover{border-color:rgba(201,168,76,.6);background:rgba(26,36,64,.9)}
+.icon{font-size:2.2rem;margin-bottom:14px}
+.title{font-family:'Playfair Display',serif;font-size:1.05rem;color:#c9a84c;margin-bottom:8px}
+.desc{font-size:.7rem;color:rgba(232,224,204,.5);letter-spacing:.04em;line-height:1.5}
+.back{margin-top:40px;font-size:.72rem;color:rgba(201,168,76,.4);letter-spacing:.1em;text-transform:uppercase}
+.back a{color:rgba(201,168,76,.6);text-decoration:none}
+.back a:hover{color:#c9a84c}
+@media(max-width:550px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Visualizers</h1>
+  <div class="sub">Choose a visualizer</div>
+  <div class="cards">
+    <a class="card" href="/music-visualizer">
+      <div class="icon">🎵</div>
+      <div class="title">Music Visualizer</div>
+      <div class="desc">SPECTRA — real-time audio visualizer with playlists</div>
+    </a>
+    <a class="card" href="/hashtag-visualizer">
+      <div class="icon">🔥</div>
+      <div class="title">Hashtag Visualizer</div>
+      <div class="desc">Explore trending hashtag popularity universes</div>
+    </a>
+    <a class="card" href="/asset-visualizer">
+      <div class="icon">📈</div>
+      <div class="title">Asset Visualizer</div>
+      <div class="desc">Stocks &amp; crypto — market cap, revenue, earnings, volume</div>
+    </a>
+  </div>
+  <div class="back"><a href="/">← Back to Arkology</a></div>
+</div>
+</body>
+</html>

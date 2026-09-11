@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ark — Property Database</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Josefin+Sans:wght@300;400;600&family=Spectral:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0a0e1a;--navy-mid:#111827;--card:#151b28;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#f0e8d5;--muted:#6b7a9c;--border:rgba(201,168,76,.25);--green:#6fcf97;--red:#e07070}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{min-height:100vh;background:var(--navy);color:var(--cream)}
+body{font-family:'Spectral',serif;padding:0 0 60px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+.hdr{padding:32px 0 24px;border-bottom:1px solid var(--border);margin-bottom:28px;display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.hdr-left{display:flex;align-items:center;gap:16px}
+.hdr-hex{font-size:2.2rem;line-height:1}
+.hdr-title{font-family:'Playfair Display',serif;font-size:1.6rem;font-weight:900;color:var(--gold-light);letter-spacing:.04em;line-height:1}
+.hdr-sub{font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin-top:5px}
+.hdr-home{font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-decoration:none;transition:color .2s}
+.hdr-home:hover{color:var(--gold-light)}
+.loading{text-align:center;padding:60px;color:var(--muted);font-style:italic}
+.auth-fail{max-width:500px;margin:60px auto;padding:28px;border:1px solid rgba(224,112,112,.3);border-radius:4px;background:rgba(224,112,112,.05);text-align:center}
+.auth-fail h3{font-family:'Playfair Display',serif;color:var(--red);font-size:1.1rem;margin-bottom:12px}
+.auth-fail p{color:var(--muted);font-size:.85rem;line-height:1.6}
+.role-badge{display:inline-block;padding:4px 12px;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.15em;text-transform:uppercase;margin-bottom:16px}
+.role-badge.hexarchy{background:rgba(201,168,76,.15);color:var(--gold-light);border:1px solid rgba(201,168,76,.3)}
+.role-badge.auditor{background:rgba(107,143,212,.1);color:#8eaceb;border:1px solid rgba(107,143,212,.25)}
+.role-badge.deputy{background:rgba(111,207,151,.1);color:var(--green);border:1px solid rgba(111,207,151,.25)}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px}
+.btn{padding:10px 18px;border:none;border-radius:2px;font-family:'Spectral',serif;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold-light));color:var(--navy);font-weight:700}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.btn-ghost:hover{border-color:var(--gold-light);color:var(--gold-light)}
+.search-sort{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.search-sort input,.search-sort select{background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:8px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.8rem;outline:none}
+.search-sort input{width:240px}
+.search-sort select{cursor:pointer}
+.stat-row{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.stat-pill{padding:6px 14px;border:1px solid var(--border);border-radius:2px;background:rgba(26,36,64,.6);font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.stat-pill strong{color:var(--gold-light);font-family:'Playfair Display',serif;font-size:.85rem;margin-left:6px}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+thead th{font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);padding:10px 8px;text-align:left;border-bottom:2px solid rgba(201,168,76,.2);cursor:pointer;white-space:nowrap;user-select:none;transition:color .15s}
+thead th:hover{color:var(--gold-light)}
+thead th.sorted{color:var(--gold-light)}
+thead th .arrow{font-size:.55rem;margin-left:3px;opacity:.5}
+thead th.sorted .arrow{opacity:1}
+tbody td{padding:8px;font-size:.78rem;border-bottom:1px solid rgba(201,168,76,.04);color:var(--cream)}
+tbody tr:hover{background:rgba(201,168,76,.03)}
+.use-badge{display:inline-block;padding:2px 8px;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;font-weight:600}
+.use-res{background:rgba(111,207,151,.1);color:var(--green);border:1px solid rgba(111,207,151,.15)}
+.use-com{background:rgba(107,143,212,.1);color:#8eaceb;border:1px solid rgba(107,143,212,.15)}
+.use-indus{background:rgba(232,160,64,.1);color:#f0b860;border:1px solid rgba(232,160,64,.15)}
+.use-other{background:rgba(176,122,207,.08);color:#c89edb;border:1px solid rgba(176,122,207,.15)}
+.amt{font-family:'Playfair Display',serif;font-weight:700}
+.edit-btn{background:transparent;border:1px solid rgba(201,168,76,.25);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.08em;padding:4px 8px;cursor:pointer;transition:all .15s}
+.edit-btn:hover{border-color:var(--gold);color:var(--gold-light)}
+.modal-bg{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:100;align-items:center;justify-content:center}
+.modal-bg.active{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:4px;padding:28px;width:90%;max-width:560px;max-height:90vh;overflow-y:auto;position:relative}
+.modal-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:16px}
+.field{margin-bottom:12px}
+.field label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
+.field input,.field select{width:100%;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.85rem;outline:none}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field-row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.modal-actions{display:flex;gap:10px;margin-top:16px}
+.modal-actions .btn{flex:1}
+.err{color:var(--red);font-size:.78rem;padding:8px;display:none}
+.no-data{text-align:center;padding:40px;color:var(--muted);font-style:italic}
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:20px}
+.tab{padding:12px 26px;background:none;border:none;border-bottom:2px solid transparent;font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);cursor:pointer;transition:all .2s}
+.tab:hover{color:var(--gold-light)}
+.tab.active{color:var(--gold-light);border-bottom-color:var(--gold)}
+@media(max-width:520px){.tab{padding:12px 14px;font-size:.52rem;letter-spacing:.08em}}
+.hint{font-size:.68rem;color:var(--muted);margin-top:4px;min-height:1em}
+.hint.good{color:var(--green)}
+.hint.bad{color:var(--red)}
+.field input[readonly]{color:var(--muted);background:rgba(201,168,76,.06);cursor:default}
+.owned-by{font-size:.68rem;color:var(--muted)}
+
+/* ── Data tab ─────────────────────────────────────────────────────────── */
+.data-rangebar{background:linear-gradient(160deg,rgba(26,36,64,.6),rgba(17,24,39,.85));border:1px solid var(--border);border-radius:4px;padding:18px 22px;margin-bottom:22px}
+.data-range-label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin-bottom:12px}
+#data-range{width:100%;-webkit-appearance:none;appearance:none;height:4px;border-radius:3px;background:rgba(201,168,76,.25);outline:none}
+#data-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;background:var(--gold-light);cursor:pointer;border:2px solid var(--navy);box-shadow:0 0 6px rgba(201,168,76,.6)}
+#data-range::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--gold-light);cursor:pointer;border:2px solid var(--navy)}
+.data-range-ticks{display:flex;justify-content:space-between;margin-top:10px}
+.data-range-ticks span{font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);flex:1;text-align:center}
+.data-range-ticks span:first-child{text-align:left}
+.data-range-ticks span:last-child{text-align:right}
+.data-range-ticks span.on{color:var(--gold-light)}
+
+.data-meta{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:28px}
+@media(max-width:760px){.data-meta{grid-template-columns:repeat(2,1fr)}}
+.meta-card{background:linear-gradient(160deg,rgba(26,36,64,.88),rgba(17,24,39,.94));border:1px solid var(--border);border-radius:4px;padding:15px 14px;position:relative;overflow:hidden}
+.meta-card::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.6}
+.meta-card.accent{border-color:rgba(201,168,76,.5)}
+.meta-label{font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:7px;line-height:1.3}
+.meta-val{font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--gold-light);font-weight:700}
+
+.data-section{margin-bottom:30px}
+.data-section-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.data-section-title{font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+.chart-card{background:linear-gradient(160deg,rgba(26,36,64,.6),rgba(17,24,39,.9));border:1px solid var(--border);border-radius:4px;padding:20px 18px}
+.data-empty{text-align:center;color:var(--muted);font-style:italic;padding:40px 20px}
+
+.line-toggle,.pie-toggle{display:flex;align-items:center;gap:8px}
+.lt-btn{background:transparent;border:1px solid var(--border);border-radius:2px;padding:6px 11px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:.2s}
+.lt-btn:hover{color:var(--gold-light)}
+.lt-btn.active{background:rgba(201,168,76,.14);border-color:rgba(201,168,76,.5);color:var(--gold-light)}
+@media(max-width:620px){.line-toggle{width:100%}.lt-btn{flex:1;text-align:center}}
+
+.pie-toggle-opt{font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.pie-toggle-opt.active{color:var(--gold-light)}
+.switch{position:relative;display:inline-block;width:40px;height:20px}
+.switch input{opacity:0;width:0;height:0}
+.slider-track{position:absolute;cursor:pointer;inset:0;background:rgba(201,168,76,.2);border:1px solid var(--border);border-radius:20px;transition:.2s}
+.slider-track:before{content:'';position:absolute;height:14px;width:14px;left:2px;top:2px;background:var(--gold-light);border-radius:50%;transition:.2s}
+.switch input:checked+.slider-track:before{transform:translateX(20px)}
+
+.line-legend,.pie-legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;justify-content:center}
+.leg-item{display:inline-flex;align-items:center;gap:6px;font-size:.7rem;color:var(--muted)}
+.leg-dot{width:11px;height:11px;border-radius:2px;display:inline-block}
+.pie-legend .leg-item{min-width:150px}
+.pie-legend .leg-pct{color:var(--gold-light);font-family:'Playfair Display',serif;margin-left:auto}
+#line-svg,#pie-svg{width:100%;height:auto;display:block}
+.data-chart-flex{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.data-chart-flex .pie-side{flex:0 0 260px;max-width:100%}
+.data-chart-flex .legend-side{flex:1;min-width:200px}
+@media(max-width:620px){.data-chart-flex .pie-side{flex:1 1 100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div class="hdr-left">
+      <div class="hdr-hex">🏠</div>
+      <div>
+        <div class="hdr-title">Property Database</div>
+        <div class="hdr-sub">Ark Community · Property Transactions</div>
+      </div>
+    </div>
+    <a href="/citizen-portal" class="hdr-home">← Citizen Portal</a>
+  </header>
+
+  <div id="page-loading" class="loading">Verifying authorization…</div>
+  <div id="page-fail" style="display:none"></div>
+  <div id="page-content" style="display:none">
+    <div id="role-display"></div>
+
+    <div class="tabs">
+      <button class="tab active" id="tab-trans" onclick="switchTab('trans')">Transactions</button>
+      <button class="tab" id="tab-props" onclick="switchTab('props')">Properties</button>
+      <button class="tab" id="tab-data" onclick="switchTab('data')">Data</button>
+    </div>
+
+    <div id="view-trans">
+    <div class="stat-row" id="stats-bar"></div>
+    <div class="toolbar">
+      <div class="search-sort">
+        <input type="text" id="search-box" placeholder="Search address, name, Res#, use…" oninput="applyView()">
+        <select id="sort-select" onchange="applyView()">
+          <option value="transaction">Transaction #</option>
+          <option value="property">Property #</option>
+          <option value="address">Address</option>
+          <option value="date-desc">Date (Newest)</option>
+          <option value="date-asc">Date (Oldest)</option>
+          <option value="use">Use</option>
+          <option value="owner_id">Owner Res#</option>
+          <option value="sqft-desc">Sq Ft (Largest)</option>
+          <option value="amount-desc">Amount (Highest)</option>
+        </select>
+      </div>
+      <button class="btn btn-gold" id="btn-add" style="display:none" onclick="openModal()">+ New Transaction</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr>
+          <th onclick="sortCol('transaction')">Trans # <span class="arrow">▼</span></th>
+          <th onclick="sortCol('property')">Prop # <span class="arrow">▼</span></th>
+          <th onclick="sortCol('address')">Address <span class="arrow">▼</span></th>
+          <th onclick="sortCol('sqft')">Sq Ft <span class="arrow">▼</span></th>
+          <th onclick="sortCol('amount_k')">$ Amt (K) <span class="arrow">▼</span></th>
+          <th onclick="sortCol('date')">Date <span class="arrow">▼</span></th>
+          <th onclick="sortCol('owner_id')">Owner <span class="arrow">▼</span></th>
+          <th onclick="sortCol('use')">Use <span class="arrow">▼</span></th>
+          <th>Tax</th>
+          <th id="th-actions" style="display:none"></th>
+        </tr></thead>
+        <tbody id="prop-tbody"></tbody>
+      </table>
+    </div>
+    <div id="no-results" class="no-data" style="display:none">No matching properties found.</div>
+    </div><!-- /view-trans -->
+
+    <div id="view-props" style="display:none">
+      <div class="stat-row" id="reg-stats"></div>
+      <div class="toolbar">
+        <div class="search-sort">
+          <input type="text" id="reg-search" placeholder="Search property #, address, owner…" oninput="renderRegistry()">
+          <select id="reg-sort" onchange="renderRegistry()">
+            <option value="property">Property #</option>
+            <option value="address">Address</option>
+            <option value="sqft-desc">Sq Ft (Largest)</option>
+            <option value="owner">Owner Res#</option>
+          </select>
+        </div>
+        <button class="btn btn-gold" id="btn-add-prop" style="display:none" onclick="openPropModal()">+ Add Property</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr>
+            <th>Prop #</th><th>Address</th><th>Sq Ft</th><th>Current Owner</th><th>Transactions</th>
+            <th id="th-prop-actions" style="display:none"></th>
+          </tr></thead>
+          <tbody id="reg-tbody"></tbody>
+        </table>
+      </div>
+      <div id="reg-no-results" class="no-data" style="display:none">No properties on the registry yet.</div>
+    </div><!-- /view-props -->
+
+    <div id="view-data" style="display:none">
+      <!-- Date range slider governs the whole tab -->
+      <div class="data-rangebar">
+        <label class="data-range-label">Date range</label>
+        <input type="range" id="data-range" min="0" max="3" step="1" value="3" oninput="onRangeSlide()">
+        <div class="data-range-ticks">
+          <span>3 Months</span><span>1 Year</span><span>5 Years</span><span class="on">All Time</span>
+        </div>
+      </div>
+
+      <!-- Metadata cards -->
+      <div class="data-meta" id="data-meta">
+        <div class="meta-card"><div class="meta-label">Avg Transaction</div><div class="meta-val" id="m-avg-amt">—</div></div>
+        <div class="meta-card"><div class="meta-label">Avg Sq Ft / Transaction</div><div class="meta-val" id="m-avg-sqft">—</div></div>
+        <div class="meta-card"><div class="meta-label">Avg $ / Sq Ft</div><div class="meta-val" id="m-avg-psf">—</div></div>
+        <div class="meta-card accent"><div class="meta-label">Total Ark Value</div><div class="meta-val" id="m-total">—</div></div>
+        <div class="meta-card"><div class="meta-label">Transactions</div><div class="meta-val" id="m-count">—</div></div>
+      </div>
+
+      <!-- Line chart -->
+      <div class="data-section">
+        <div class="data-section-head">
+          <div class="data-section-title">Trends Over Time</div>
+          <div class="line-toggle" id="line-toggle">
+            <button class="lt-btn active" data-metric="psf" onclick="setLineMetric('psf')">Avg $ / Sq Ft</button>
+            <button class="lt-btn" data-metric="value" onclick="setLineMetric('value')">Total Ark Value</button>
+            <button class="lt-btn" data-metric="count" onclick="setLineMetric('count')"># Properties by Category</button>
+          </div>
+        </div>
+        <div class="chart-card" id="line-wrap"><div class="data-empty">Loading…</div></div>
+      </div>
+
+      <!-- Pie chart -->
+      <div class="data-section">
+        <div class="data-section-head">
+          <div class="data-section-title">Use-Case Breakdown</div>
+          <div class="pie-toggle">
+            <span class="pie-toggle-opt" id="pie-lbl-value">By Value</span>
+            <label class="switch">
+              <input type="checkbox" id="pie-mode" onchange="renderPie()">
+              <span class="slider-track"></span>
+            </label>
+            <span class="pie-toggle-opt active" id="pie-lbl-sqft">By Sq Ft</span>
+          </div>
+        </div>
+        <div class="chart-card" id="pie-wrap"><div class="data-empty">Loading…</div></div>
+      </div>
+    </div><!-- /view-data -->
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-bg" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">Add Property Transaction</div>
+    <input type="hidden" id="m-row">
+    <div class="field-row">
+      <div class="field">
+        <label>Transaction #</label>
+        <input type="text" id="m-trans" readonly>
+        <div class="hint">Assigned in sequence</div>
+      </div>
+      <div class="field">
+        <label>Property #</label>
+        <input type="text" id="m-prop" placeholder="e.g. P10" oninput="onPropTyped()">
+        <div class="hint" id="m-prop-hint"></div>
+      </div>
+    </div>
+    <div class="field">
+      <label>Address</label>
+      <input type="text" id="m-addr" placeholder="e.g. 10 Sunny Lane">
+    </div>
+    <div class="field-row3">
+      <div class="field"><label>Square Feet</label><input type="number" id="m-sqft" min="0"></div>
+      <div class="field"><label>$ Amount (K)</label><input type="number" id="m-amt" min="0" step="0.1"></div>
+      <div class="field"><label>Date</label><input type="date" id="m-date"></div>
+    </div>
+    <div class="field-row3">
+      <div class="field"><label>Buyer Res# <span style="color:var(--muted);font-weight:400">(new owner)</span></label><input type="number" id="m-owner" min="1" oninput="onBuyerTyped()"><div class="hint" id="m-owner-hint"></div></div>
+      <div class="field"><label>First Name</label><input type="text" id="m-fname"></div>
+      <div class="field"><label>Last Name</label><input type="text" id="m-lname"></div>
+    </div>
+    <div class="field">
+      <label>Seller Res# <span style="color:var(--muted);font-weight:400">(leave blank for new construction)</span></label>
+      <input type="number" id="m-seller" min="1" oninput="onSellerTyped()">
+      <div class="hint" id="m-seller-hint"></div>
+    </div>
+    <div class="field">
+      <label>Used For</label>
+      <select id="m-use">
+        <option value="">— Select —</option>
+        <option value="Res">Residential</option>
+        <option value="Com">Commercial</option>
+        <option value="Indus">Industrial</option>
+        <option value="Church">Church</option>
+        <option value="School">School</option>
+        <option value="Public">Public</option>
+        <option value="Charity">Charity</option>
+        <option value="Gov">Government</option>
+      </select>
+    </div>
+    <div class="err" id="modal-err"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-gold" onclick="saveRecord()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="prop-modal-bg" onclick="if(event.target===this)closePropModal()">
+  <div class="modal">
+    <div class="modal-title" id="prop-modal-title">Add Property</div>
+    <input type="hidden" id="pm-id">
+    <div style="font-size:.76rem;color:var(--muted);line-height:1.6;margin-bottom:14px">
+      Property numbers are yours to choose and need not run in order. Once a lot is on the registry,
+      typing its number into a transaction fills in the square footage and address.
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Property #</label><input type="text" id="pm-num" placeholder="e.g. P23"></div>
+      <div class="field"><label>Square Feet</label><input type="number" id="pm-sqft" min="0"></div>
+    </div>
+    <div class="field">
+      <label>Address</label>
+      <input type="text" id="pm-addr" placeholder="e.g. 10 Sunny Lane">
+    </div>
+    <div class="field">
+      <label>Current Owner Res# <span style="color:var(--muted);font-weight:400">(set by transactions)</span></label>
+      <input type="number" id="pm-owner" min="0" readonly>
+      <div class="hint" id="pm-owner-hint">Ownership is determined by the latest transaction. Record a sale on the Transactions tab to change it.</div>
+    </div>
+    <div class="err" id="prop-modal-err"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closePropModal()">Cancel</button>
+      <button class="btn btn-gold" onclick="savePropRecord()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var _sess = null;
+try { _sess = JSON.parse(ArkSession.getItem('ark_portal_session')); } catch(e){}
+var _urlP = new URLSearchParams(window.location.search);
+var RES_ID = _sess ? String(_sess.resId) : _urlP.get('resId');
+var PW = _sess ? _sess.password : _urlP.get('pw');
+var CAN_EDIT = false;
+var PROPS = [];
+var REGISTRY = [];
+var SORT_COL = 'transaction';
+var SORT_DIR = 1; // 1=asc, -1=desc
+
+async function init() {
+  if (!RES_ID || !PW) { showFail('Missing credentials. Please access from the Citizen Portal.'); return; }
+  try {
+    var r = await fetch('/api/property/auth-check', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(RES_ID), password: PW})
+    });
+    var d = await r.json();
+    document.getElementById('page-loading').style.display='none';
+    if (!d.authorized) { showFail(d.error || 'Not authorized.'); return; }
+    CAN_EDIT = d.can_edit;
+    document.getElementById('page-content').style.display='';
+    var rc = d.role.toLowerCase().replace(/\s+/g,'');
+    document.getElementById('role-display').innerHTML =
+      '<span class="role-badge '+rc+'">'+esc(d.role)+' Access</span>' +
+      (CAN_EDIT ? ' <span style="font-size:.7rem;color:var(--muted);font-style:italic">— Full read/write access</span>'
+                : ' <span style="font-size:.7rem;color:var(--muted);font-style:italic">— Read-only access</span>');
+    if (CAN_EDIT) {
+      document.getElementById('btn-add').style.display='';
+      document.getElementById('th-actions').style.display='';
+      document.getElementById('btn-add-prop').style.display='';
+      document.getElementById('th-prop-actions').style.display='';
+    }
+    loadProps();
+    loadRegistry();
+  } catch(e) { showFail('Connection error.'); }
+}
+
+function showFail(msg) {
+  document.getElementById('page-loading').style.display='none';
+  var el = document.getElementById('page-fail'); el.style.display='';
+  el.innerHTML = '<div class="auth-fail"><h3>Access Denied</h3><p>'+esc(msg)+'</p><a href="/citizen-portal" class="btn btn-ghost" style="display:inline-block;margin-top:16px">← Citizen Portal</a></div>';
+}
+
+async function loadProps() {
+  try {
+    var r = await fetch('/api/property/list', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(RES_ID), password: PW})
+    });
+    var d = await r.json();
+    PROPS = (d.properties || []).filter(function(p) { return p.address || p.sqft; });
+    applyView();
+  } catch(e) {
+    document.getElementById('prop-tbody').innerHTML = '<tr><td colspan="10" class="no-data">Failed to load.</td></tr>';
+  }
+}
+
+function applyView() {
+  var q = (document.getElementById('search-box').value || '').trim().toLowerCase();
+  var sortVal = document.getElementById('sort-select').value;
+  var filtered = PROPS;
+  if (q) {
+    filtered = PROPS.filter(function(p) {
+      return (p.address||'').toLowerCase().indexOf(q) >= 0 ||
+             (p.owner_name||'').toLowerCase().indexOf(q) >= 0 ||
+             (p.use||'').toLowerCase().indexOf(q) >= 0 ||
+             String(p.owner_id||'').indexOf(q) >= 0 ||
+             (p.transaction||'').toLowerCase().indexOf(q) >= 0 ||
+             (p.property||'').toLowerCase().indexOf(q) >= 0 ||
+             String(p.sqft||'').indexOf(q) >= 0;
+    });
+  }
+  filtered = filtered.slice().sort(function(a, b) {
+    switch(sortVal) {
+      case 'transaction': return natSort(a.transaction, b.transaction);
+      case 'property': return natSort(a.property, b.property);
+      case 'address': return (a.address||'').localeCompare(b.address||'');
+      case 'date-desc': return (b.date||'').localeCompare(a.date||'');
+      case 'date-asc': return (a.date||'').localeCompare(b.date||'');
+      case 'use': return (a.use||'').localeCompare(b.use||'');
+      case 'owner_id': return (a.owner_id||0) - (b.owner_id||0);
+      case 'sqft-desc': return (b.sqft||0) - (a.sqft||0);
+      case 'amount-desc': return (b.amount_k||0) - (a.amount_k||0);
+      default: return 0;
+    }
+  });
+  renderStats();
+  renderTable(filtered);
+}
+
+function sortCol(col) {
+  var sel = document.getElementById('sort-select');
+  var map = {transaction:'transaction',property:'property',address:'address',date:'date-desc',
+             owner_id:'owner_id',use:'use',sqft:'sqft-desc',amount_k:'amount-desc'};
+  var v = map[col] || col;
+  // Toggle asc/desc for date, sqft, amount
+  if (sel.value === v && v.indexOf('-desc') > -1) {
+    sel.value = v.replace('-desc','-asc');
+  } else if (sel.value === v.replace('-desc','-asc')) {
+    sel.value = v;
+  } else {
+    sel.value = v;
+  }
+  applyView();
+}
+
+function natSort(a, b) {
+  var na = parseInt((a||'').replace(/\D/g,'')) || 0;
+  var nb = parseInt((b||'').replace(/\D/g,'')) || 0;
+  return na - nb;
+}
+
+function renderStats() {
+  var totalSqft = 0, totalValue = 0, uses = {};
+  PROPS.forEach(function(p) {
+    totalSqft += p.sqft || 0;
+    totalValue += p.amount_k || 0;
+    if (p.use) uses[p.use] = (uses[p.use]||0) + 1;
+  });
+  document.getElementById('stats-bar').innerHTML =
+    '<div class="stat-pill">Properties<strong>'+PROPS.length+'</strong></div>' +
+    '<div class="stat-pill">Total Sq Ft<strong>'+totalSqft.toLocaleString()+'</strong></div>' +
+    '<div class="stat-pill">Total Value<strong>$'+totalValue.toLocaleString()+'K</strong></div>' +
+    '<div class="stat-pill">Uses<strong>'+Object.keys(uses).length+' types</strong></div>';
+}
+
+function useClass(u) {
+  var l = (u||'').toLowerCase();
+  if (l==='res') return 'use-res';
+  if (l==='com') return 'use-com';
+  if (l==='indus') return 'use-indus';
+  return 'use-other';
+}
+
+function fmtDate(d) {
+  if (!d) return '—';
+  var parts = d.split('-');
+  if (parts.length === 3) return parts[1]+'/'+parts[2]+'/'+parts[0];
+  return d;
+}
+
+function renderTable(list) {
+  document.getElementById('no-results').style.display = list.length ? 'none' : '';
+  if (!list.length) { document.getElementById('prop-tbody').innerHTML = ''; return; }
+  var html = '';
+  list.forEach(function(p) {
+    html += '<tr>';
+    html += '<td style="font-family:\'Josefin Sans\',sans-serif;font-size:.65rem;letter-spacing:.1em;color:var(--muted)">'+esc(p.transaction)+'</td>';
+    html += '<td style="font-family:\'Josefin Sans\',sans-serif;font-size:.65rem;letter-spacing:.1em;color:var(--gold-light)">'+esc(p.property)+'</td>';
+    html += '<td>'+esc(p.address)+'</td>';
+    html += '<td class="amt" style="color:var(--cream)">'+(p.sqft ? p.sqft.toLocaleString() : '—')+'</td>';
+    html += '<td class="amt" style="color:var(--green)">'+(p.amount_k != null ? '$'+p.amount_k.toLocaleString()+'K' : '—')+'</td>';
+    html += '<td style="font-size:.75rem;color:var(--muted)">'+fmtDate(p.date)+'</td>';
+    html += '<td>'+(p.owner_id ? '<span style="color:var(--gold-light)">Res#'+p.owner_id+'</span>' : '—');
+    if (p.owner_name) html += '<br><span style="font-size:.68rem;color:var(--muted)">'+esc(p.owner_name)+'</span>';
+    html += '</td>';
+    html += '<td><span class="use-badge '+useClass(p.use)+'">'+esc(p.use||'—')+'</span></td>';
+    html += '<td style="font-size:.75rem;color:var(--muted)">'+(p.prop_tax != null ? '$'+p.prop_tax.toLocaleString() : '—')+'</td>';
+    if (CAN_EDIT) {
+      html += '<td><button class="edit-btn" onclick="openEditModal('+JSON.stringify(p).replace(/"/g,'&quot;')+')">Edit</button></td>';
+    }
+    html += '</tr>';
+  });
+  document.getElementById('prop-tbody').innerHTML = html;
+}
+
+function openModal(prefill) {
+  document.getElementById('modal-title').textContent = prefill ? 'Edit Transaction' : 'Add Property Transaction';
+  document.getElementById('m-row').value = prefill ? (prefill.row||'') : '';
+  document.getElementById('m-prop').value = prefill ? (prefill.property||'') : '';
+  var pHint = document.getElementById('m-prop-hint');
+  pHint.className = 'hint'; pHint.textContent = '';
+  if (prefill) {
+    document.getElementById('m-trans').value = prefill.transaction || '';
+  } else {
+    fetchNextTrans();   // transaction numbers are always sequential, set by the server
+  }
+  document.getElementById('m-addr').value = prefill ? (prefill.address||'') : '';
+  document.getElementById('m-sqft').value = prefill ? (prefill.sqft||'') : '';
+  document.getElementById('m-amt').value = prefill ? (prefill.amount_k||'') : '';
+  document.getElementById('m-date').value = prefill ? (prefill.date||'') : new Date().toISOString().slice(0,10);
+  document.getElementById('m-owner').value = prefill ? (prefill.owner_id||'') : '';
+  document.getElementById('m-fname').value = prefill ? (prefill.owner_name||'').split(' ')[0]||'' : '';
+  document.getElementById('m-lname').value = prefill ? (prefill.owner_name||'').split(' ').slice(1).join(' ')||'' : '';
+  document.getElementById('m-seller').value = prefill && prefill.seller_id ? prefill.seller_id : '';
+  var oh=document.getElementById('m-owner-hint'); oh.className='hint'; oh.textContent='';
+  var sh=document.getElementById('m-seller-hint'); sh.className='hint'; sh.textContent='';
+  document.getElementById('m-use').value = prefill ? (prefill.use||'') : '';
+  document.getElementById('modal-err').style.display='none';
+  document.getElementById('modal-bg').classList.add('active');
+  if (prefill && prefill.owner_id) onBuyerTyped();
+  if (prefill && prefill.seller_id) onSellerTyped();
+}
+
+function openEditModal(p) { openModal(p); }
+function closeModal() { document.getElementById('modal-bg').classList.remove('active'); }
+
+/* ── Tabs ──────────────────────────────────────────────────────────────── */
+function switchTab(which) {
+  var views = {trans:'view-trans', props:'view-props', data:'view-data'};
+  var tabs  = {trans:'tab-trans',  props:'tab-props',  data:'tab-data'};
+  Object.keys(views).forEach(function(k){
+    document.getElementById(views[k]).style.display = (k===which) ? '' : 'none';
+    document.getElementById(tabs[k]).classList.toggle('active', k===which);
+  });
+  if (which === 'data' && !DATA_LOADED) loadData();
+}
+
+/* ── Data tab ──────────────────────────────────────────────────────────── */
+var DATA_LOADED = false;
+var DATA = null;
+var LINE_METRIC = 'psf';
+var RANGE_KEYS = ['3m','1y','5y','all'];
+var USE_COLORS = ['#e2c87a','#6fcf97','#7aa2e2','#e0a0c8','#c9a84c','#9be0d0','#d8b088','#b0a0e0','#e08080'];
+
+function onRangeSlide() {
+  var idx = parseInt(document.getElementById('data-range').value, 10);
+  var ticks = document.querySelectorAll('.data-range-ticks span');
+  ticks.forEach(function(t,i){ t.classList.toggle('on', i===idx); });
+  loadData();
+}
+
+async function loadData() {
+  var idx = parseInt(document.getElementById('data-range').value, 10);
+  var rng = RANGE_KEYS[idx];
+  document.getElementById('line-wrap').innerHTML = '<div class="data-empty">Loading…</div>';
+  document.getElementById('pie-wrap').innerHTML = '<div class="data-empty">Loading…</div>';
+  try {
+    var r = await fetch('/api/property/analytics', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(RES_ID), password: PW, range: rng})
+    });
+    DATA = await r.json();
+    if (DATA.error) throw new Error(DATA.error);
+    DATA_LOADED = true;
+    renderMeta();
+    renderLine();
+    renderPie();
+  } catch(e) {
+    document.getElementById('line-wrap').innerHTML = '<div class="data-empty">Failed to load data.</div>';
+    document.getElementById('pie-wrap').innerHTML = '';
+  }
+}
+
+function fmtUsd(n){ return '$' + Math.round(n).toLocaleString('en-US'); }
+function fmtUsd2(n){ return '$' + n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+function renderMeta() {
+  var m = DATA.meta;
+  document.getElementById('m-avg-amt').textContent  = m.count ? fmtUsd(m.avgAmount) : '—';
+  document.getElementById('m-avg-sqft').textContent = m.count ? Math.round(m.avgSqft).toLocaleString() : '—';
+  document.getElementById('m-avg-psf').textContent  = m.count ? fmtUsd2(m.avgPricePerSqft) : '—';
+  document.getElementById('m-total').textContent    = m.count ? fmtUsd(m.totalValue) : '—';
+  document.getElementById('m-count').textContent    = m.count;
+}
+
+function setLineMetric(metric) {
+  LINE_METRIC = metric;
+  document.querySelectorAll('.lt-btn').forEach(function(b){
+    b.classList.toggle('active', b.getAttribute('data-metric')===metric);
+  });
+  renderLine();
+}
+
+function niceMonthLabel(ym) {
+  var parts = ym.split('-'); var mo = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return mo[parseInt(parts[1],10)-1] + " '" + parts[0].slice(2);
+}
+
+function renderLine() {
+  var wrap = document.getElementById('line-wrap');
+  if (!DATA || !DATA.line || !DATA.line.months.length) {
+    wrap.innerHTML = '<div class="data-empty">No transactions in this date range.</div>';
+    return;
+  }
+  var line = DATA.line, months = line.months, series = line.series;
+  var W=900, H=320, padL=64, padR=20, padT=16, padB=52;
+  var iw=W-padL-padR, ih=H-padT-padB;
+  var n = months.length;
+  var x = function(i){ return padL + (n===1 ? iw/2 : iw*i/(n-1)); };
+
+  // Build the set of line-series depending on the chosen metric
+  var lines = [], legend = [];
+  if (LINE_METRIC === 'psf') {
+    lines.push({name:'Avg $ / Sq Ft', color:USE_COLORS[0], vals: series.map(function(s){return s.avgPricePerSqft;}), fmt:fmtUsd2});
+  } else if (LINE_METRIC === 'value') {
+    lines.push({name:'Total Ark Value', color:USE_COLORS[0], vals: series.map(function(s){return s.totalValue;}), fmt:fmtUsd});
+  } else { // count per category
+    line.uses.forEach(function(u,i){
+      lines.push({name:u, color:USE_COLORS[i % USE_COLORS.length],
+                  vals: series.map(function(s){return s.byUse[u]||0;}), fmt:function(v){return v;}});
+    });
+  }
+  var maxV = 0;
+  lines.forEach(function(L){ L.vals.forEach(function(v){ if(v>maxV) maxV=v; }); });
+  if (maxV<=0) maxV = 1;
+  var y = function(v){ return padT + ih - ih*(v/maxV); };
+
+  var svg = '<svg id="line-svg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">';
+  for (var g=0; g<=4; g++){
+    var gy = padT + ih*g/4, gv = maxV*(1-g/4);
+    svg += '<line x1="'+padL+'" y1="'+gy+'" x2="'+(W-padR)+'" y2="'+gy+'" stroke="rgba(201,168,76,.10)"/>';
+    var lbl = (LINE_METRIC==='count') ? Math.round(gv) : (LINE_METRIC==='value' ? fmtUsd(gv) : fmtUsd2(gv));
+    svg += '<text x="'+(padL-8)+'" y="'+(gy+4)+'" text-anchor="end" font-family="Josefin Sans,sans-serif" font-size="10" fill="#6b7a9c">'+lbl+'</text>';
+  }
+  lines.forEach(function(L){
+    var path='';
+    L.vals.forEach(function(v,i){ path += (i?' L':'M')+x(i)+' '+y(v); });
+    svg += '<path d="'+path+'" fill="none" stroke="'+L.color+'" stroke-width="2.5"/>';
+    L.vals.forEach(function(v,i){ svg += '<circle cx="'+x(i)+'" cy="'+y(v)+'" r="2.5" fill="'+L.color+'"><title>'+niceMonthLabel(months[i])+': '+L.fmt(v)+'</title></circle>'; });
+  });
+  var step = Math.ceil(n/8);
+  months.forEach(function(m,i){
+    if (i%step!==0 && i!==n-1) return;
+    svg += '<text x="'+x(i)+'" y="'+(H-padB+20)+'" text-anchor="middle" font-family="Josefin Sans,sans-serif" font-size="9" fill="#6b7a9c">'+niceMonthLabel(m)+'</text>';
+  });
+  svg += '</svg>';
+  lines.forEach(function(L){ legend.push('<span class="leg-item"><span class="leg-dot" style="background:'+L.color+'"></span>'+esc(L.name)+'</span>'); });
+  wrap.innerHTML = svg + '<div class="line-legend">'+legend.join('')+'</div>';
+}
+
+function renderPie() {
+  var wrap = document.getElementById('pie-wrap');
+  var bySqft = document.getElementById('pie-mode').checked;
+  document.getElementById('pie-lbl-value').classList.toggle('active', !bySqft);
+  document.getElementById('pie-lbl-sqft').classList.toggle('active', bySqft);
+  if (!DATA || !DATA.pie || !DATA.pie.length) {
+    wrap.innerHTML = '<div class="data-empty">No transactions in this date range.</div>';
+    return;
+  }
+  var key = bySqft ? 'sqft' : 'value';
+  var data = DATA.pie.map(function(p){ return {use:p.use, val:p[key], count:p.count}; })
+                     .filter(function(d){ return d.val>0; })
+                     .sort(function(a,b){ return b.val-a.val; });
+  var total = data.reduce(function(s,d){ return s+d.val; }, 0);
+  if (total<=0){ wrap.innerHTML = '<div class="data-empty">No data for this metric.</div>'; return; }
+
+  var cx=130, cy=130, rad=118;
+  var svg = '<svg id="pie-svg" viewBox="0 0 260 260" xmlns="http://www.w3.org/2000/svg">';
+  var ang = -Math.PI/2; // start at top
+  var legend = '';
+  data.forEach(function(d,i){
+    var frac = d.val/total, a2 = ang + frac*2*Math.PI;
+    var color = USE_COLORS[i % USE_COLORS.length];
+    if (frac >= 0.9999) {
+      svg += '<circle cx="'+cx+'" cy="'+cy+'" r="'+rad+'" fill="'+color+'"/>';
+    } else {
+      var x1=cx+rad*Math.cos(ang), y1=cy+rad*Math.sin(ang);
+      var x2=cx+rad*Math.cos(a2),  y2=cy+rad*Math.sin(a2);
+      var large = frac>0.5 ? 1 : 0;
+      svg += '<path d="M'+cx+' '+cy+' L'+x1.toFixed(2)+' '+y1.toFixed(2)+' A'+rad+' '+rad+' 0 '+large+' 1 '+x2.toFixed(2)+' '+y2.toFixed(2)+' Z" fill="'+color+'" stroke="#0a0e1a" stroke-width="1.5"><title>'+esc(d.use)+': '+(frac*100).toFixed(1)+'%</title></path>';
+    }
+    ang = a2;
+    var amt = bySqft ? (Math.round(d.val).toLocaleString()+' sqft') : fmtUsd(d.val);
+    legend += '<span class="leg-item"><span class="leg-dot" style="background:'+color+'"></span>'+esc(d.use)+' <span style="color:var(--muted)">('+amt+')</span><span class="leg-pct">'+(frac*100).toFixed(1)+'%</span></span>';
+  });
+  svg += '</svg>';
+  wrap.innerHTML = '<div class="data-chart-flex"><div class="pie-side">'+svg+'</div><div class="legend-side"><div class="pie-legend">'+legend+'</div></div></div>';
+}
+
+/* ── Property registry ─────────────────────────────────────────────────── */
+async function loadRegistry() {
+  try {
+    var r = await fetch('/api/property/properties', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(RES_ID), password: PW})
+    });
+    var d = await r.json();
+    REGISTRY = d.properties || [];
+    renderRegistry();
+  } catch(e) {
+    document.getElementById('reg-tbody').innerHTML = '<tr><td colspan="6" class="no-data">Failed to load.</td></tr>';
+  }
+}
+
+function renderRegistry() {
+  var q = (document.getElementById('reg-search').value || '').trim().toLowerCase();
+  var sortVal = document.getElementById('reg-sort').value;
+  var list = REGISTRY;
+  if (q) {
+    list = REGISTRY.filter(function(p) {
+      return (p.property_num||'').toLowerCase().indexOf(q) >= 0 ||
+             (p.address||'').toLowerCase().indexOf(q) >= 0 ||
+             (p.owner_name||'').toLowerCase().indexOf(q) >= 0 ||
+             String(p.owner_res||'').indexOf(q) >= 0;
+    });
+  }
+  list = list.slice().sort(function(a, b) {
+    switch(sortVal) {
+      case 'address': return (a.address||'').localeCompare(b.address||'');
+      case 'sqft-desc': return (b.sqft||0) - (a.sqft||0);
+      case 'owner': return (a.owner_res||0) - (b.owner_res||0);
+      default: return natSort(a.property_num, b.property_num);
+    }
+  });
+
+  var totalSqft = 0, owned = 0;
+  REGISTRY.forEach(function(p) { totalSqft += p.sqft || 0; if (p.owner_res) owned++; });
+  document.getElementById('reg-stats').innerHTML =
+    '<div class="stat-pill">Properties<strong>'+REGISTRY.length+'</strong></div>' +
+    '<div class="stat-pill">Total Sq Ft<strong>'+totalSqft.toLocaleString()+'</strong></div>' +
+    '<div class="stat-pill">Owned<strong>'+owned+'</strong></div>' +
+    '<div class="stat-pill">Unassigned<strong>'+(REGISTRY.length-owned)+'</strong></div>';
+
+  document.getElementById('reg-no-results').style.display = list.length ? 'none' : '';
+  var html = '';
+  list.forEach(function(p) {
+    html += '<tr>';
+    html += '<td style="font-family:\'Josefin Sans\',sans-serif;font-size:.65rem;letter-spacing:.1em;color:var(--gold-light)">'+esc(p.property_num)+'</td>';
+    html += '<td>'+(esc(p.address)||'—')+'</td>';
+    html += '<td class="amt">'+(p.sqft ? p.sqft.toLocaleString() : '—')+'</td>';
+    html += '<td>'+(p.owner_res ? '<span style="color:var(--gold-light)">Res#'+p.owner_res+'</span>' : '<span style="color:var(--muted)">Unassigned</span>');
+    if (p.owner_name) html += '<br><span class="owned-by">'+esc(p.owner_name)+'</span>';
+    html += '</td>';
+    html += '<td style="font-size:.75rem;color:var(--muted)">'+(p.transactions||0)+'</td>';
+    if (CAN_EDIT) html += '<td><button class="edit-btn" onclick="openPropModal('+JSON.stringify(p).replace(/"/g,'&quot;')+')">Edit</button></td>';
+    html += '</tr>';
+  });
+  document.getElementById('reg-tbody').innerHTML = html;
+}
+
+function openPropModal(p) {
+  document.getElementById('prop-modal-title').textContent = p ? 'Edit Property' : 'Add Property';
+  document.getElementById('pm-id').value = p ? p.id : '';
+  document.getElementById('pm-num').value = p ? (p.property_num||'') : '';
+  document.getElementById('pm-sqft').value = p ? (p.sqft||'') : '';
+  document.getElementById('pm-addr').value = p ? (p.address||'') : '';
+  document.getElementById('pm-owner').value = p && p.owner_res ? p.owner_res : '';
+  var hint = document.getElementById('pm-owner-hint');
+  hint.className = 'hint'; hint.textContent = '';
+  document.getElementById('prop-modal-err').style.display = 'none';
+  document.getElementById('prop-modal-bg').classList.add('active');
+  if (p && p.owner_res) lookupOwner();
+}
+
+function closePropModal() { document.getElementById('prop-modal-bg').classList.remove('active'); }
+
+async function lookupOwner() {
+  var id = document.getElementById('pm-owner').value.trim();
+  var hint = document.getElementById('pm-owner-hint');
+  if (!id) { hint.className='hint'; hint.textContent=''; return; }
+  try {
+    var r = await fetch('/api/property/resident-lookup/'+encodeURIComponent(id));
+    var d = await r.json();
+    if (!r.ok) throw new Error();
+    hint.className='hint good'; hint.textContent = d.name;
+  } catch(e) { hint.className='hint bad'; hint.textContent='No resident with that number.'; }
+}
+
+async function savePropRecord() {
+  var errEl = document.getElementById('prop-modal-err');
+  errEl.style.display = 'none';
+  var num = document.getElementById('pm-num').value.trim();
+  if (!num) { errEl.textContent='Property # is required'; errEl.style.display=''; return; }
+  try {
+    var r = await fetch('/api/property/property-save', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(RES_ID), password: PW, property: {
+        id: document.getElementById('pm-id').value || null,
+        property_num: num,
+        sqft: document.getElementById('pm-sqft').value || 0,
+        address: document.getElementById('pm-addr').value.trim(),
+        owner_res: document.getElementById('pm-owner').value || 0
+      }})
+    });
+    var d = await r.json();
+    if (d.error) { errEl.textContent=d.error; errEl.style.display=''; return; }
+    closePropModal();
+    loadRegistry();
+  } catch(e) { errEl.textContent='Connection error'; errEl.style.display=''; }
+}
+
+/* ── Autofill: typing a property # pulls that lot from the registry ──────── */
+var _propTimer = null;
+function onPropTyped() {
+  clearTimeout(_propTimer);
+  _propTimer = setTimeout(fillFromProperty, 300);
+}
+
+async function fillFromProperty() {
+  var num = document.getElementById('m-prop').value.trim();
+  var hint = document.getElementById('m-prop-hint');
+  if (!num) { hint.className='hint'; hint.textContent=''; return; }
+  try {
+    var r = await fetch('/api/property/lookup', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(RES_ID), password: PW, property_num: num})
+    });
+    var d = await r.json();
+    if (!d.found) {
+      hint.className='hint';
+      hint.textContent='Not on the registry — it will be added when you save.';
+      return;
+    }
+    var p = d.property;
+    document.getElementById('m-addr').value = p.address || '';
+    document.getElementById('m-sqft').value = p.sqft || '';
+    if (!document.getElementById('m-owner').value && p.owner_res) {
+      document.getElementById('m-owner').value = p.owner_res;
+    }
+    hint.className='hint good';
+    hint.textContent = 'Filled in from '+p.property_num + (p.owner_name ? ' — owned by '+p.owner_name : '');
+  } catch(e) { hint.className='hint bad'; hint.textContent='Lookup failed.'; }
+}
+
+async function fetchNextTrans() {
+  var el = document.getElementById('m-trans');
+  el.value = 'assigning…';
+  try {
+    var r = await fetch('/api/property/next-transaction', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(RES_ID), password: PW})
+    });
+    var d = await r.json();
+    el.value = d.transaction || '';
+  } catch(e) { el.value = ''; }
+}
+
+async function saveRecord() {
+  var errEl = document.getElementById('modal-err');
+  errEl.style.display='none';
+  var addr = document.getElementById('m-addr').value.trim();
+  if (!addr) { errEl.textContent='Address is required'; errEl.style.display=''; return; }
+  var prop = {
+    row: document.getElementById('m-row').value || null,
+    transaction: document.getElementById('m-trans').value.trim(),
+    property_num: document.getElementById('m-prop').value.trim(),
+    address: addr,
+    sqft: document.getElementById('m-sqft').value || null,
+    amount_k: document.getElementById('m-amt').value || null,
+    date: document.getElementById('m-date').value || null,
+    owner_id: document.getElementById('m-owner').value || null,
+    seller_id: document.getElementById('m-seller').value || null,
+    first_name: document.getElementById('m-fname').value.trim(),
+    last_name: document.getElementById('m-lname').value.trim(),
+    use: document.getElementById('m-use').value
+  };
+  try {
+    var r = await fetch('/api/property/save', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(RES_ID), password: PW, property: prop})
+    });
+    var d = await r.json();
+    if (d.error) { errEl.textContent=d.error; errEl.style.display=''; return; }
+    closeModal();
+    loadProps();
+    loadRegistry();   // a sale changes the lot's current owner
+    DATA_LOADED = false;   // metrics/charts may have changed
+  } catch(e) { errEl.textContent='Connection error'; errEl.style.display=''; }
+}
+
+function esc(s) { if (!s) return ''; var d=document.createElement('div'); d.textContent=String(s); return d.innerHTML; }
+
+/* Buyer / Seller name confirmation as you type */
+async function _lookupRes(id, hintEl) {
+  if (!id) { hintEl.className='hint'; hintEl.textContent=''; return; }
+  try {
+    var r = await fetch('/api/property/resident-lookup/'+encodeURIComponent(id));
+    var d = await r.json();
+    if (!r.ok) throw new Error();
+    hintEl.className='hint good'; hintEl.textContent = d.name;
+  } catch(e) { hintEl.className='hint bad'; hintEl.textContent='No resident with that number.'; }
+}
+var _buyerT=null,_sellerT=null;
+function onBuyerTyped(){ clearTimeout(_buyerT); _buyerT=setTimeout(function(){ _lookupRes(document.getElementById('m-owner').value.trim(), document.getElementById('m-owner-hint')); },300); }
+function onSellerTyped(){ clearTimeout(_sellerT); _sellerT=setTimeout(function(){ _lookupRes(document.getElementById('m-seller').value.trim(), document.getElementById('m-seller-hint')); },300); }
+init();
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

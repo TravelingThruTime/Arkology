@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Arkology — Election</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Josefin+Sans:wght@300;400;600&family=EB+Garamond:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#080807;color:#e0d5bc;font-family:'EB Garamond',Georgia,serif;font-size:15px;min-height:100vh}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-thumb{background:#2a2720}
+button{cursor:pointer;transition:all .2s;font-family:'Josefin Sans',sans-serif}
+button:hover:not(:disabled){filter:brightness(1.12)}
+button:disabled{opacity:.5;cursor:not-allowed}
+input[type=range]{accent-color:#c9a84c}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.fade{animation:fadeUp .3s ease}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 80px}
+
+/* Header */
+.hdr{display:flex;justify-content:space-between;align-items:center;padding:16px 0;border-bottom:1px solid rgba(201,168,76,.2);margin-bottom:24px}
+.hdr-left{display:flex;align-items:center;gap:12px}
+.hdr-icon{font-size:1.8rem}
+.hdr-title{font-family:'Playfair Display',serif;font-size:1.2rem;letter-spacing:.08em;color:#e2c87a}
+.hdr-sub{font-size:.65rem;color:#6b7a9c;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.back-link{font-family:'Josefin Sans',sans-serif;font-size:.72rem;color:#6b7a9c;text-decoration:none;letter-spacing:.1em}
+.back-link:hover{color:#e2c87a}
+
+/* Tabs */
+.tabs{display:flex;gap:0;border-bottom:1px solid rgba(201,168,76,.2);margin-bottom:24px;flex-wrap:wrap}
+.tab{background:none;border:none;border-bottom:2px solid transparent;color:#555;font-family:'Josefin Sans',sans-serif;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;padding:10px 18px 8px;cursor:pointer;transition:color .2s}
+.tab.active{border-bottom-color:#c9a84c;color:#c9a84c}
+
+/* Auth */
+.auth-card{max-width:320px;margin:40px auto;text-align:center}
+.auth-icon{font-size:2rem;margin-bottom:10px}
+.auth-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:#e2c87a;margin-bottom:16px}
+.auth-field{margin-bottom:12px;text-align:left}
+.auth-field label{display:block;font-size:.65rem;letter-spacing:.16em;text-transform:uppercase;color:#6b7a9c;margin-bottom:4px;font-family:'Josefin Sans',sans-serif}
+.auth-input{width:100%;padding:10px 12px;background:rgba(10,14,26,.6);border:1px solid rgba(201,168,76,.25);border-radius:3px;color:#e0d5bc;font-family:'EB Garamond',serif;font-size:.9rem;outline:none}
+.auth-input:focus{border-color:#c9a84c}
+.auth-err{color:#c0392b;font-size:.75rem;margin-top:8px;text-align:center;font-family:'Josefin Sans',sans-serif}
+
+/* Buttons */
+.btn-gold{background:linear-gradient(135deg,#3a2f0f,#c9a84c);border:none;border-radius:3px;color:#080807;font-family:'Josefin Sans',sans-serif;font-size:.72rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:12px 30px}
+.btn-back{background:transparent;border:1px solid rgba(201,168,76,.25);border-radius:3px;color:#6b7a9c;font-family:'Josefin Sans',sans-serif;font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;padding:9px 18px}
+.btn-yes{background:#0e2010;border:1px solid #2a6b28;border-radius:3px;color:#7ec87a;font-family:'Josefin Sans',sans-serif;font-size:.72rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;padding:11px 22px}
+.btn-no{background:#200e0e;border:1px solid #6b2828;border-radius:3px;color:#c87a7a;font-family:'Josefin Sans',sans-serif;font-size:.72rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;padding:11px 22px}
+.btn-group{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+
+/* Cards */
+.card{background:linear-gradient(135deg,#0e0e0e,#131310);border:1px solid #2a2720;border-radius:4px;padding:22px 26px;margin-bottom:14px;position:relative;overflow:hidden}
+.card-voted{border-color:#1e2018;opacity:.8}
+
+/* Slider row */
+.slider-row{display:flex;align-items:center;gap:12px;margin-top:8px}
+.slider-row input[type=range]{flex:1;height:6px}
+.slider-val{font-family:'Playfair Display',serif;font-size:22px;color:#c9a84c;min-width:28px;text-align:center}
+
+/* Candidate rating */
+.cand-card{padding:16px;background:#0a0a08;border:1px solid #1a1a14;border-radius:3px;margin-bottom:10px;transition:border-color .2s}
+.cand-card:has(input[type=range][value]:not([value="0"])){border-color:#2a2a1a}
+.cand-name{font-family:'Playfair Display',serif;font-size:1rem;color:#e0d5bc;margin-bottom:4px}
+.cand-platform{font-size:.8rem;color:#6a6052;margin-bottom:10px;line-height:1.5}
+
+/* Result bar */
+.result-bar-bg{background:#1a1a14;height:6px;border-radius:3px;overflow:hidden;margin-top:6px}
+.result-bar-fill{height:100%;border-radius:3px;transition:width .6s}
+
+/* Proposal */
+.prop-type-badge{display:inline-block;font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;padding:3px 10px;border-radius:2px;margin-bottom:10px}
+.prop-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:#e0d5bc;margin-bottom:8px}
+.prop-desc{color:#7a6d55;font-size:.85rem;line-height:1.7;margin-bottom:14px}
+.threshold-badge{font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.1em;color:#8a7d65;margin-bottom:12px}
+
+/* Alliance two-col */
+.alliance-grid{display:grid;grid-template-columns:1fr 1px 1fr;gap:0 24px;align-items:start}
+.alliance-divider{background:#2a2720;width:1px;min-height:200px}
+@media(max-width:600px){.alliance-grid{grid-template-columns:1fr}.alliance-divider{display:none}}
+
+/* Closed state */
+.closed{text-align:center;padding:60px 20px;color:#4a4030}
+.closed-icon{font-size:3rem;margin-bottom:14px}
+.closed-title{font-family:'Playfair Display',serif;font-size:1.3rem;color:#6a5a40;margin-bottom:8px}
+.closed-sub{font-family:'Josefin Sans',sans-serif;font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:#3a3020}
+
+/* Success */
+.success-msg{text-align:center;padding:40px 20px}
+.success-icon{font-size:2.5rem;margin-bottom:10px}
+.success-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:#2ecc71;margin-bottom:8px}
+
+/* Toast */
+#toast{position:fixed;bottom:24px;right:24px;padding:10px 18px;border-radius:3px;font-family:'Josefin Sans',sans-serif;font-size:.7rem;letter-spacing:1px;display:none;z-index:9999}
+#toast.ok{background:#0e1a0d;border:1px solid #2a6b28;color:#7ec87a}
+#toast.err{background:#2a1010;border:1px solid #8b2020;color:#e87777}
+
+/* Step screens */
+.step{display:none}.step.active{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div class="hdr-left">
+      <div class="hdr-icon">🗳️</div>
+      <div>
+        <div class="hdr-title" id="election-title">Ark Election</div>
+        <div class="hdr-sub">Community Voting</div>
+      </div>
+    </div>
+    <a href="/citizen-portal" class="back-link">← Citizen Portal</a>
+  </header>
+
+  <!-- STEP 1: AUTO-LOGIN (reads resId from URL, set by citizen portal) -->
+  <div id="step-login" class="step active">
+    <div class="auth-card">
+      <div class="auth-icon">🗳️</div>
+      <div id="el-loading-msg" class="auth-title" style="font-size:.95rem">Verifying your eligibility…</div>
+      <div id="el-ballot-cast" style="display:none;margin-bottom:12px;padding:10px 14px;background:#2a0a0a;border:1px solid #8b2020;border-radius:3px;text-align:center">
+        <span style="color:#ff5555;font-family:'Josefin Sans',sans-serif;font-size:.78rem;font-weight:600;letter-spacing:.08em">Ballot Already Cast This Election</span>
+      </div>
+      <div id="el-err" class="auth-err"></div>
+      <div style="margin-top:16px;text-align:center">
+        <button class="btn-back" onclick="location.href='/citizen-portal'">← Back to Citizen Portal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: VOTING TABS -->
+  <div id="step-vote" class="step">
+    <nav class="tabs">
+      <button class="tab active" id="tab-hex-btn" onclick="showVoteTab('hexarchy')">⬡ Hexarchy</button>
+      <button class="tab" id="tab-char-btn" onclick="showVoteTab('charity')">💝 Charity Market</button>
+      <button class="tab" id="tab-dem-btn" onclick="showVoteTab('democracy')">📜 Democracy</button>
+    </nav>
+    <div id="vote-hexarchy" class="fade"></div>
+    <div id="vote-charity" style="display:none"></div>
+    <div id="vote-democracy" style="display:none"></div>
+  </div>
+
+  <!-- STEP 3: PREVIOUS ELECTION RESULTS -->
+  <div id="step-results" class="step">
+    <div style="margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+      <div>
+        <div style="font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--gold)">Previous Election Results</div>
+        <div id="el-res-date" style="font-size:.68rem;color:var(--muted);letter-spacing:.08em;margin-top:2px"></div>
+      </div>
+    </div>
+    <div id="el-res-body">
+      <div style="text-align:center;padding:40px;color:var(--muted);font-style:italic">Loading results…</div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// ARK ELECTION — CLEAN REWRITE
+// Login flow: PIN check via /api/election/eligibility (3 checks only)
+//   1. Resident alive  2. Age 20-70  3. Not yet voted this election
+// All state vars declared before any function runs.
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ── Global state ─────────────────────────────────────────────────────────────
+var SID = (function() {
+  try {
+    var id = localStorage.getItem('ark_election_sid');
+    if (!id) { id = crypto.randomUUID(); localStorage.setItem('ark_election_sid', id); }
+    return id;
+  } catch(e) { return 'sid-' + Math.random().toString(36).slice(2); }
+})();
+var RESNUM = null;
+var ELSTATE = { hexarchy_open: false, charity_open: false, democracy_open: false };
+var LIQUID_STATUS = null; // {repResId, repName, isSelfRep, myVoteWeight, ...}
+var SESSION = { voted_hexarchy: false, voted_charity: false, voted_democracy: [], voted_alliance: [] };
+var CANDIDATES = [];
+var CHARITIES  = [];
+var PROPOSALS  = [];
+var HEX_RATINGS  = {};
+var CHAR_RATINGS = {};
+
+// ── Utilities ─────────────────────────────────────────────────────────────────
+function esc(s) {
+  var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML;
+}
+function toast(msg, type) {
+  var t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg; t.className = type || 'ok'; t.style.display = 'block';
+  clearTimeout(t._t); t._t = setTimeout(function(){ t.style.display='none'; }, 3000);
+}
+function showErr(msg) {
+  var el = document.getElementById('el-err');
+  if (el) { el.textContent = msg; el.style.display = msg ? 'block' : 'none'; }
+}
+
+async function apiFetch(method, url, body) {
+  var opts = { method: method, headers: {'Content-Type':'application/json'} };
+  if (body) opts.body = JSON.stringify(body);
+  var res = await fetch(url, opts);
+  var data = await res.json();
+  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+
+// ── AUTO-LOGIN from URL params (resId passed from citizen portal) ─────────────
+async function elLogin() {
+  // If we're on /last-election, show previous results instead of voting flow
+  if (window.location.pathname === '/last-election') {
+    document.getElementById('step-login').classList.remove('active');
+    document.getElementById('step-results').classList.add('active');
+    document.getElementById('election-title').textContent = 'Previous Election';
+    loadPreviousResults();
+    return;
+  }
+
+  var params   = new URLSearchParams(window.location.search);
+  var resnum   = params.get('resId') || params.get('resid') || params.get('res');
+  var ballotEl = document.getElementById('el-ballot-cast');
+  var msgEl    = document.getElementById('el-loading-msg');
+
+  showErr('');
+  if (ballotEl) ballotEl.style.display = 'none';
+
+  if (!resnum || !/^\d+$/.test(resnum)) {
+    if (msgEl) msgEl.textContent = 'Redirecting to Citizen Portal…';
+    setTimeout(function() { location.href = '/citizen-portal'; }, 1500);
+    return;
+  }
+
+  if (msgEl) msgEl.textContent = 'Verifying eligibility for Res#' + resnum + '…';
+
+  try {
+    // 3 checks only: alive, age 20-70, not yet voted this election
+    var d = await apiFetch('POST', '/api/election/eligibility-simple', { residentId: parseInt(resnum, 10) });
+
+    if (d.alreadyVoted) {
+      if (ballotEl) ballotEl.style.display = 'block';
+      if (msgEl) msgEl.textContent = 'Ballot Already Cast';
+      return;
+    }
+    if (!d.eligible) {
+      showErr(d.error || 'Not eligible to vote.');
+      if (msgEl) msgEl.textContent = 'Not Eligible';
+      return;
+    }
+
+    // ✓ All 3 checks passed — proceed to ballot
+    RESNUM = parseInt(resnum, 10);
+    await loadElection();
+    document.getElementById('step-login').classList.remove('active');
+    document.getElementById('step-vote').classList.add('active');
+
+  } catch(err) {
+    showErr(err.message || 'Could not connect to server. Please try again.');
+    if (msgEl) msgEl.textContent = 'Error';
+  }
+}
+
+// Trigger login automatically when page loads
+// ── Load and render previous election results ─────────────────────────────────
+async function loadPreviousResults() {
+  var body = document.getElementById('el-res-body');
+  var dateEl = document.getElementById('el-res-date');
+  try {
+    var d = await apiFetch('GET', '/api/previous-election');
+    if (!d.available) {
+      body.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted);font-style:italic">No previous election results on record.</div>';
+      return;
+    }
+    if (dateEl) dateEl.textContent = 'Applied: ' + (d.applied_at || '').split('T')[0];
+    if (d.election_name) document.getElementById('election-title').textContent = d.election_name;
+
+    var html = '';
+
+    // Hexarchy results
+    if (d.hexarchy_results && d.hexarchy_results.length) {
+      html += '<div style="margin-bottom:28px">';
+      html += '<div style="font-family:\'Josefin Sans\',sans-serif;font-size:.58rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid rgba(201,168,76,.15)">⬡ Hexarchy Results</div>';
+      html += '<div style="display:flex;flex-direction:column;gap:6px">';
+      d.hexarchy_results.forEach(function(r, i) {
+        var name = typeof r === 'object' ? (r.name || r.candidate || JSON.stringify(r)) : r;
+        var votes = typeof r === 'object' && r.votes != null ? r.votes : null;
+        var medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i+1)+'.';
+        html += '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:rgba(201,168,76,.04);border:1px solid rgba(201,168,76,.08);border-radius:3px">'
+              + '<span style="font-size:.82rem">' + medal + ' ' + name + '</span>'
+              + (votes != null ? '<span style="font-family:\'JetBrains Mono\',monospace;font-size:.75rem;color:var(--muted)">' + votes + ' votes</span>' : '')
+              + '</div>';
+      });
+      html += '</div></div>';
+    }
+
+    // Charity results
+    if (d.charity_results && d.charity_results.length) {
+      html += '<div style="margin-bottom:28px">';
+      html += '<div style="font-family:\'Josefin Sans\',sans-serif;font-size:.58rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid rgba(201,168,76,.15)">💝 Charity Results</div>';
+      html += '<div style="display:flex;flex-direction:column;gap:6px">';
+      d.charity_results.forEach(function(r, i) {
+        var name = typeof r === 'object' ? (r.name || r.charity || JSON.stringify(r)) : r;
+        var pct  = typeof r === 'object' && r.pct  != null ? r.pct  + '%' : null;
+        var pts  = typeof r === 'object' && r.votes != null ? r.votes + ' pts' : null;
+        html += '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:rgba(201,168,76,.04);border:1px solid rgba(201,168,76,.08);border-radius:3px">'
+              + '<span style="font-size:.82rem">' + (i+1) + '. ' + name + '</span>'
+              + '<span style="font-family:\'JetBrains Mono\',monospace;font-size:.75rem;color:var(--muted)">' + (pct || pts || '') + '</span>'
+              + '</div>';
+      });
+      html += '</div></div>';
+    }
+
+    // Proposal results
+    if (d.proposal_results && d.proposal_results.length) {
+      html += '<div style="margin-bottom:28px">';
+      html += '<div style="font-family:\'Josefin Sans\',sans-serif;font-size:.58rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid rgba(201,168,76,.15)">📜 Proposal Results</div>';
+      html += '<div style="display:flex;flex-direction:column;gap:8px">';
+      d.proposal_results.forEach(function(r) {
+        var title  = typeof r === 'object' ? (r.title || r.proposal || JSON.stringify(r)) : r;
+        var passed = typeof r === 'object' ? r.passed : null;
+        var yes    = typeof r === 'object' && r.yes  != null ? r.yes  : null;
+        var no     = typeof r === 'object' && r.no   != null ? r.no   : null;
+        var badge  = passed === true  ? '<span style="color:#6fcf97;font-size:.7rem">✓ PASSED</span>'
+                   : passed === false ? '<span style="color:#e07070;font-size:.7rem">✗ FAILED</span>'
+                   : '';
+        html += '<div style="padding:8px 12px;background:rgba(201,168,76,.04);border:1px solid rgba(201,168,76,.08);border-radius:3px">'
+              + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:' + (yes!=null?'4':'0') + 'px">'
+              + '<span style="font-size:.82rem">' + title + '</span>' + badge + '</div>'
+              + (yes != null ? '<div style="font-family:\'JetBrains Mono\',monospace;font-size:.7rem;color:var(--muted)">Yes: ' + yes + ' · No: ' + no + '</div>' : '')
+              + '</div>';
+      });
+      html += '</div></div>';
+    }
+
+    if (!html) {
+      html = '<div style="text-align:center;padding:40px;color:var(--muted);font-style:italic">Results were recorded but contain no data.</div>';
+    }
+    body.innerHTML = html;
+  } catch(e) {
+    body.innerHTML = '<div style="text-align:center;padding:40px;color:#e07070">Could not load results: ' + e.message + '</div>';
+  }
+}
+
+window.addEventListener('DOMContentLoaded', elLogin);
+
+// ── LOAD ELECTION DATA from Node.js election server ───────────────────────────
+async function loadElection() {
+  // Always reset state before loading — prevents stale data causing crashes
+  CANDIDATES   = [];
+  CHARITIES    = [];
+  PROPOSALS    = [];
+  HEX_RATINGS  = {};
+  CHAR_RATINGS = {};
+  ELSTATE      = { hexarchy_open: false, charity_open: false, democracy_open: false };
+  SESSION      = { voted_hexarchy: false, voted_charity: false, voted_democracy: [], voted_alliance: [] };
+
+  try {
+    var results = await Promise.allSettled([
+      apiFetch('GET', '/api/state'),
+      apiFetch('GET', '/api/session/' + SID + (RESNUM ? '?resId=' + RESNUM : '')),
+      apiFetch('GET', '/api/candidates'),
+      apiFetch('GET', '/api/election/charities'),
+      apiFetch('GET', '/api/proposals'),
+    ]);
+
+    var state  = results[0].status === 'fulfilled' ? results[0].value : {};
+    var sess   = results[1].status === 'fulfilled' ? results[1].value : {};
+    var cands  = results[2].status === 'fulfilled' ? results[2].value : [];
+    var chars  = results[3].status === 'fulfilled' ? results[3].value : [];
+    var props  = results[4].status === 'fulfilled' ? results[4].value : [];
+
+    ELSTATE    = Object.assign({ hexarchy_open: false, charity_open: false, democracy_open: false }, state || {});
+    SESSION    = Object.assign({ voted_hexarchy: false, voted_charity: false, voted_democracy: [], voted_alliance: [] }, sess || {});
+    CANDIDATES = Array.isArray(cands) ? cands : [];
+    CHARITIES  = Array.isArray(chars) ? chars : [];
+    PROPOSALS  = Array.isArray(props) ? props : [];
+
+    // Init rating maps — must happen BEFORE any render
+    CANDIDATES.forEach(function(c) { if (!HEX_RATINGS[c.id])  HEX_RATINGS[c.id]  = 0; });
+    CHARITIES.forEach( function(c) { if (!CHAR_RATINGS[c.id]) CHAR_RATINGS[c.id] = 0; });
+
+    // Check resident-level ballot status (persists across sessions)
+    if (RESNUM) {
+      try {
+        var bc = await apiFetch('GET', '/api/election/ballot-check/' + RESNUM);
+        if (bc.voted_hexarchy)  SESSION.voted_hexarchy = true;
+        if (bc.voted_charity)   SESSION.voted_charity  = true;
+        // voted_democracy is per-proposal, so we don't merge it here
+      } catch(e) { /* ignore — session-level flags still work */ }
+    }
+
+    // Check Liquid Democracy delegation status
+    LIQUID_STATUS = null;
+    if (RESNUM) {
+      try {
+        var sess2 = JSON.parse(ArkSession.getItem('ark_portal_session') || 'null');
+        if (sess2 && sess2.password) {
+          var ls = await fetch('/api/liquid/status', {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({residentId: sess2.resId, password: sess2.password})
+          });
+          var lsd = await ls.json();
+          if (!lsd.error) LIQUID_STATUS = lsd;
+        }
+      } catch(e) {}
+    }
+
+    if (state && state.election_name) {
+      var titleEl = document.getElementById('election-title');
+      if (titleEl) titleEl.textContent = state.election_name;
+    }
+  } catch(err) {
+    console.warn('Election data load warning:', err);
+    // Gracefully continue — render will show "closed" or "no data" states
+  }
+
+  // Always render, even with empty data
+  await liquidLoadRepStatus();
+  renderHexarchy();
+  renderCharity();
+  renderDemocracy();
+}
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function showVoteTab(name) {
+  ['hexarchy','charity','democracy'].forEach(function(t) {
+    var panel = document.getElementById('vote-' + t);
+    var btnId = t === 'hexarchy' ? 'tab-hex-btn' : t === 'charity' ? 'tab-char-btn' : 'tab-dem-btn';
+    var btn   = document.getElementById(btnId);
+    if (panel) panel.style.display = t === name ? 'block' : 'none';
+    if (btn)   btn.classList.toggle('active', t === name);
+  });
+}
+
+function closedHtml(title) {
+  return '<div class="closed"><div class="closed-icon">⬡</div><div class="closed-title">' + esc(title) + ' — Closed</div><p style="color:#555;font-size:.8rem;font-style:italic;margin-top:8px">This section is not currently open for voting.</p></div>';
+}
+
+// Liquid Democracy banner: shown when user has delegated their vote
+function liquidRepBanner(section) {
+  if (!LIQUID_STATUS || LIQUID_STATUS.isSelfRep) return '';
+  var voted = false;
+  if (section === 'hexarchy') voted = LIQUID_STATUS._repVotedHex;
+  else if (section === 'charity') voted = LIQUID_STATUS._repVotedChar;
+  else if (section === 'democracy') voted = LIQUID_STATUS._repVotedDem;
+  var statusTxt = voted ? '<span style="color:#7ec87a">✓ Has voted in this section</span>' : '<span style="color:#e2c87a">⏳ Has NOT yet voted</span>';
+  return '<div style="margin-bottom:18px;padding:14px 18px;border:1px solid rgba(126,200,250,.3);border-radius:3px;background:rgba(20,40,80,.25)">' +
+    '<div style="font-family:\'Playfair Display\',serif;font-size:.95rem;color:#aac7e5;margin-bottom:6px">💧 Vote Delegated</div>' +
+    '<div style="font-size:.82rem;color:#c8c0a8;margin-bottom:4px">Your representative is <strong style="color:#e2c87a">' + esc(LIQUID_STATUS.repName||'?') + '</strong> (Res#' + LIQUID_STATUS.repResId + ')</div>' +
+    '<div style="font-size:.78rem">' + statusTxt + '</div>' +
+    '<div style="font-size:.65rem;color:#6a7080;margin-top:8px;font-style:italic">Change this in the Citizen Portal → Liquid Democracy.</div></div>';
+}
+
+// Helper that fetches & caches rep voted status before rendering
+async function liquidLoadRepStatus() {
+  if (!LIQUID_STATUS || LIQUID_STATUS.isSelfRep) return;
+  try {
+    var sess2 = JSON.parse(ArkSession.getItem('ark_portal_session') || 'null');
+    if (!sess2 || !sess2.password) return;
+    var r = await fetch('/api/liquid/rep-vote-status', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: sess2.resId, password: sess2.password})
+    });
+    var d = await r.json();
+    if (d.hasRep) {
+      LIQUID_STATUS._repVotedHex = d.votedHexarchy;
+      LIQUID_STATUS._repVotedChar = d.votedCharity;
+      LIQUID_STATUS._repVotedDem = d.votedDemocracy;
+    }
+  } catch(e) {}
+}
+
+// ── HEXARCHY TAB ──────────────────────────────────────────────────────────────
+function renderHexarchy() {
+  var el = document.getElementById('vote-hexarchy');
+  if (!el) return;
+
+  if (!ELSTATE.hexarchy_open) { el.innerHTML = closedHtml('Hexarchy Election'); return; }
+  // Liquid Democracy: if user has delegated, show rep status only (no voting form)
+  if (LIQUID_STATUS && !LIQUID_STATUS.isSelfRep) {
+    el.innerHTML = liquidRepBanner('hexarchy');
+    return;
+  }
+  if (SESSION.voted_hexarchy) {
+    el.innerHTML = '<div class="success-msg fade"><div class="success-icon">✅</div><div class="success-title">Hexarchy Vote Cast</div><p style="color:#6a6052;font-size:.8rem;font-style:italic">Your ratings have been recorded. Top 6 form the Hexarchy.</p></div>';
+    return;
+  }
+  if (!CANDIDATES.length) {
+    el.innerHTML = '<div class="closed"><div class="closed-icon">⬡</div><div class="closed-title">No candidates listed yet</div></div>';
+    return;
+  }
+
+  var weightInfo = '';
+  if (LIQUID_STATUS) {
+    var w = LIQUID_STATUS.myVoteWeight || 1;
+    var given    = LIQUID_STATUS.myGiven    || 0;
+    var received = LIQUID_STATUS.myReceived || 0;
+    var base     = LIQUID_STATUS.baseStrength || 3;
+    var col = w > base ? '#6fcf97' : w < base ? '#e07070' : '#aac7e5';
+    var breakdown = '(base ' + base + (given    ? ' − ' + given    + ' given'    : '') +
+                               (received ? ' + ' + received + ' received' : '') + ' = ' + w + ')';
+    weightInfo = '<div style="margin-bottom:14px;padding:10px 14px;border:1px solid rgba(126,200,250,.25);border-radius:3px;background:rgba(20,40,80,.18);font-size:.8rem;color:#aac7e5;display:flex;align-items:center;gap:10px">'
+      + '<span style="font-size:1.1rem">💧</span>'
+      + '<div>'
+        + '<span style="color:#e0d0a0">Your vote strength: </span>'
+        + '<strong style="color:' + col + ';font-size:1rem">' + w + '×</strong>'
+        + ' <span style="color:#666;font-size:.75rem">Hexarchy rating ' + breakdown + '</span>'
+      + '</div></div>';
+  }
+  var h = weightInfo + '<div style="margin-bottom:20px"><div style="font-family:\'Playfair Display\',serif;font-size:1.1rem;color:#e2c87a;margin-bottom:4px">Rate Each Candidate</div><div style="font-family:\'Josefin Sans\',sans-serif;font-size:.65rem;letter-spacing:.12em;text-transform:uppercase;color:#555">Assign a 0–10 rating. Top 6 by total rating form the Hexarchy.</div></div><div id="hex-cards">';
+  CANDIDATES.forEach(function(c) {
+    var v = (HEX_RATINGS && HEX_RATINGS[c.id]) ? HEX_RATINGS[c.id] : 0;
+    h += '<div class="cand-card"><div style="font-family:\'Josefin Sans\',sans-serif;font-size:.52rem;letter-spacing:.14em;text-transform:uppercase;margin-bottom:3px;color:' + (c.verified_resident ? '#c9a84c' : '#8b5e3c') + '">' + (c.verified_resident ? '✓ Verified Resident · Res#' + (c.res_num||'?') : '⚠ Resident # not verified') + '</div><div class="cand-name">' + esc(c.name) + '</div><div class="cand-platform">' + esc(c.platform) + '</div><div class="slider-row"><input type="range" min="0" max="10" value="' + v + '" oninput="hexSlide(' + c.id + ', this.value, this)"><span class="slider-val" id="hv-' + c.id + '">' + v + '</span></div></div>';
+  });
+  h += '</div><div id="hex-err" style="color:#c87a7a;font-family:\'Josefin Sans\',sans-serif;font-size:.72rem;margin-top:10px"></div><div class="btn-group"><button class="btn-gold" onclick="submitHexarchy()">Submit Hexarchy Vote ⬡</button></div>';
+  el.innerHTML = h;
+}
+function hexSlide(id, val, input) {
+  if (!HEX_RATINGS) HEX_RATINGS = {};
+  HEX_RATINGS[id] = parseInt(val, 10);
+  var sp = document.getElementById('hv-' + id);
+  if (sp) sp.textContent = val;
+}
+async function submitHexarchy() {
+  try {
+    await apiFetch('POST', '/api/vote/hexarchy', { session_id: SID, resident_id: RESNUM, ratings: HEX_RATINGS || {} });
+    SESSION.voted_hexarchy = true;
+    toast('Hexarchy vote recorded!');
+    renderHexarchy();
+  } catch(e) { toast(e.message, 'err'); }
+}
+
+// ── CHARITY TAB ───────────────────────────────────────────────────────────────
+function renderCharity() {
+  var el = document.getElementById('vote-charity');
+  if (!el) return;
+  if (!ELSTATE.charity_open) { el.innerHTML = closedHtml('Charity Market'); return; }
+  if (LIQUID_STATUS && !LIQUID_STATUS.isSelfRep) {
+    el.innerHTML = liquidRepBanner('charity');
+    return;
+  }
+  if (SESSION.voted_charity) {
+    el.innerHTML = '<div class="success-msg fade"><div class="success-icon">✅</div><div class="success-title">Charity Vote Cast</div><p style="color:#6a6052;font-size:.8rem;font-style:italic">Your ratings determine each charity\'s share of the monthly budget.</p></div>';
+    return;
+  }
+  var weightInfo = '';
+  if (LIQUID_STATUS) {
+    var w = LIQUID_STATUS.myVoteWeight || 1;
+    var given    = LIQUID_STATUS.myGiven    || 0;
+    var received = LIQUID_STATUS.myReceived || 0;
+    var base     = LIQUID_STATUS.baseStrength || 3;
+    var col = w > base ? '#6fcf97' : w < base ? '#e07070' : '#aac7e5';
+    var breakdown = '(base ' + base + (given    ? ' \u2212 ' + given    + ' given'    : '') +
+                               (received ? ' + ' + received + ' received' : '') + ' = ' + w + ')';
+    weightInfo = '<div style="margin-bottom:14px;padding:10px 14px;border:1px solid rgba(126,200,250,.25);border-radius:3px;background:rgba(20,40,80,.18);font-size:.8rem;color:#aac7e5;display:flex;align-items:center;gap:10px">'
+      + '<span style="font-size:1.1rem">\ud83d\udca7</span>'
+      + '<div>'
+        + '<span style="color:#e0d0a0">Your vote strength: </span>'
+        + '<strong style="color:' + col + ';font-size:1rem">' + w + '\xd7</strong>'
+        + ' <span style="color:#666;font-size:.75rem">Charity market rating ' + breakdown + '</span>'
+      + '</div></div>';
+  }
+  var total = CHARITIES.reduce(function(s,c){ return s + (c.total_rating||0); }, 0);
+  var h = weightInfo + '<div style="margin-bottom:20px"><div style="font-family:\'Playfair Display\',serif;font-size:1.1rem;color:#e2c87a;margin-bottom:4px">Rate Each Charity (0–10)</div><div style="font-family:\'Josefin Sans\',sans-serif;font-size:.65rem;letter-spacing:.12em;text-transform:uppercase;color:#555">You may select a maximum of 3 charities. Higher ratings = larger share of monthly charity budget.</div><div id="char-count" style="font-family:\'Josefin Sans\',sans-serif;font-size:.62rem;letter-spacing:.1em;color:#c9a84c;margin-top:6px">0/3 charities selected</div></div>';
+  CHARITIES.forEach(function(c) {
+    var v = (CHAR_RATINGS && CHAR_RATINGS[c.id]) ? CHAR_RATINGS[c.id] : 0;
+    var pct = total > 0 ? (c.total_rating / total * 100) : 0;
+    h += '<div class="card"><div style="font-family:\'Josefin Sans\',sans-serif;font-size:.56rem;letter-spacing:.16em;text-transform:uppercase;color:rgba(201,168,76,.6);margin-bottom:3px">Charity ID #' + c.id + '</div><div style="font-family:\'Playfair Display\',serif;font-size:1rem;color:#e0d5bc;margin-bottom:4px">' + esc(c.name) + '</div><div style="font-size:.8rem;color:#6a6052;margin-bottom:10px;line-height:1.5">' + esc(c.description) + '</div><div class="slider-row"><input type="range" min="0" max="10" value="' + v + '" oninput="charSlide(' + c.id + ', this.value)"><span class="slider-val" id="cv-' + c.id + '">' + v + '</span></div><div style="font-family:\'Josefin Sans\',sans-serif;font-size:.58rem;color:#555;margin-top:6px;letter-spacing:.1em">Current community: ' + pct.toFixed(1) + '% of budget · ' + (c.vote_count||0) + ' votes</div></div>';
+  });
+  if (!CHARITIES.length) {
+    h += '<div class="closed"><div class="closed-icon">💝</div><div class="closed-title">No charities listed yet</div></div>';
+  } else {
+    h += '<div id="char-err" style="color:#c87a7a;font-family:\'Josefin Sans\',sans-serif;font-size:.72rem;margin-top:10px"></div><div class="btn-group"><button class="btn-gold" onclick="submitCharity()">Submit Charity Ratings →</button></div>';
+  }
+  el.innerHTML = h;
+}
+function charSlide(id, val) {
+  if (!CHAR_RATINGS) CHAR_RATINGS = {};
+  var intVal = parseInt(val, 10);
+  // Enforce max 3 charities with rating > 0
+  if (intVal > 0 && (!CHAR_RATINGS[id] || CHAR_RATINGS[id] === 0)) {
+    var activeCount = 0;
+    for (var k in CHAR_RATINGS) { if (CHAR_RATINGS[k] > 0) activeCount++; }
+    if (activeCount >= 3) {
+      // Reset slider to 0
+      var slider = document.querySelector('input[type=range][oninput*="charSlide(' + id + '"]');
+      if (slider) slider.value = 0;
+      var sp = document.getElementById('cv-' + id);
+      if (sp) sp.textContent = '0';
+      toast('Maximum of 3 charities allowed', 'err');
+      return;
+    }
+  }
+  CHAR_RATINGS[id] = intVal;
+  var sp = document.getElementById('cv-' + id);
+  if (sp) sp.textContent = val;
+  // Update counter
+  var cnt = 0;
+  for (var k in CHAR_RATINGS) { if (CHAR_RATINGS[k] > 0) cnt++; }
+  var cntEl = document.getElementById('char-count');
+  if (cntEl) cntEl.textContent = cnt + '/3 charities selected';
+}
+async function submitCharity() {
+  // Enforce max 3 on submit too
+  var activeCount = 0;
+  for (var k in CHAR_RATINGS) { if (CHAR_RATINGS[k] > 0) activeCount++; }
+  if (activeCount > 3) {
+    toast('Maximum of 3 charities allowed', 'err');
+    return;
+  }
+  if (activeCount === 0) {
+    toast('Please rate at least 1 charity', 'err');
+    return;
+  }
+  try {
+    await apiFetch('POST', '/api/vote/charity', { session_id: SID, resident_id: RESNUM, votes: CHAR_RATINGS || {} });
+    SESSION.voted_charity = true;
+    toast('Charity votes recorded!');
+    renderCharity();
+  } catch(e) { toast(e.message, 'err'); }
+}
+
+// ── DEMOCRACY TAB ─────────────────────────────────────────────────────────────
+function renderDemocracy() {
+  var el = document.getElementById('vote-democracy');
+  if (!el) return;
+  if (!ELSTATE.democracy_open) { el.innerHTML = closedHtml('Direct Democracy'); return; }
+  if (LIQUID_STATUS && !LIQUID_STATUS.isSelfRep) {
+    el.innerHTML = liquidRepBanner('democracy');
+    return;
+  }
+  if (!PROPOSALS.length) {
+    el.innerHTML = '<div class="closed"><div class="closed-icon">📜</div><div class="closed-title">No proposals yet</div></div>';
+    return;
+  }
+  var allianceProps = PROPOSALS.filter(function(p){ return p.type === 'alliance'; });
+  var normalProps   = PROPOSALS.filter(function(p){ return p.type !== 'alliance'; });
+  var weightInfo = '';
+  if (LIQUID_STATUS) {
+    var w = LIQUID_STATUS.myVoteWeight || 1;
+    var given    = LIQUID_STATUS.myGiven    || 0;
+    var received = LIQUID_STATUS.myReceived || 0;
+    var base     = LIQUID_STATUS.baseStrength || 3;
+    var col = w > base ? '#6fcf97' : w < base ? '#e07070' : '#aac7e5';
+    var breakdown = '(base ' + base + (given    ? ' − ' + given    + ' given'    : '') +
+                               (received ? ' + ' + received + ' received' : '') + ' = ' + w + ')';
+    weightInfo = '<div style="margin-bottom:14px;padding:10px 14px;border:1px solid rgba(126,200,250,.25);border-radius:3px;background:rgba(20,40,80,.18);font-size:.8rem;color:#aac7e5;display:flex;align-items:center;gap:10px">'
+      + '<span style="font-size:1.1rem">💧</span>'
+      + '<div>'
+        + '<span style="color:#e0d0a0">Your vote strength: </span>'
+        + '<strong style="color:' + col + ';font-size:1rem">' + w + '×</strong>'
+        + ' <span style="color:#666;font-size:.75rem">Direct democracy vote ' + breakdown + '</span>'
+      + '</div></div>';
+  }
+  var h = weightInfo + '<div style="margin-bottom:20px"><div style="font-family:\'Playfair Display\',serif;font-size:1.1rem;color:#e2c87a;margin-bottom:4px">Community Proposals</div><div style="font-family:\'Josefin Sans\',sans-serif;font-size:.65rem;letter-spacing:.12em;text-transform:uppercase;color:#555">Vote Yes or No on each proposal. Alliance proposals use 0–10 sliders.</div></div>';
+  allianceProps.forEach(function(p){ h += renderAllianceProposal(p); });
+  normalProps.forEach(  function(p){ h += renderNormalProposal(p); });
+  el.innerHTML = h;
+  allianceProps.forEach(function(p) {
+    if (!SESSION.voted_alliance || !SESSION.voted_alliance.includes(p.id)) {
+      (p.options || []).forEach(function(opt) {
+        var inp = document.querySelector('[data-prop="' + p.id + '"][data-opt="' + opt.replace(/"/g,'&quot;') + '"]');
+        if (inp) inp.addEventListener('input', function() {
+          var sp = document.getElementById('av-' + p.id + '-' + encodeURIComponent(opt));
+          if (sp) sp.textContent = this.value;
+        });
+      });
+    }
+  });
+}
+
+var TYPE_COLORS = { tax:'#c9a84c', project:'#4a9b8c', animals:'#8ab87a', amendment:'#b07acf', alliance:'#b07acf', other:'#8a7d65' };
+
+function renderNormalProposal(p) {
+  var voted = SESSION.voted_democracy && SESSION.voted_democracy.includes(p.id);
+  var total = (p.yes_votes||0) + (p.no_votes||0);
+  var yesPct = total > 0 ? p.yes_votes / total * 100 : 0;
+  var color = TYPE_COLORS[p.type] || '#8a7d65';
+  var tLabel = ({
+    '2/3':'2/3 Majority required','5/6':'5/6 Supermajority required',
+    '1/2':'Simple Majority','rated':'Rated Vote'
+  })[p.threshold] || (p.threshold || '');
+  return '<div class="card' + (voted?' card-voted':'') + '"><div class="prop-type-badge" style="background:' + color + '18;border:1px solid ' + color + '44;color:' + color + '">' + esc(p.type) + '</div><div class="prop-title">' + esc(p.title) + '</div><div class="threshold-badge">' + esc(tLabel) + '</div><div class="prop-desc">' + esc(p.description) + '</div><div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-family:\'Josefin Sans\',sans-serif;font-size:.6rem;color:#555;letter-spacing:.1em;margin-bottom:4px"><span>YES ' + (p.yes_votes||0) + '</span><span>' + yesPct.toFixed(1) + '%</span><span>' + (p.no_votes||0) + ' NO</span></div><div class="result-bar-bg"><div class="result-bar-fill" style="width:' + yesPct + '%;background:#7ec87a"></div></div></div>' + (voted ? '<div style="font-family:\'Josefin Sans\',sans-serif;font-size:.7rem;color:#7ec87a;letter-spacing:1px">✓ VOTE CAST</div>' : '<div class="btn-group"><button class="btn-yes" onclick="voteDemo(' + p.id + ',\'yes\')">✓ Yes</button><button class="btn-no" onclick="voteDemo(' + p.id + ',\'no\')">✗ No</button></div>') + '</div>';
+}
+
+function renderAllianceProposal(p) {
+  var voted = SESSION.voted_alliance && SESSION.voted_alliance.includes(p.id);
+  var results = p.alliance_results || [];
+  var maxR = Math.max.apply(null, results.map(function(r){ return r.total_rating||0; }).concat([1]));
+  var winner = results.length ? results.reduce(function(b,r){ return r.total_rating > ((b&&b.total_rating)||(-1)) ? r : b; }, null) : null;
+  var color = '#b07acf';
+  var optsHtml = (p.options||[]).map(function(opt) {
+    var r = results.find(function(x){ return x.option_name===opt; });
+    var total = (r && r.total_rating) ? r.total_rating : 0;
+    var isWin = winner && winner.option_name === opt && total > 0;
+    return '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:4px"><span style="color:' + (isWin?'#e0d5bc':'#6a6052') + '">' + (isWin?'★ ':'') + esc(opt) + '</span><span style="font-family:\'Playfair Display\',serif;color:' + (isWin?'#b07acf':'#3a3020') + '">' + total.toFixed(1) + '</span></div><div class="result-bar-bg"><div class="result-bar-fill" style="width:' + ((total/maxR)*100) + '%;background:' + (isWin?'#b07acf':'#3a3020') + '"></div></div></div>';
+  }).join('');
+  var slidersHtml = voted ? '' : (p.options||[]).map(function(opt) {
+    return '<div style="padding:12px 14px;background:#0a0a08;border:1px solid #1a1a14;border-radius:3px;margin-bottom:8px"><div style="font-size:.85rem;color:#c9c0a0;margin-bottom:8px">' + esc(opt) + '</div><div class="slider-row"><input type="range" min="0" max="10" value="0" data-prop="' + p.id + '" data-opt="' + esc(opt) + '" oninput="(function(el){var sp=document.getElementById(\'av-' + p.id + '-\'+encodeURIComponent(\'' + opt.replace(/'/g,"\\'") + '\'));if(sp)sp.textContent=el.value;})(this)"><span class="slider-val" id="av-' + p.id + '-' + encodeURIComponent(opt) + '">0</span></div></div>';
+  }).join('');
+  return '<div class="card' + (voted?' card-voted':'') + '"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px"><div class="prop-type-badge" style="background:' + color + '18;border:1px solid ' + color + '44;color:' + color + '">alliance · rated vote</div>' + (winner&&results.length ? '<span style="font-family:\'Josefin Sans\',sans-serif;font-size:.6rem;color:#b07acf;letter-spacing:.1em">● LEADING: ' + esc(winner.option_name) + '</span>' : '') + '</div><div class="prop-title">' + esc(p.title) + '</div><div class="alliance-grid" style="margin-top:12px"><div><div class="prop-desc" style="margin-bottom:12px">' + esc(p.description) + '</div><div style="font-family:\'Josefin Sans\',sans-serif;font-size:.6rem;color:#555;letter-spacing:.12em;margin-bottom:10px">LIVE STANDINGS</div>' + optsHtml + '</div><div class="alliance-divider"></div><div>' + (voted ? '<div style="font-family:\'Josefin Sans\',sans-serif;font-size:.7rem;color:#7ec87a;letter-spacing:1px">✓ ALLIANCE VOTE CAST</div>' : '<div style="font-family:\'Josefin Sans\',sans-serif;font-size:.6rem;color:#555;letter-spacing:.12em;margin-bottom:10px">RATE EACH OPTION (0–10)</div>' + slidersHtml + '<button class="btn-gold" style="margin-top:12px" onclick="submitAlliance(' + p.id + ')">Submit Alliance Vote ⬡</button>') + '</div></div></div>';
+}
+
+async function voteDemo(id, choice) {
+  try {
+    await apiFetch('POST', '/api/vote/democracy', { session_id: SID, resident_id: RESNUM, proposal_id: id, choice: choice });
+    SESSION.voted_democracy = (SESSION.voted_democracy||[]).concat([id]);
+    toast('Vote recorded — ' + (choice==='yes'?'Yes ✓':'No ✗'));
+    PROPOSALS = await apiFetch('GET', '/api/proposals');
+    renderDemocracy();
+    showVoteTab('democracy');
+  } catch(e) { toast(e.message, 'err'); }
+}
+
+async function submitAlliance(propId) {
+  var ratings = {};
+  document.querySelectorAll('[data-prop="' + propId + '"]').forEach(function(inp) {
+    ratings[inp.dataset.opt] = parseInt(inp.value, 10) || 0;
+  });
+  try {
+    await apiFetch('POST', '/api/vote/alliance', { session_id: SID, resident_id: RESNUM, proposal_id: propId, ratings: ratings });
+    SESSION.voted_alliance = (SESSION.voted_alliance||[]).concat([propId]);
+    toast('Alliance vote recorded!');
+    PROPOSALS = await apiFetch('GET', '/api/proposals');
+    renderDemocracy();
+    showVoteTab('democracy');
+  } catch(e) { toast(e.message, 'err'); }
+}
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

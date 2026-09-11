@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Development Projects — Ark</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="/static/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#0a0e1a;--navy2:#111827;--gold:#c9a84c;--gold-light:#e2c87a;
+  --cream:#e8dcc8;--muted:#7a8099;--border:rgba(201,168,76,.2);--green:#6fcf97;
+}
+body{background:var(--navy);color:var(--cream);font-family:'Spectral',serif;min-height:100vh;padding-bottom:60px}
+.page-header{background:linear-gradient(180deg,rgba(17,24,39,.98),rgba(10,14,26,.95));border-bottom:1px solid var(--border);padding:18px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.page-header h1{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold-light)}
+.back-btn{padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Spectral',serif;font-size:.7rem;letter-spacing:.15em;text-transform:uppercase;cursor:pointer;text-decoration:none}
+.thankyou{text-align:center;padding:8px;background:rgba(201,168,76,.06);border-bottom:1px solid var(--border);font-size:.72rem;color:var(--gold);font-style:italic;letter-spacing:.06em}
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border);background:rgba(17,24,39,.8);padding:0 24px}
+.tab{padding:14px 22px;font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:.2s}
+.tab.active{color:var(--gold-light);border-bottom-color:var(--gold)}
+.content{max-width:900px;margin:0 auto;padding:24px 16px}
+.btn{padding:10px 18px;border:none;border-radius:2px;font-family:'Spectral',serif;font-size:.72rem;font-weight:600;letter-spacing:.15em;text-transform:uppercase;cursor:pointer;transition:.2s}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold-light));color:var(--navy)}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.btn-ghost:hover{border-color:var(--gold);color:var(--gold-light)}
+.btn-red{background:transparent;border:1px solid rgba(224,112,112,.4);color:#e07070}
+.project-card{background:linear-gradient(160deg,rgba(26,36,64,.8),rgba(17,24,39,.9));border:1px solid var(--border);border-radius:4px;margin-bottom:20px;overflow:hidden}
+.project-card .card-top{height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.project-body{padding:20px}
+.project-title{font-family:'Playfair Display',serif;font-size:1.15rem;color:var(--gold-light);margin-bottom:6px}
+.project-meta{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:.7rem;color:var(--muted);margin-bottom:12px}
+.project-meta span{display:flex;align-items:center;gap:4px}
+.project-desc{font-size:.88rem;line-height:1.65;color:var(--cream);margin-bottom:14px}
+.img-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.img-row img{width:110px;height:80px;object-fit:cover;border-radius:3px;cursor:zoom-in;border:1px solid var(--border)}
+.contractors-table{width:100%;border-collapse:collapse;font-size:.78rem;margin-bottom:14px}
+.contractors-table th{font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);padding:6px 10px;border-bottom:1px solid var(--border);text-align:left}
+.contractors-table td{padding:7px 10px;border-bottom:1px solid rgba(201,168,76,.06);color:var(--cream)}
+.contractors-table a{color:var(--gold-light);text-decoration:none}
+.contractors-table a:hover{text-decoration:underline}
+.card-actions{display:flex;gap:8px;flex-wrap:wrap;padding:14px 20px;border-top:1px solid var(--border);background:rgba(10,14,26,.4)}
+/* Dev score tab */
+.score-table{width:100%;border-collapse:collapse;font-size:.85rem}
+.score-table th{font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);padding:8px 12px;border-bottom:1px solid var(--border);cursor:pointer;text-align:left;user-select:none}
+.score-table th:hover{color:var(--gold-light)}
+.score-table td{padding:10px 12px;border-bottom:1px solid rgba(201,168,76,.06);color:var(--cream)}
+.score-table tr:hover td{background:rgba(201,168,76,.03)}
+.score-table a{color:var(--gold-light);text-decoration:none}
+.score-table a:hover{text-decoration:underline}
+/* Modal */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;align-items:center;justify-content:center;padding:16px}
+.modal-bg.open{display:flex}
+.modal{background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid var(--border);border-radius:4px;width:100%;max-width:640px;max-height:90vh;overflow-y:auto;padding:28px 24px;position:relative}
+.modal h2{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:18px}
+.field{margin-bottom:12px}
+.field label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px}
+.field input,.field textarea,.field select{width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none}
+.field textarea{resize:vertical;min-height:80px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.artist-slot{border:1px solid var(--border);border-radius:3px;padding:12px;margin-bottom:8px;background:rgba(10,14,26,.4)}
+.artist-slot .slot-title{font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.err{display:none;padding:9px 12px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.8rem;margin-bottom:10px}
+.ok{display:none;padding:9px 12px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:var(--green);font-size:.8rem;margin-bottom:10px}
+/* Finance modal */
+.bch-box{background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:3px;padding:16px;text-align:center;margin:14px 0}
+.bch-addr{font-size:.65rem;color:var(--muted);word-break:break-all;margin-top:8px}
+/* Image overlay */
+#img-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:9999;align-items:center;justify-content:center;cursor:zoom-out}
+#img-overlay.open{display:flex}
+#img-overlay img{max-width:94vw;max-height:94vh;border-radius:4px}
+.sort-btn{padding:5px 12px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+.sort-btn.active{border-color:var(--gold);color:var(--gold-light)}
+</style>
+</head>
+<body>
+
+<div class="thankyou">Development Projects — Engineering &amp; Construction</div>
+
+<div style="text-align:center;padding:9px 16px;background:rgba(111,207,151,.07);border-bottom:1px solid rgba(111,207,151,.2);font-size:.75rem;color:#6fcf97;font-weight:500">
+  &#x2714; All funds are controlled by the Development Council and go directly to projects and contractors.
+</div>
+
+<!-- Login bar (shown when not logged in) -->
+<div id="login-bar" style="display:none;background:rgba(201,168,76,.06);border-bottom:1px solid var(--border);padding:10px 24px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+  <span style="font-size:.72rem;color:var(--muted)">Log in to edit profiles, create projects, and finance art:</span>
+  <input type="number" id="lb-res" placeholder="Res#" style="width:80px;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:6px 10px;color:var(--cream);font-family:Spectral,serif;font-size:.82rem;outline:none">
+  <input type="password" id="lb-pw" placeholder="Password" style="width:130px;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:6px 10px;color:var(--cream);font-family:Spectral,serif;font-size:.82rem;outline:none" onkeydown="if(event.key==='Enter')artLogin()">
+  <button class="btn btn-gold" style="padding:7px 16px;font-size:.6rem" onclick="artLogin()">Log In</button>
+  <span id="lb-err" style="color:#e07070;font-size:.72rem;display:none"></span>
+</div>
+
+<div class="page-header" style="justify-content:center;text-align:center">
+  <a href="#" onclick="history.length>1?history.back():window.location='/citizen-portal';return false;" class="back-btn">← Back</a>
+  <h1>🏗️ Development Projects</h1>
+  <div style="margin-left:auto;display:flex;gap:8px">
+    <button id="score-edit-btn" style="display:none" class="btn btn-ghost" onclick="openScoreEditor()" style="font-size:.65rem">&#x270E; Edit Dev Score</button>
+    <button id="new-proj-btn" style="display:none" class="btn btn-gold" onclick="openNewProject()">+ New Project</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('projects')">Projects</div>
+  <div class="tab" onclick="switchTab('scores')">Dev Score</div>
+  <div class="tab" onclick="switchTab('council')">Council</div>
+  <div class="tab" onclick="switchTab('audit')">Audit</div>
+</div>
+
+<!-- Projects Tab -->
+<div id="tab-projects" class="content">
+  <div id="projects-list">
+    <div style="text-align:center;padding:40px;color:var(--muted);font-style:italic">Loading projects...</div>
+  </div>
+</div>
+
+<!-- Dev Score Tab -->
+<div id="tab-scores" class="content" style="display:none">
+  <div id="my-profile-bar" style="display:none;margin-bottom:20px;padding:14px 18px;border:1px solid var(--border);border-radius:3px;background:rgba(201,168,76,.04);display:flex;align-items:center;justify-content:space-between">
+    <div style="font-size:.82rem;color:var(--muted)">You are listed as a contractor</div>
+    <button class="btn btn-ghost" onclick="openEditProfile()" style="font-size:.6rem;padding:7px 14px">Edit My Profile</button>
+  </div>
+  <div style="display:flex;gap:8px;margin-bottom:16px;align-items:center">
+    <span style="font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)">Sort by:</span>
+    <button class="sort-btn active" id="sort-score-btn" onclick="sortScores('score')">Dev Score</button>
+    <button class="sort-btn" id="sort-name-btn" onclick="sortScores('name')">Name</button>
+  </div>
+  <div style="border:1px solid var(--border);border-radius:3px;overflow:hidden">
+    <table class="score-table" id="score-table">
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th style="width:44px"></th>
+          <th>Contractor Name</th>
+          <th>Res#</th>
+          <th style="text-align:right">Dev Score</th>
+        </tr>
+      </thead>
+      <tbody id="score-tbody">
+        <tr><td colspan="4" style="text-align:center;color:var(--muted);font-style:italic;padding:30px">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Council Tab -->
+<div id="tab-council" class="content" style="display:none">
+
+  <!-- Schedule bar -->
+  <div id="council-schedule-bar" style="display:none;margin-bottom:18px;padding:12px 18px;border:1px solid rgba(201,168,76,.2);border-radius:3px;background:rgba(201,168,76,.05);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+    <div style="font-size:.82rem;color:var(--cream)" id="council-schedule-text">Loading meeting schedule...</div>
+    <button id="council-schedule-edit-btn" style="display:none" class="btn btn-ghost" onclick="openScheduleModal()" style="font-size:.6rem;padding:7px 14px">&#x1F4C5; Edit Schedule</button>
+  </div>
+  <div id="council-schedule-empty" style="display:none;margin-bottom:18px;padding:12px 18px;border:1px dashed rgba(201,168,76,.2);border-radius:3px;color:var(--muted);font-size:.78rem;font-style:italic;display:flex;align-items:center;justify-content:space-between">
+    No weekly meeting schedule set yet.
+    <button id="council-schedule-set-btn" style="display:none" class="btn btn-ghost" onclick="openScheduleModal()" style="font-size:.6rem;padding:7px 14px">&#x1F4C5; Set Schedule</button>
+  </div>
+
+  <!-- Council members -->
+  <div style="font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin-bottom:10px">Development Council Members</div>
+  <div id="council-members-list" style="margin-bottom:28px">Loading...</div>
+
+  <!-- Meetings header -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold)">Recent Meetings</div>
+    <button id="add-meeting-btn" style="display:none" class="btn btn-gold" onclick="openAddMeeting()" style="font-size:.62rem;padding:7px 14px">+ Add Meeting</button>
+  </div>
+  <div id="council-meetings-list" style="max-height:600px;overflow-y:auto">Loading...</div>
+</div>
+
+<!-- Schedule Modal -->
+<div class="modal-bg" id="modal-schedule">
+  <div class="modal" style="max-width:420px">
+    <h2>&#x1F4C5; Meeting Schedule</h2>
+    <div class="field"><label>Day / Frequency (e.g. "Every Tuesday")</label><input id="sched-day" placeholder="e.g. Every Tuesday"></div>
+    <div class="field"><label>Time</label><input id="sched-time" placeholder="e.g. 7:00 PM"></div>
+    <div class="field"><label>Location</label><input id="sched-loc" placeholder="e.g. Common Hall Room B"></div>
+    <div class="err" id="sched-err"></div>
+    <div class="ok" id="sched-ok"></div>
+    <div style="display:flex;gap:10px;margin-top:6px">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-schedule').classList.remove('open')">Cancel</button>
+      <button class="btn btn-gold" id="sched-save-btn" onclick="saveSchedule()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Meeting Modal -->
+<div class="modal-bg" id="modal-add-meeting">
+  <div class="modal">
+    <h2>+ Add Meeting</h2>
+    <div class="field"><label>Title</label><input id="mtg-title" placeholder="Meeting title"></div>
+    <div class="field"><label>Date</label><input type="date" id="mtg-date"></div>
+    <div class="field"><label>Description (up to 600 characters)</label><textarea id="mtg-desc" rows="4" maxlength="600" placeholder="What was discussed..." oninput="document.getElementById('mtg-char').textContent=this.value.length"></textarea><div style="text-align:right;font-size:.55rem;color:var(--muted)"><span id="mtg-char">0</span>/600</div></div>
+    <div class="field">
+      <label>Banner Image (JPG or PNG, 2MB max)</label>
+      <input type="file" id="mtg-img-input" accept="image/jpeg,image/jpg,image/png" style="display:none" onchange="handleMtgImage(event)">
+      <button class="btn btn-ghost" onclick="document.getElementById('mtg-img-input').click()" style="font-size:.6rem;padding:7px 14px">+ Upload Image</button>
+      <div id="mtg-img-preview" style="margin-top:8px"></div>
+    </div>
+    <div class="field"><label>YouTube Link (optional)</label><input id="mtg-yt" placeholder="https://youtube.com/watch?v=..."></div>
+    <div class="err" id="mtg-err"></div>
+    <div style="display:flex;gap:10px;margin-top:6px">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-add-meeting').classList.remove('open')">Cancel</button>
+      <button class="btn btn-gold" id="mtg-submit-btn" onclick="submitMeeting()">Add Meeting</button>
+    </div>
+  </div>
+</div>
+
+<!-- Audit Tab -->
+<div id="tab-audit" class="content" style="display:none">
+  <div style="border:1px solid var(--border);border-radius:3px;overflow:hidden">
+    <table class="score-table" id="audit-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Artist</th>
+          <th>Res#</th>
+          <th>Change</th>
+          <th>New Score</th>
+          <th>Type</th>
+          <th>Reason</th>
+          <th>By Res#</th>
+        </tr>
+      </thead>
+      <tbody id="audit-tbody">
+        <tr><td colspan="8" style="text-align:center;color:var(--muted);font-style:italic;padding:30px">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Score Editor Modal (Hexarchy only) -->
+<div class="modal-bg" id="modal-score-editor">
+  <div class="modal" style="max-width:440px">
+    <h2>&#x270E; Edit Dev Score</h2>
+    <div style="font-size:.75rem;color:var(--muted);margin-bottom:16px">Hexarchy only. Changes are logged in the audit trail.</div>
+    <div class="field">
+      <label>Target Res#</label>
+      <div style="display:flex;gap:8px">
+        <input type="number" id="se-res" placeholder="Res#" style="flex:1;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:Spectral,serif;font-size:.88rem;outline:none" oninput="seLookup()">
+        <div id="se-name" style="padding:9px 12px;font-size:.82rem;color:var(--muted);min-width:120px;align-self:center"></div>
+      </div>
+    </div>
+    <div id="se-current" style="font-size:.78rem;color:var(--muted);margin-bottom:12px;display:none">Current score: <span id="se-current-val" style="color:var(--gold-light)"></span></div>
+    <div class="field">
+      <label>Points to Add / Remove (use negative to reduce)</label>
+      <input type="number" id="se-points" placeholder="e.g. 10 or -5" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:Spectral,serif;font-size:.88rem;outline:none">
+    </div>
+    <div class="field">
+      <label>Reason</label>
+      <input type="text" id="se-reason" placeholder="Reason for adjustment" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:Spectral,serif;font-size:.88rem;outline:none">
+    </div>
+    <div class="err" id="se-err"></div>
+    <div class="ok" id="se-ok"></div>
+    <div style="display:flex;gap:10px;margin-top:6px">
+      <button class="btn btn-ghost" onclick="closeScoreEditor()">Cancel</button>
+      <button class="btn btn-gold" id="se-submit-btn" onclick="submitScoreAdjust()">Apply Adjustment</button>
+    </div>
+  </div>
+</div>
+<div class="modal-bg" id="modal-new-project">
+  <div class="modal">
+    <h2>New Artistic Project</h2>
+    <div class="field"><label>Project Title</label><input id="np-title" placeholder="Title of the project"></div>
+    <div class="field"><label>Description</label><textarea id="np-desc" rows="3" placeholder="Describe the project..."></textarea></div>
+    <div class="field"><label>Location</label><input id="np-location" placeholder="Where will this be?"></div>
+    <div class="field-row">
+      <div class="field"><label>Estimated Total Cost ($)</label><input type="number" id="np-cost" min="0" step="0.01" placeholder="0.00"></div>
+      <div class="field"><label>Estimated Months</label><input type="number" id="np-months" min="0" step="0.5" placeholder="0"></div>
+    </div>
+    <!-- Contractors (up to 18) -->
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin:14px 0 8px">Contractors (up to 18)</div>
+    <div id="np-contractors-container"></div>
+    <button class="btn btn-ghost" onclick="addArtistSlot()" id="np-add-artist-btn" style="font-size:.6rem;padding:7px 14px;margin-bottom:14px">+ Add Contractor</button>
+    <!-- Images -->
+    <div class="field">
+      <label>Images (up to 5, JPG or PNG, 2MB each)</label>
+      <input type="file" id="np-images-input" accept="image/jpeg,image/jpg,image/png" multiple style="display:none" onchange="handleProjectImages(event)">
+      <button class="btn btn-ghost" onclick="document.getElementById('np-images-input').click()" style="font-size:.6rem;padding:7px 14px">+ Add Images</button>
+      <div id="np-img-thumbs" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div>
+    </div>
+    <!-- Video -->
+    <div class="field">
+      <label>Video (optional, MP4, max 20MB)</label>
+      <input type="file" id="np-video-input" accept="video/mp4" style="display:none" onchange="handleProjectVideo(event)">
+      <button class="btn btn-ghost" onclick="document.getElementById('np-video-input').click()" style="font-size:.6rem;padding:7px 14px">+ Add Video</button>
+      <div id="np-video-status" style="font-size:.72rem;color:var(--muted);margin-top:6px"></div>
+    </div>
+    <div class="err" id="np-err"></div>
+    <div style="display:flex;gap:10px;margin-top:4px">
+      <button class="btn btn-ghost" onclick="closeNewProject()">Cancel</button>
+      <button class="btn btn-gold" id="np-submit-btn" onclick="submitNewProject()">Create Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- Finance Modal -->
+<div class="modal-bg" id="modal-finance">
+  <div class="modal" style="max-width:420px">
+    <h2>Finance This Project</h2>
+    <div style="font-size:.82rem;color:var(--muted);margin-bottom:14px" id="finance-proj-title"></div>
+    <div class="field">
+      <label>Your Name (optional)</label>
+      <input id="finance-name" placeholder="Anonymous">
+    </div>
+    <div class="field">
+      <label>Contribution Amount (USD, $20 minimum)</label>
+      <input type="number" id="finance-amount" min="20" step="1" placeholder="20">
+    </div>
+    <div class="err" id="finance-err"></div>
+    <div id="finance-qr-section" style="display:none">
+      <div class="bch-box">
+        <div style="font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:10px">BCH Payment</div>
+        <div id="finance-qr-container"></div>
+        <div class="bch-addr" id="finance-addr-display"></div>
+        <button onclick="copyFinanceAddr()" class="btn btn-ghost" style="font-size:.6rem;padding:6px 12px;margin-top:10px">Copy Address</button>
+      </div>
+      <div style="font-size:.72rem;color:var(--muted);text-align:center;margin-bottom:14px">Send your BCH payment to the address above, then click Confirm below.</div>
+      <button class="btn btn-gold" style="width:100%" onclick="confirmContribution()">I've Sent the Payment</button>
+    </div>
+    <div id="finance-ok" class="ok"></div>
+    <div style="display:flex;gap:10px;margin-top:14px" id="finance-action-row">
+      <button class="btn btn-ghost" onclick="closeFinance()">Cancel</button>
+      <button class="btn btn-gold" id="finance-generate-btn" onclick="generateFinanceQR()">Generate QR Code</button>
+    </div>
+  </div>
+</div>
+
+<!-- Contributors Modal -->
+<div class="modal-bg" id="modal-contributors">
+  <div class="modal" style="max-width:400px">
+    <h2>Contributors</h2>
+    <div id="contrib-list" style="margin-bottom:16px"></div>
+    <button class="btn btn-ghost" onclick="closeContributors()">Close</button>
+  </div>
+</div>
+
+<!-- Edit Profile Modal -->
+<div class="modal-bg" id="modal-edit-profile">
+  <div class="modal">
+    <h2>Edit Contractor Profile</h2>
+    <div class="field"><label>Contractor Name (shown on projects)</label><input id="ep-name" placeholder="Your artistic name"></div>
+    <!-- Profile Picture -->
+    <div class="field">
+      <label>Profile Picture (JPG or PNG, 2MB max)</label>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:6px">
+        <div id="ep-pfp-preview" style="width:72px;height:72px;border-radius:50%;border:2px solid var(--border);background:rgba(201,168,76,.08);overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.8rem">🏗️</div>
+        <div>
+          <input type="file" id="ep-pfp-input" accept="image/jpeg,image/jpg,image/png" style="display:none" onchange="handleProfilePic(event)">
+          <button class="btn btn-ghost" onclick="document.getElementById('ep-pfp-input').click()" style="font-size:.6rem;padding:7px 14px">Upload Photo</button>
+          <div id="ep-pfp-status" style="font-size:.68rem;color:var(--muted);margin-top:4px"></div>
+        </div>
+      </div>
+    </div>
+    <div class="field"><label>Bio (up to 600 characters)</label><textarea id="ep-bio" rows="4" maxlength="600" placeholder="Tell your story as an artist..." oninput="document.getElementById('ep-char').textContent=this.value.length"></textarea><div style="text-align:right;font-size:.55rem;color:var(--muted)"><span id="ep-char">0</span>/600</div></div>
+    <div class="field">
+      <label>Images (up to 6, JPG or PNG, 2MB each)</label>
+      <input type="file" id="ep-images-input" accept="image/jpeg,image/jpg,image/png" multiple style="display:none" onchange="handleProfileImages(event)">
+      <button class="btn btn-ghost" onclick="document.getElementById('ep-images-input').click()" style="font-size:.6rem;padding:7px 14px">+ Add Images</button>
+      <div id="ep-img-thumbs" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div>
+    </div>
+    <div class="field">
+      <label>Video (optional, MP4, max 20MB)</label>
+      <input type="file" id="ep-video-input" accept="video/mp4" style="display:none" onchange="handleProfileVideo(event)">
+      <button class="btn btn-ghost" onclick="document.getElementById('ep-video-input').click()" style="font-size:.6rem;padding:7px 14px">+ Add Video</button>
+      <div id="ep-video-status" style="font-size:.72rem;color:var(--muted);margin-top:6px"></div>
+    </div>
+    <div class="err" id="ep-err"></div>
+    <div class="ok" id="ep-ok"></div>
+    <div style="display:flex;gap:10px;margin-top:4px">
+      <button class="btn btn-ghost" onclick="closeEditProfile()">Cancel</button>
+      <button class="btn btn-gold" id="ep-submit-btn" onclick="submitProfile()">Save Profile</button>
+    </div>
+  </div>
+</div>
+
+<!-- Image Overlay -->
+<div id="img-overlay" onclick="this.classList.remove('open')">
+  <img id="img-overlay-src">
+</div>
+
+<script>
+var SESSION = null;
+var IS_AUTHORIZED = false;
+var IS_HEXARCHY = false;
+var CURRENT_TAB = 'projects';
+var NP_IMAGES = [];
+var NP_VIDEO = null;
+var EP_IMAGES = [];
+var EP_VIDEO = null;
+var EP_PIC = null;
+var NP_ARTIST_COUNT = 0;
+var ARTISTS_DATA = [];
+var SCORE_SORT = 'score';
+var FINANCE_PROJECT_ID = null;
+var FINANCE_AMOUNT = 0;
+var DEV_BCH_ADDR = 'bitcoincash:qzrs6yxdanl9tmeqysgyk3enzwda2c0rzg69xr5erf';
+
+function esc(s) { var d = document.createElement('div'); d.textContent = String(s||''); return d.innerHTML; }
+function fmt(n) { return Number(n).toLocaleString('en-US', {minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+// ── Session ─────────────────────────────────────────────────────────────────
+function loadSession() {
+  try {
+    var raw = ArkSession.getItem('ark_portal_session');
+    if (raw) SESSION = JSON.parse(raw);
+  } catch(e) {}
+}
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  CURRENT_TAB = tab;
+  document.querySelectorAll('.tab').forEach(function(t,i) {
+    t.classList.toggle('active', (i===0&&tab==='projects')||(i===1&&tab==='scores')||(i===2&&tab==='council')||(i===3&&tab==='audit'));
+  });
+  document.getElementById('tab-projects').style.display = tab==='projects' ? '' : 'none';
+  document.getElementById('tab-scores').style.display   = tab==='scores'   ? '' : 'none';
+  document.getElementById('tab-council').style.display  = tab==='council'  ? '' : 'none';
+  document.getElementById('tab-audit').style.display    = tab==='audit'    ? '' : 'none';
+  if (tab === 'scores') loadScores();
+  if (tab === 'audit')  loadAudit();
+  if (tab === 'council') loadCouncilTab();
+}
+
+// ── Auth check ───────────────────────────────────────────────────────────────
+async function checkAuth() {
+  if (!SESSION) {
+    document.getElementById('login-bar').style.display = 'flex';
+    return;
+  }
+  document.getElementById('login-bar').style.display = 'none';
+  try {
+    var r = await fetch('/api/dev/auth-check', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: SESSION.resId, password: SESSION.password})
+    });
+    var d = await r.json();
+    IS_AUTHORIZED = d.authorized || false;
+    if (IS_AUTHORIZED) document.getElementById('new-proj-btn').style.display = '';
+  } catch(e) {}
+  // Check hexarchy for score editor
+  try {
+    var r2 = await fetch('/api/hexarchy-check', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: SESSION.resId, password: SESSION.password})
+    });
+    var d2 = await r2.json();
+    IS_HEXARCHY = d2.isHexarchy || false;
+    if (IS_HEXARCHY) {
+      document.getElementById('score-edit-btn').style.display = '';
+      // Also reveal meeting/schedule buttons on council tab
+      ['add-meeting-btn','council-schedule-edit-btn','council-schedule-set-btn'].forEach(function(id){var el=document.getElementById(id);if(el)el.style.display='';});
+    }
+  } catch(e) {}
+  // Re-render projects now that we know auth state
+  loadProjects();
+}
+
+async function artLogin() {
+  var res = document.getElementById('lb-res').value;
+  var pw  = document.getElementById('lb-pw').value;
+  var errEl = document.getElementById('lb-err');
+  errEl.style.display = 'none';
+  if (!res || !pw) { errEl.textContent='Enter Res# and password.'; errEl.style.display=''; return; }
+  try {
+    var r = await fetch('/api/login-check', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(res), password: pw})
+    });
+    var d = await r.json();
+    if (d.error || !d.success) {
+      // Try citizen portal auth endpoint
+      var r2 = await fetch('/login', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:parseInt(res),password:pw})});
+      var d2 = await r2.json();
+      if (!d2.firstName) { errEl.textContent='Invalid credentials.'; errEl.style.display=''; return; }
+      SESSION = {resId: parseInt(res), name: d2.firstName+' '+(d2.lastName||''), password: pw};
+    } else {
+      SESSION = {resId: parseInt(res), name: d.name||'', password: pw};
+    }
+    ArkSession.setItem('ark_portal_session', JSON.stringify(SESSION));
+    checkAuth();
+  } catch(e) { errEl.textContent='Connection error.'; errEl.style.display=''; }
+}
+
+// ── Load projects ─────────────────────────────────────────────────────────────
+async function loadProjects() {
+  var el = document.getElementById('projects-list');
+  try {
+    var d = await fetch('/api/dev/projects').then(function(r){return r.json();});
+    var projects = d.projects || [];
+    if (!projects.length) {
+      el.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted);font-style:italic">No projects yet.</div>';
+      return;
+    }
+    var html = '';
+    projects.forEach(function(p) {
+      html += renderProject(p);
+    });
+    el.innerHTML = html;
+  } catch(e) {
+    el.innerHTML = '<div style="color:#e07070;padding:20px">Failed to load projects.</div>';
+  }
+}
+
+function renderProject(p) {
+  var html = '<div class="project-card"><div class="card-top"></div><div class="project-body">';
+  html += '<div class="project-title"><a href="/dev/project/'+p.id+'" style="color:var(--gold-light);text-decoration:none" target="_blank">'+esc(p.title)+' &#x2197;</a></div>';
+  html += '<div class="project-meta">';
+  if (p.location) html += '<span>&#x1F4CD; ' + esc(p.location) + '</span>';
+  if (p.estCost)  html += '<span>&#x1F4B0; $' + fmt(p.estCost) + ' est.</span>';
+  if (p.estMonths) html += '<span>&#x1F4C5; ' + p.estMonths + ' months</span>';
+  html += '</div>';
+  if (p.description) html += '<div class="project-desc">' + esc(p.description) + '</div>';
+  // Images
+  if (p.images && p.images.length) {
+    html += '<div class="img-row">';
+    p.images.forEach(function(img) {
+      if (!img) return;
+      html += '<img src="/api/dev/media/' + esc(img) + '" onclick="showImg(this.src)" alt="Project image">';
+    });
+    html += '</div>';
+  }
+  // Video
+  if (p.video) {
+    html += '<video controls style="width:100%;max-height:280px;border-radius:3px;margin-bottom:12px;background:#000"><source src="/api/dev/media/' + esc(p.video) + '" type="video/mp4"></video>';
+  }
+  // Contractors table
+  if (p.contractors && p.contractors.length) {
+    html += '<table class="contractors-table"><thead><tr><th></th><th>Artist</th><th>Res#</th><th>Task</th><th>Points</th><th>Compensation</th></tr></thead><tbody>';
+    p.contractors.forEach(function(a) {
+      var nameLink = a.resId
+        ? '<a href="/contractor/' + a.resId + '" target="_blank">' + esc(a.name) + '</a>'
+        : esc(a.name);
+      var pic = a.profilePic
+        ? '<img src="/api/dev/media/' + esc(a.profilePic) + '" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid var(--border);vertical-align:middle">'
+        : '<div style="width:32px;height:32px;border-radius:50%;background:rgba(201,168,76,.1);border:1px solid var(--border);display:inline-flex;align-items:center;justify-content:center;font-size:.9rem;vertical-align:middle">&#x1F3A8;</div>';
+      html += '<tr><td style="width:40px">' + pic + '</td><td>' + nameLink + '</td><td>' + (a.resId||'—') + '</td><td>' + esc(a.task) + '</td><td>' + a.points + '</td><td>$' + fmt(a.compensation) + '</td></tr>';
+    });
+    html += '</tbody></table>';
+  }
+  html += '</div>';
+  // Actions
+  html += '<div class="card-actions">';
+  html += '<button class="btn btn-gold" style="font-size:.62rem;padding:8px 14px" onclick="openFinance(' + p.id + ',\'' + esc(p.title).replace(/'/g,"&#39;") + '\')">&#x1F4B8; Finance Project</button>';
+  html += '<button class="btn btn-ghost" style="font-size:.62rem;padding:8px 14px" onclick="openContributors(' + p.id + ')">Contributors (' + p.contributorCount + ')</button>';
+  if (IS_AUTHORIZED && p.status !== 'Resolved') {
+    html += '<button class="btn btn-ghost" style="font-size:.62rem;padding:8px 14px;border-color:rgba(111,207,151,.4);color:#6fcf97" onclick="resolveProject(' + p.id + ',\'' + esc(p.title).replace(/'/g,"&#39;") + '\')">&#x2713; Resolve Project</button>';
+  }
+  if (p.status === 'Resolved') {
+    html += '<span style="font-family:Josefin Sans,sans-serif;font-size:.5rem;letter-spacing:.12em;text-transform:uppercase;color:#6fcf97;padding:8px 12px">&#x2713; Resolved</span>';
+  }
+  html += '</div></div>';
+  return html;
+}
+
+// ── Load contractor scores ────────────────────────────────────────────────────────
+async function loadScores() {
+  try {
+    var d = await fetch('/api/dev/artist-scores').then(function(r){return r.json();});
+    ARTISTS_DATA = d.artists || [];
+    renderScores();
+    // Check if current user is in list
+    if (SESSION) {
+      var me = ARTISTS_DATA.find(function(a){return a.resId===SESSION.resId;});
+      if (me) document.getElementById('my-profile-bar').style.display = 'flex';
+    }
+  } catch(e) {}
+}
+
+function renderScores() {
+  var sorted = ARTISTS_DATA.slice();
+  if (SCORE_SORT === 'score') sorted.sort(function(a,b){return b.score-a.score;});
+  else sorted.sort(function(a,b){return a.name.localeCompare(b.name);});
+  var html = '';
+  sorted.forEach(function(a, i) {
+    var pic = a.profilePic
+      ? '<img src="/api/dev/media/' + esc(a.profilePic) + '" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid var(--border);vertical-align:middle">'
+      : '<div style="width:32px;height:32px;border-radius:50%;background:rgba(201,168,76,.1);border:1px solid var(--border);display:inline-flex;align-items:center;justify-content:center;font-size:.9rem;vertical-align:middle">&#x1F3A8;</div>';
+    html += '<tr>';
+    html += '<td style="color:var(--muted)">#' + (i+1) + '</td>';
+    html += '<td style="width:40px">' + pic + '</td>';
+    html += '<td><a href="/contractor/' + a.resId + '" target="_blank">' + esc(a.name) + '</a></td>';
+    html += '<td style="color:var(--muted)">Res#' + a.resId + '</td>';
+    html += '<td style="text-align:right;font-family:Playfair Display,serif;color:var(--gold-light)">' + a.score + '</td>';
+    html += '</tr>';
+  });
+  document.getElementById('score-tbody').innerHTML = html || '<tr><td colspan="4" style="text-align:center;color:var(--muted);font-style:italic;padding:30px">No contractors yet.</td></tr>';
+}
+
+function sortScores(by) {
+  SCORE_SORT = by;
+  document.getElementById('sort-score-btn').classList.toggle('active', by==='score');
+  document.getElementById('sort-name-btn').classList.toggle('active', by==='name');
+  renderScores();
+}
+
+// ── New Project ───────────────────────────────────────────────────────────────
+function openNewProject() {
+  NP_IMAGES = []; NP_VIDEO = null; NP_ARTIST_COUNT = 0;
+  document.getElementById('np-title').value = '';
+  document.getElementById('np-desc').value = '';
+  document.getElementById('np-location').value = '';
+  document.getElementById('np-cost').value = '';
+  document.getElementById('np-months').value = '';
+  document.getElementById('np-img-thumbs').innerHTML = '';
+  document.getElementById('np-video-status').textContent = '';
+  document.getElementById('np-contractors-container').innerHTML = '';
+  document.getElementById('np-err').style.display = 'none';
+  addArtistSlot();
+  document.getElementById('modal-new-project').classList.add('open');
+}
+function closeNewProject() { document.getElementById('modal-new-project').classList.remove('open'); }
+
+function addArtistSlot() {
+  if (NP_ARTIST_COUNT >= 18) return;
+  NP_ARTIST_COUNT++;
+  var i = NP_ARTIST_COUNT;
+  var div = document.createElement('div');
+  div.className = 'artist-slot';
+  div.id = 'artist-slot-' + i;
+  div.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'
+    + '<div class="slot-title" style="margin-bottom:0">Contractor ' + i + '</div>'
+    + '<button onclick="removeArtistSlot(\'artist-slot-'+i+'\')" style="background:transparent;border:none;color:#e07070;font-size:.8rem;cursor:pointer;padding:2px 6px" title="Remove">✕ Remove</button>'
+    + '</div>'
+    + '<div class="field-row" style="margin-bottom:8px">'
+    + '<div class="field"><label>Name</label><input id="a-name-'+i+'" placeholder="Contractor name"></div>'
+    + '<div class="field"><label>Res# (optional)</label><input type="number" id="a-res-'+i+'" placeholder="Res#"></div>'
+    + '</div>'
+    + '<div class="field"><label>Task / Role</label><input id="a-task-'+i+'" placeholder="What they will do"></div>'
+    + '<div class="field-row">'
+    + '<div class="field"><label>Dev Points</label><input type="number" id="a-pts-'+i+'" min="0" step="0.5" placeholder="0"></div>'
+    + '<div class="field"><label>Compensation ($)</label><input type="number" id="a-comp-'+i+'" min="0" step="0.01" placeholder="0.00"></div>'
+    + '</div>';
+  document.getElementById('np-contractors-container').appendChild(div);
+  if (NP_ARTIST_COUNT >= 18) document.getElementById('np-add-artist-btn').style.display = 'none';
+}
+
+function removeArtistSlot(slotId) {
+  var el = document.getElementById(slotId);
+  if (el) el.remove();
+  // Re-show add button if under limit
+  var remaining = document.querySelectorAll('.artist-slot').length;
+  if (remaining < 18) document.getElementById('np-add-artist-btn').style.display = '';
+}
+
+function handleProjectImages(event) {
+  var files = Array.from(event.target.files);
+  var remaining = 5 - NP_IMAGES.length;
+  files.slice(0, remaining).forEach(function(file) {
+    if (file.size > 2*1024*1024) { alert('"' + file.name + '" exceeds 2 MB.'); return; }
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      NP_IMAGES.push(e.target.result);
+      var thumbs = document.getElementById('np-img-thumbs');
+      var img = document.createElement('img');
+      img.src = e.target.result;
+      img.style.cssText = 'width:70px;height:50px;object-fit:cover;border-radius:3px;border:1px solid var(--border)';
+      thumbs.appendChild(img);
+    };
+    reader.readAsDataURL(file);
+  });
+  event.target.value = '';
+}
+
+function handleProjectVideo(event) {
+  var file = event.target.files[0];
+  if (!file) return;
+  if (file.size > 20*1024*1024) { alert('Video exceeds 20 MB.'); return; }
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    NP_VIDEO = e.target.result;
+    document.getElementById('np-video-status').textContent = 'Video ready: ' + file.name;
+  };
+  reader.readAsDataURL(file);
+  event.target.value = '';
+}
+
+async function submitNewProject() {
+  if (!SESSION) { alert('Please log in via the Citizen Portal first.'); return; }
+  var errEl = document.getElementById('np-err');
+  errEl.style.display = 'none';
+  var title = document.getElementById('np-title').value.trim();
+  if (!title) { errEl.textContent = 'Title is required.'; errEl.style.display = ''; return; }
+  // Gather contractors from live DOM slots
+  var contractors = [];
+  document.querySelectorAll('.artist-slot').forEach(function(slot) {
+    var nameEl = slot.querySelector('input[id^="a-name-"]');
+    var resEl  = slot.querySelector('input[id^="a-res-"]');
+    var taskEl = slot.querySelector('input[id^="a-task-"]');
+    var ptsEl  = slot.querySelector('input[id^="a-pts-"]');
+    var compEl = slot.querySelector('input[id^="a-comp-"]');
+    if (!nameEl) return;
+    var name = nameEl.value.trim();
+    if (!name) return;
+    contractors.push({
+      name: name,
+      resId: resEl && resEl.value ? parseInt(resEl.value) : null,
+      task: taskEl ? taskEl.value.trim() : '',
+      points: ptsEl ? (parseFloat(ptsEl.value) || 0) : 0,
+      compensation: compEl ? (parseFloat(compEl.value) || 0) : 0,
+    });
+  });
+  var btn = document.getElementById('np-submit-btn');
+  btn.disabled = true; btn.textContent = 'Creating...';
+  try {
+    var r = await fetch('/api/dev/create-project', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        residentId: SESSION.resId, password: SESSION.password,
+        title: title,
+        description: document.getElementById('np-desc').value.trim(),
+        location: document.getElementById('np-location').value.trim(),
+        estCost: parseFloat(document.getElementById('np-cost').value) || 0,
+        estMonths: parseFloat(document.getElementById('np-months').value) || 0,
+        contractors: contractors,
+        images: NP_IMAGES,
+        video: NP_VIDEO || ''
+      })
+    });
+    var d = await r.json();
+    if (d.error) { errEl.textContent = d.error; errEl.style.display = ''; }
+    else { closeNewProject(); loadProjects(); }
+  } catch(e) { errEl.textContent = 'Connection error.'; errEl.style.display = ''; }
+  btn.disabled = false; btn.textContent = 'Create Project';
+}
+
+// ── Finance ───────────────────────────────────────────────────────────────────
+function openFinance(projId, projTitle) {
+  FINANCE_PROJECT_ID = projId;
+  document.getElementById('finance-proj-title').textContent = projTitle;
+  document.getElementById('finance-amount').value = '20';
+  document.getElementById('finance-name').value = '';
+  document.getElementById('finance-err').style.display = 'none';
+  document.getElementById('finance-ok').style.display = 'none';
+  document.getElementById('finance-qr-section').style.display = 'none';
+  document.getElementById('finance-action-row').style.display = 'flex';
+  document.getElementById('finance-generate-btn').style.display = '';
+  document.getElementById('modal-finance').classList.add('open');
+}
+function closeFinance() { document.getElementById('modal-finance').classList.remove('open'); }
+
+async function generateFinanceQR() {
+  var amount = parseFloat(document.getElementById('finance-amount').value) || 0;
+  var errEl = document.getElementById('finance-err');
+  errEl.style.display = 'none';
+  if (amount < 20) { errEl.textContent = 'Minimum contribution is $20.'; errEl.style.display = ''; return; }
+  FINANCE_AMOUNT = amount;
+  // Fetch BCH/USD rate
+  var bchPerUsd = 0;
+  var bchAmount = 0;
+  var rateText = '';
+  try {
+    var rateResp = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin-cash&vs_currencies=usd');
+    var rateData = await rateResp.json();
+    var usdPerBch = rateData['bitcoin-cash']['usd'];
+    bchAmount = amount / usdPerBch;
+    rateText = '1 BCH = $' + usdPerBch.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' USD';
+  } catch(e) {
+    rateText = '(Could not fetch live rate — enter BCH amount manually)';
+  }
+  var label = encodeURIComponent('Ark Art Project #' + FINANCE_PROJECT_ID);
+  var msg   = encodeURIComponent('Art contribution $' + amount.toFixed(2));
+  var uri = bchAmount > 0
+    ? DEV_BCH_ADDR + '?amount=' + bchAmount.toFixed(8) + '&label=' + label + '&message=' + msg
+    : DEV_BCH_ADDR + '?label=' + label + '&message=' + msg;
+  var container = document.getElementById('finance-qr-container');
+  container.innerHTML = '';
+  if (bchAmount > 0) {
+    container.innerHTML = '<div style="font-family:Josefin Sans,sans-serif;font-size:.58rem;letter-spacing:.1em;color:var(--gold-light);margin-bottom:8px">&#x20BF; ' + bchAmount.toFixed(6) + ' BCH</div>'
+      + '<div style="font-size:.65rem;color:var(--muted);margin-bottom:10px">' + rateText + '</div>';
+  }
+  var qrDiv = document.createElement('div');
+  container.appendChild(qrDiv);
+  new QRCode(qrDiv, {text: uri, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M});
+  document.getElementById('finance-addr-display').textContent = DEV_BCH_ADDR;
+  document.getElementById('finance-qr-section').style.display = '';
+  document.getElementById('finance-generate-btn').style.display = 'none';
+}
+
+function copyFinanceAddr() {
+  navigator.clipboard.writeText(DEV_BCH_ADDR).then(function() { alert('Address copied!'); });
+}
+
+async function confirmContribution() {
+  var name = document.getElementById('finance-name').value.trim() || 'Anonymous';
+  var errEl = document.getElementById('finance-err');
+  var okEl  = document.getElementById('finance-ok');
+  errEl.style.display = 'none'; okEl.style.display = 'none';
+  try {
+    var r = await fetch('/api/dev/contribute', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({projectId: FINANCE_PROJECT_ID, amountUsd: FINANCE_AMOUNT, contributor: name})
+    });
+    var d = await r.json();
+    if (d.error) { errEl.textContent = d.error; errEl.style.display = ''; return; }
+    okEl.textContent = 'Thank you for your contribution of $' + FINANCE_AMOUNT.toFixed(2) + '!';
+    okEl.style.display = '';
+    document.getElementById('finance-qr-section').style.display = 'none';
+    document.getElementById('finance-action-row').style.display = 'none';
+    setTimeout(function() { closeFinance(); loadProjects(); }, 2500);
+  } catch(e) { errEl.textContent = 'Connection error.'; errEl.style.display = ''; }
+}
+
+// ── Contributors ──────────────────────────────────────────────────────────────
+async function openContributors(projId) {
+  document.getElementById('modal-contributors').classList.add('open');
+  document.getElementById('contrib-list').innerHTML = 'Loading...';
+  try {
+    var d = await fetch('/api/dev/contributors/' + projId).then(function(r){return r.json();});
+    var contribs = d.contributors || [];
+    // Fetch blockchain data
+    var chainTotal = null; var chainTxCount = null;
+    try {
+      var chainResp = await fetch('https://api.blockchair.com/bitcoin-cash/dashboards/address/' + DEV_BCH_ADDR.replace('bitcoincash:',''));
+      var chainData = await chainResp.json();
+      var addrData = chainData.data[Object.keys(chainData.data)[0]];
+      if (addrData && addrData.address) {
+        chainTotal = addrData.address.received / 1e8;
+        chainTxCount = addrData.address.transaction_count;
+      }
+    } catch(e) {}
+    var chainBanner = '';
+    if (chainTotal !== null) {
+      chainBanner = '<div style="padding:10px 14px;border:1px solid rgba(111,207,151,.25);border-radius:3px;background:rgba(111,207,151,.05);margin-bottom:14px;font-size:.75rem">'
+        + '<span style="color:#6fcf97">&#x2714; Blockchain Verified</span>'
+        + ' &mdash; Total received by Development Council address: <strong>' + chainTotal.toFixed(4) + ' BCH</strong>'
+        + ' (' + chainTxCount + ' transactions)'
+        + '</div>';
+    }
+    if (!contribs.length) {
+      document.getElementById('contrib-list').innerHTML = chainBanner + '<div style="color:var(--muted);font-style:italic;text-align:center;padding:20px">No contributors recorded yet.</div>';
+      return;
+    }
+    var html = chainBanner + '<table style="width:100%;border-collapse:collapse;font-size:.82rem">';
+    html += '<thead><tr>'
+          + '<th style="text-align:left;padding:6px 10px;color:var(--gold);font-family:Josefin Sans,sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--border)">Contributor</th>'
+          + '<th style="text-align:right;padding:6px 10px;color:var(--gold);font-family:Josefin Sans,sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--border)">Amount</th>'
+          + '<th style="text-align:right;padding:6px 10px;color:var(--gold);font-family:Josefin Sans,sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--border)">Date</th>'
+          + '</tr></thead><tbody>';
+    contribs.forEach(function(c) {
+      html += '<tr><td style="padding:8px 10px;border-bottom:1px solid rgba(201,168,76,.06)">' + esc(c.name) + '</td>'
+            + '<td style="padding:8px 10px;border-bottom:1px solid rgba(201,168,76,.06);text-align:right;color:var(--gold-light)">$' + fmt(c.amount) + '</td>'
+            + '<td style="padding:8px 10px;border-bottom:1px solid rgba(201,168,76,.06);text-align:right;color:var(--muted);font-size:.7rem">' + (c.date||'').split(' ')[0] + '</td>'
+            + '</tr>';
+    });
+    html += '</tbody></table>';
+    document.getElementById('contrib-list').innerHTML = html;
+  } catch(e) { document.getElementById('contrib-list').innerHTML = 'Failed to load.'; }
+}
+function closeContributors() { document.getElementById('modal-contributors').classList.remove('open'); }
+
+// ── Edit Profile ──────────────────────────────────────────────────────────────
+function openEditProfile() {
+  EP_IMAGES = []; EP_VIDEO = null; EP_PIC = null;
+  document.getElementById('ep-name').value = SESSION ? (SESSION.name||'') : '';
+  document.getElementById('ep-bio').value = '';
+  document.getElementById('ep-char').textContent = '0';
+  document.getElementById('ep-img-thumbs').innerHTML = '';
+  document.getElementById('ep-video-status').textContent = '';
+  document.getElementById('ep-pfp-status').textContent = '';
+  document.getElementById('ep-pfp-preview').innerHTML = '&#x1F3A8;';
+  document.getElementById('ep-err').style.display = 'none';
+  document.getElementById('ep-ok').style.display = 'none';
+  document.getElementById('modal-edit-profile').classList.add('open');
+}
+
+function handleProfilePic(event) {
+  var file = event.target.files[0];
+  if (!file) return;
+  if (file.size > 2*1024*1024) { alert('Profile picture exceeds 2 MB.'); return; }
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    EP_PIC = e.target.result;
+    var preview = document.getElementById('ep-pfp-preview');
+    preview.innerHTML = '';
+    var img = document.createElement('img');
+    img.src = EP_PIC;
+    img.style.cssText = 'width:100%;height:100%;object-fit:cover';
+    preview.appendChild(img);
+    document.getElementById('ep-pfp-status').textContent = 'Ready: ' + file.name;
+  };
+  reader.readAsDataURL(file);
+  event.target.value = '';
+}
+function closeEditProfile() { document.getElementById('modal-edit-profile').classList.remove('open'); }
+
+function handleProfileImages(event) {
+  var files = Array.from(event.target.files);
+  var remaining = 6 - EP_IMAGES.length;
+  files.slice(0, remaining).forEach(function(file) {
+    if (file.size > 2*1024*1024) { alert('"' + file.name + '" exceeds 2 MB.'); return; }
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      EP_IMAGES.push(e.target.result);
+      var thumbs = document.getElementById('ep-img-thumbs');
+      var img = document.createElement('img');
+      img.src = e.target.result;
+      img.style.cssText = 'width:70px;height:50px;object-fit:cover;border-radius:3px;border:1px solid var(--border)';
+      thumbs.appendChild(img);
+    };
+    reader.readAsDataURL(file);
+  });
+  event.target.value = '';
+}
+
+function handleProfileVideo(event) {
+  var file = event.target.files[0];
+  if (!file) return;
+  if (file.size > 20*1024*1024) { alert('Video exceeds 20 MB.'); return; }
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    EP_VIDEO = e.target.result;
+    document.getElementById('ep-video-status').textContent = 'Video ready: ' + file.name;
+  };
+  reader.readAsDataURL(file);
+  event.target.value = '';
+}
+
+async function submitProfile() {
+  if (!SESSION) { alert('Please log in via the Citizen Portal first.'); return; }
+  var errEl = document.getElementById('ep-err');
+  var okEl  = document.getElementById('ep-ok');
+  errEl.style.display = 'none'; okEl.style.display = 'none';
+  var btn = document.getElementById('ep-submit-btn');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  try {
+    var r = await fetch('/api/dev/save-profile', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        residentId: SESSION.resId, password: SESSION.password,
+        artistName: document.getElementById('ep-name').value.trim(),
+        bio: document.getElementById('ep-bio').value.trim(),
+        images: EP_IMAGES,
+        video: EP_VIDEO || '',
+        profilePic: EP_PIC || ''
+      })
+    });
+    var d = await r.json();
+    if (d.error) { errEl.textContent = d.error; errEl.style.display = ''; }
+    else { okEl.textContent = 'Profile saved!'; okEl.style.display = ''; setTimeout(closeEditProfile, 1500); }
+  } catch(e) { errEl.textContent = 'Connection error.'; errEl.style.display = ''; }
+  btn.disabled = false; btn.textContent = 'Save Profile';
+}
+
+// ── Resolve Project ───────────────────────────────────────────────────────────
+async function resolveProject(projId, projTitle) {
+  if (!confirm('Resolve "' + projTitle + '"?\n\nThis will award dev points to all listed contractors and mark the project complete. This cannot be undone.')) return;
+  if (!SESSION) { alert('Please log in first.'); return; }
+  try {
+    var r = await fetch('/api/dev/resolve-project', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({residentId: SESSION.resId, password: SESSION.password, projectId: projId})
+    });
+    var d = await r.json();
+    if (d.error) { alert('Error: ' + d.error); return; }
+    alert('Project resolved! ' + d.contractorsAwarded + ' artist(s) awarded points.');
+    loadProjects();
+    if (CURRENT_TAB === 'scores') loadScores();
+  } catch(e) { alert('Connection error.'); }
+}
+
+// ── Audit Log ─────────────────────────────────────────────────────────────────
+async function loadAudit() {
+  var el = document.getElementById('audit-tbody');
+  el.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);font-style:italic;padding:30px">Loading...</td></tr>';
+  try {
+    var d = await fetch('/api/dev/audit-log').then(function(r){return r.json();});
+    var entries = d.entries || [];
+    if (!entries.length) {
+      el.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);font-style:italic;padding:30px">No audit entries yet.</td></tr>';
+      return;
+    }
+    el.innerHTML = entries.map(function(e) {
+      var typeLabel = e.audit_type === 'completed_project' ? '<span style="color:#6fcf97">Completed Project</span>' : '<span style="color:var(--gold-light)">Hexarchy Adjustment</span>';
+      var change = (e.points_change >= 0 ? '+' : '') + e.points_change;
+      var changeColor = e.points_change >= 0 ? '#6fcf97' : '#e07070';
+      return '<tr>'
+        + '<td style="font-size:.72rem;color:var(--muted)">' + (e.created_at||'').split(' ')[0] + '</td>'
+        + '<td>' + esc(e.contractor_name || ('Res#'+e.res_id)) + '</td>'
+        + '<td style="color:var(--muted)">Res#' + e.res_id + '</td>'
+        + '<td style="color:' + changeColor + ';font-family:Playfair Display,serif">' + change + '</td>'
+        + '<td style="color:var(--gold-light);font-family:Playfair Display,serif">' + e.new_score + '</td>'
+        + '<td>' + typeLabel + '</td>'
+        + '<td style="font-size:.75rem;color:var(--muted)">' + esc(e.reason||'') + '</td>'
+        + '<td style="color:var(--muted)">Res#' + (e.changed_by||'—') + '</td>'
+        + '</tr>';
+    }).join('');
+  } catch(e) { el.innerHTML = '<tr><td colspan="8" style="color:#e07070;padding:20px">Failed to load.</td></tr>'; }
+}
+
+// ── Score Editor ──────────────────────────────────────────────────────────────
+function openScoreEditor() {
+  document.getElementById('se-res').value = '';
+  document.getElementById('se-name').textContent = '';
+  document.getElementById('se-points').value = '';
+  document.getElementById('se-reason').value = '';
+  document.getElementById('se-current').style.display = 'none';
+  document.getElementById('se-err').style.display = 'none';
+  document.getElementById('se-ok').style.display = 'none';
+  document.getElementById('modal-score-editor').classList.add('open');
+}
+function closeScoreEditor() { document.getElementById('modal-score-editor').classList.remove('open'); }
+
+var seTimeout = null;
+function seLookup() {
+  clearTimeout(seTimeout);
+  seTimeout = setTimeout(async function() {
+    var res = document.getElementById('se-res').value;
+    if (!res) { document.getElementById('se-name').textContent = ''; document.getElementById('se-current').style.display='none'; return; }
+    try {
+      var d = await fetch('/api/dev/resident-lookup/' + res).then(function(r){return r.json();});
+      if (d.error) { document.getElementById('se-name').textContent = 'Not found'; return; }
+      document.getElementById('se-name').textContent = d.artistName || d.name;
+      document.getElementById('se-current-val').textContent = d.currentScore;
+      document.getElementById('se-current').style.display = '';
+    } catch(e) { document.getElementById('se-name').textContent = 'Error'; }
+  }, 400);
+}
+
+async function submitScoreAdjust() {
+  var errEl = document.getElementById('se-err');
+  var okEl  = document.getElementById('se-ok');
+  errEl.style.display='none'; okEl.style.display='none';
+  var res    = document.getElementById('se-res').value;
+  var pts    = parseFloat(document.getElementById('se-points').value);
+  var reason = document.getElementById('se-reason').value.trim();
+  if (!res || isNaN(pts) || !reason) { errEl.textContent='All fields required.'; errEl.style.display=''; return; }
+  var btn = document.getElementById('se-submit-btn');
+  btn.disabled=true; btn.textContent='Saving...';
+  try {
+    var r = await fetch('/api/dev/adjust-score', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: SESSION.resId, password: SESSION.password, targetResId: parseInt(res), points: pts, reason: reason})
+    });
+    var d = await r.json();
+    if (d.error) { errEl.textContent=d.error; errEl.style.display=''; }
+    else {
+      okEl.textContent = 'Score updated! ' + esc(d.artistName) + ' new score: ' + d.newScore;
+      okEl.style.display='';
+      setTimeout(function(){closeScoreEditor();loadScores();loadAudit();}, 2000);
+    }
+  } catch(e) { errEl.textContent='Connection error.'; errEl.style.display=''; }
+  btn.disabled=false; btn.textContent='Apply Adjustment';
+}
+
+// ── Utilities ─────────────────────────────────────────────────────────────────
+function showImg(src) {
+  document.getElementById('img-overlay-src').src = src;
+  document.getElementById('img-overlay').classList.add('open');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+
+// ── Council Tab ────────────────────────────────────────────────────────────────
+var MTG_BANNER = null;
+var IS_COUNCIL_MEMBER = false;
+
+async function loadCouncilTab() {
+  await Promise.all([loadCouncilMembers(), loadCouncilSchedule(), loadCouncilMeetings()]);
+}
+
+async function loadCouncilMembers() {
+  var el = document.getElementById('council-members-list');
+  try {
+    var d = await fetch('/api/dev/council-members').then(function(r){return r.json();});
+    var members = d.members || [];
+    if (!members.length) {
+      el.innerHTML = '<div style="color:var(--muted);font-style:italic;font-size:.82rem;padding:14px">No development council members found in Gov Employees.</div>';
+      return;
+    }
+    // Check if current user is a council member
+    if (SESSION) {
+      IS_COUNCIL_MEMBER = members.some(function(m){return m.resId === SESSION.resId;});
+      if (IS_COUNCIL_MEMBER) {
+        document.getElementById('add-meeting-btn').style.display = '';
+        document.getElementById('council-schedule-edit-btn').style.display = '';
+        document.getElementById('council-schedule-set-btn').style.display = '';
+      }
+    }
+    var html = '<div style="border:1px solid var(--border);border-radius:3px;overflow:hidden">';
+    html += '<div style="display:grid;grid-template-columns:1fr 60px 120px 60px;gap:6px;padding:8px 14px;background:rgba(201,168,76,.06);font-family:Josefin Sans,sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)">'
+          + '<div>Name</div><div>Res#</div><div style="text-align:right">Salary</div><div></div></div>';
+    members.forEach(function(m) {
+      html += '<div style="display:grid;grid-template-columns:1fr 60px 120px 60px;gap:6px;padding:10px 14px;border-top:1px solid rgba(201,168,76,.06);align-items:center">';
+      html += '<div><div style="font-family:Playfair Display,serif;font-size:.92rem;color:var(--cream)">' + esc(m.name) + '</div>'
+            + '<div style="font-size:.65rem;color:var(--muted)">' + esc(m.position) + '</div></div>';
+      html += '<div style="color:var(--muted);font-size:.78rem">Res#' + (m.resId||'—') + '</div>';
+      html += '<div style="text-align:right;font-family:Playfair Display,serif;color:var(--gold-light)">$' + fmt(m.salary) + '/mo</div>';
+      html += '<div style="text-align:right">';
+      if (m.resId) html += '<button onclick="openCouncilDM(' + m.resId + ',&quot;' + esc(m.name) + '&quot;)" class="btn btn-ghost" style="font-size:.55rem;padding:5px 10px">&#x2709;</button>';
+      html += '</div>';
+      html += '</div>';
+    });
+    html += '</div>';
+    el.innerHTML = html;
+  } catch(e) { el.innerHTML = '<div style="color:#e07070;padding:14px">Failed to load members.</div>'; }
+}
+
+async function loadCouncilSchedule() {
+  try {
+    var d = await fetch('/api/dev/schedule').then(function(r){return r.json();});
+    var bar = document.getElementById('council-schedule-bar');
+    var empty = document.getElementById('council-schedule-empty');
+    if (d.time || d.day || d.location) {
+      bar.style.display = 'flex';
+      empty.style.display = 'none';
+      var parts = [];
+      if (d.day) parts.push(d.day);
+      if (d.time) parts.push(d.time);
+      if (d.location) parts.push('&#x1F4CD; ' + esc(d.location));
+      document.getElementById('council-schedule-text').innerHTML = '&#x1F4C5; Weekly Meeting: ' + parts.join(' &bull; ');
+    } else {
+      bar.style.display = 'none';
+      empty.style.display = 'flex';
+    }
+  } catch(e) {}
+}
+
+async function loadCouncilMeetings() {
+  var el = document.getElementById('council-meetings-list');
+  try {
+    var d = await fetch('/api/dev/meetings').then(function(r){return r.json();});
+    var meetings = d.meetings || [];
+    if (!meetings.length) {
+      el.innerHTML = '<div style="color:var(--muted);font-style:italic;font-size:.82rem;padding:14px;text-align:center">No meetings recorded yet.</div>';
+      return;
+    }
+    el.innerHTML = meetings.map(function(m) {
+      var ytId = '';
+      if (m.youtubeUrl) {
+        var match = m.youtubeUrl.match(/[?&]v=([\w-]+)|youtu\.be\/([\w-]+)/);
+        if (match) ytId = match[1] || match[2];
+      }
+      var html = '<div style="border:1px solid var(--border);border-radius:3px;margin-bottom:12px;overflow:hidden">';
+      if (m.bannerImage) html += '<img src="/api/dev/media/' + esc(m.bannerImage) + '" style="width:100%;max-height:200px;object-fit:cover;display:block" onclick="showImg(this.src)" alt="Meeting banner">';
+      html += '<div style="padding:16px">';
+      html += '<div style="font-family:Playfair Display,serif;font-size:1rem;color:var(--gold-light);margin-bottom:4px">' + esc(m.title) + '</div>';
+      html += '<div style="font-size:.7rem;color:var(--muted);margin-bottom:10px">&#x1F4C5; ' + (m.date||m.createdAt||'').split(' ')[0] + '</div>';
+      if (m.description) html += '<div style="font-size:.85rem;line-height:1.65;color:var(--cream);white-space:pre-wrap;margin-bottom:12px">' + esc(m.description) + '</div>';
+      if (ytId) html += '<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:3px"><iframe style="position:absolute;top:0;left:0;width:100%;height:100%" src="https://www.youtube.com/embed/' + ytId + '" frameborder="0" allowfullscreen loading="lazy"></iframe></div>';
+      html += '</div></div>';
+      return html;
+    }).join('');
+  } catch(e) { el.innerHTML = '<div style="color:#e07070;padding:14px">Failed to load meetings.</div>'; }
+}
+
+function openScheduleModal() {
+  fetch('/api/dev/schedule').then(function(r){return r.json();}).then(function(d) {
+    document.getElementById('sched-day').value = d.day || '';
+    document.getElementById('sched-time').value = d.time || '';
+    document.getElementById('sched-loc').value = d.location || '';
+  }).catch(function(){});
+  document.getElementById('sched-err').style.display = 'none';
+  document.getElementById('sched-ok').style.display = 'none';
+  document.getElementById('modal-schedule').classList.add('open');
+}
+
+async function saveSchedule() {
+  if (!SESSION) return;
+  var btn = document.getElementById('sched-save-btn');
+  var errEl = document.getElementById('sched-err');
+  var okEl = document.getElementById('sched-ok');
+  errEl.style.display='none'; okEl.style.display='none';
+  btn.disabled=true; btn.textContent='Saving...';
+  try {
+    var r = await fetch('/api/dev/set-schedule', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId:SESSION.resId, password:SESSION.password,
+        day:document.getElementById('sched-day').value.trim(),
+        time:document.getElementById('sched-time').value.trim(),
+        location:document.getElementById('sched-loc').value.trim()})
+    });
+    var d = await r.json();
+    if (d.error) { errEl.textContent=d.error; errEl.style.display=''; }
+    else { okEl.textContent='Saved!'; okEl.style.display=''; setTimeout(function(){document.getElementById('modal-schedule').classList.remove('open'); loadCouncilSchedule();}, 1200); }
+  } catch(e) { errEl.textContent='Connection error.'; errEl.style.display=''; }
+  btn.disabled=false; btn.textContent='Save';
+}
+
+function openAddMeeting() {
+  MTG_BANNER = null;
+  document.getElementById('mtg-title').value='';
+  document.getElementById('mtg-date').value='';
+  document.getElementById('mtg-desc').value='';
+  document.getElementById('mtg-char').textContent='0';
+  document.getElementById('mtg-yt').value='';
+  document.getElementById('mtg-img-preview').innerHTML='';
+  document.getElementById('mtg-err').style.display='none';
+  document.getElementById('modal-add-meeting').classList.add('open');
+}
+
+function handleMtgImage(event) {
+  var file = event.target.files[0]; if (!file) return;
+  if (file.size > 2*1024*1024) { alert('Image exceeds 2 MB.'); return; }
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    MTG_BANNER = e.target.result;
+    var preview = document.getElementById('mtg-img-preview');
+    preview.innerHTML = '<img src="'+e.target.result+'" style="max-width:100%;max-height:150px;border-radius:3px;border:1px solid var(--border)">';
+  };
+  reader.readAsDataURL(file);
+  event.target.value='';
+}
+
+async function submitMeeting() {
+  if (!SESSION) return;
+  var errEl = document.getElementById('mtg-err');
+  errEl.style.display='none';
+  var title = document.getElementById('mtg-title').value.trim();
+  if (!title) { errEl.textContent='Title required.'; errEl.style.display=''; return; }
+  var btn = document.getElementById('mtg-submit-btn');
+  btn.disabled=true; btn.textContent='Adding...';
+  try {
+    var r = await fetch('/api/dev/add-meeting', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId:SESSION.resId, password:SESSION.password,
+        title:title, meetingDate:document.getElementById('mtg-date').value,
+        description:document.getElementById('mtg-desc').value.trim(),
+        bannerImage:MTG_BANNER||'',
+        youtubeUrl:document.getElementById('mtg-yt').value.trim()})
+    });
+    var d = await r.json();
+    if (d.error) { errEl.textContent=d.error; errEl.style.display=''; }
+    else { document.getElementById('modal-add-meeting').classList.remove('open'); loadCouncilMeetings(); }
+  } catch(e) { errEl.textContent='Connection error.'; errEl.style.display=''; }
+  btn.disabled=false; btn.textContent='Add Meeting';
+}
+
+function openCouncilDM(resId, name) {
+  // Open the DM modal if present, else redirect to forum
+  if (typeof openFinance !== 'undefined') {
+    // We're on the projects page — redirect to artist/contractor profile
+    window.open('/contractor/' + resId, '_blank');
+  }
+}
+
+loadSession();
+loadProjects();
+checkAuth();
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

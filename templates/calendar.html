@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arkology — Community Calendar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,600;1,400&family=Playfair+Display:wght@700;900&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0a0e1a;--navy-mid:#111827;--navy-light:#1a2440;
+  --gold:#c9a84c;--gold-light:#e2c87a;--gold-dim:rgba(201,168,76,.18);
+  --cream:#f0e8d5;--muted:#6b7a9c;--muted-light:#8892aa;
+  --border:rgba(201,168,76,.22);--border-h:rgba(201,168,76,.55);
+  --err:#c0392b;--ok:#2ecc71;--ok-dim:rgba(46,204,113,.15);
+  --red-dim:rgba(192,57,43,.15);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100vh;background:var(--navy);color:var(--cream);font-family:'Spectral',Georgia,serif;font-size:15px;line-height:1.65}
+.bg-fixed{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 70% 50% at 10% 15%,rgba(201,168,76,.055),transparent 60%),
+    radial-gradient(ellipse 55% 70% at 92% 85%,rgba(20,45,120,.22),transparent 60%),
+    var(--navy)}
+.hex-bg{position:fixed;inset:0;z-index:0;opacity:.03;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='104'%3E%3Cpolygon points='60,2 112,30 112,74 60,102 8,74 8,30' fill='none' stroke='%23c9a84c' stroke-width='1'/%3E%3C/svg%3E");
+  background-size:120px 104px}
+.wrap{position:relative;z-index:1;max-width:720px;margin:0 auto;padding:0 16px 60px}
+
+/* ── HEADER ── */
+.cal-header{display:flex;align-items:center;justify-content:space-between;padding:22px 0 18px;border-bottom:1px solid var(--border)}
+.cal-header-left{display:flex;align-items:center;gap:14px}
+.cal-logo{font-size:1.7rem;color:var(--gold);line-height:1}
+.cal-title{font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--gold-light);letter-spacing:.02em}
+.cal-subtitle{font-size:.68rem;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;margin-top:1px}
+.home-link{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-decoration:none;border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:5px 11px;transition:all .2s}
+.home-link:hover{color:var(--gold-light);border-color:var(--border-h)}
+
+/* ── AUTH PANEL ── */
+.auth-wrap{padding:40px 0;max-width:380px;margin:0 auto}
+.auth-card{background:linear-gradient(160deg,rgba(17,24,39,.97),rgba(10,14,26,.98));border:1px solid var(--border);border-radius:5px;padding:40px 36px;position:relative}
+.auth-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent);border-radius:5px 5px 0 0}
+.auth-hex{text-align:center;font-size:2.4rem;color:var(--gold);margin-bottom:10px}
+.auth-heading{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold-light);text-align:center;margin-bottom:4px}
+.auth-sub{font-size:.7rem;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;text-align:center;margin-bottom:30px}
+.field-label{display:block;font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:7px}
+.field-input{width:100%;background:rgba(0,0,0,.35);border:1px solid rgba(201,168,76,.22);border-radius:3px;padding:10px 13px;color:var(--cream);font-family:'Spectral',serif;font-size:15px;outline:none;margin-bottom:16px;transition:border-color .2s}
+.field-input:focus{border-color:var(--border-h)}
+.pin-input{text-align:center;font-family:'Josefin Sans',sans-serif;letter-spacing:.4em;font-size:1.3rem;-webkit-text-security:disc}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;border-radius:3px;cursor:pointer;font-family:'Josefin Sans',sans-serif;font-weight:600;letter-spacing:.16em;text-transform:uppercase;transition:all .2s;font-size:.72rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-primary{background:linear-gradient(135deg,#3a2f0f,var(--gold));color:#080807;padding:13px 28px;width:100%}
+.btn-primary:hover:not(:disabled){filter:brightness(1.1);transform:translateY(-1px)}
+.btn-ghost{background:none;border:1px solid var(--border);color:var(--muted-light);padding:8px 16px}
+.btn-ghost:hover:not(:disabled){border-color:var(--border-h);color:var(--cream)}
+.btn-sm{padding:6px 14px;font-size:.66rem}
+.btn-interest{background:none;border:1px solid var(--border);color:var(--muted-light);padding:8px 20px;font-size:.7rem}
+.btn-interest.active{background:var(--gold-dim);border-color:var(--gold);color:var(--gold-light)}
+.btn-interest:hover:not(:disabled){border-color:var(--border-h);color:var(--cream)}
+.btn-add{background:linear-gradient(135deg,rgba(201,168,76,.15),rgba(201,168,76,.25));border:1px solid var(--border);color:var(--gold-light);padding:11px 24px}
+.btn-add:hover:not(:disabled){background:linear-gradient(135deg,rgba(201,168,76,.25),rgba(201,168,76,.35));border-color:var(--border-h)}
+.err-msg{background:rgba(192,57,43,.12);border:1px solid rgba(192,57,43,.3);border-radius:3px;padding:9px 12px;color:#e07070;font-size:.78rem;margin-bottom:16px}
+.ok-msg{background:var(--ok-dim);border:1px solid rgba(46,204,113,.3);border-radius:3px;padding:9px 12px;color:#6fcf97;font-size:.78rem;margin-bottom:16px}
+
+/* ── MONTH VIEW ── */
+.month-nav{display:flex;align-items:center;justify-content:space-between;padding:22px 0 16px}
+.month-label{font-family:'Playfair Display',serif;font-size:1.5rem;color:var(--gold-light)}
+.month-arrow{background:none;border:1px solid var(--border);border-radius:3px;width:34px;height:34px;color:var(--muted-light);cursor:pointer;font-size:1rem;transition:all .2s;display:flex;align-items:center;justify-content:center}
+.month-arrow:hover{border-color:var(--border-h);color:var(--cream)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:rgba(201,168,76,.1);border:1px solid var(--border);border-radius:4px;overflow:hidden}
+.cal-dow{background:rgba(201,168,76,.08);padding:8px 0;text-align:center;font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.cal-cell{background:var(--navy-mid);padding:8px 6px 10px;min-height:68px;cursor:pointer;position:relative;transition:background .18s}
+.cal-cell:hover{background:#1c2840}
+.cal-cell.empty{background:rgba(0,0,0,.18);cursor:default}
+.cal-cell.today .cal-day-num{background:var(--gold);color:#0a0e1a;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-weight:600}
+.cal-day-num{font-family:'Josefin Sans',sans-serif;font-size:.82rem;color:var(--cream);margin-bottom:5px;width:24px;height:24px;display:flex;align-items:center;justify-content:center}
+.cal-cell.empty .cal-day-num{color:var(--muted)}
+.event-dots{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}
+.event-dot{width:6px;height:6px;border-radius:50%;background:var(--gold);opacity:.75}
+.event-dot.extra{background:var(--muted);opacity:.5;font-size:.5rem}
+.event-count-chip{font-size:.58rem;font-family:'Josefin Sans',sans-serif;color:var(--gold);letter-spacing:.04em;opacity:.85}
+
+/* ── DAY VIEW ── */
+.day-header{display:flex;align-items:center;gap:14px;padding:22px 0 18px;border-bottom:1px solid var(--border);margin-bottom:20px}
+.day-title{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold-light)}
+.day-empty{text-align:center;padding:50px 0;color:var(--muted);font-style:italic;font-size:.88rem}
+.event-card{display:flex;gap:14px;background:linear-gradient(160deg,rgba(17,24,39,.9),rgba(14,20,35,.95));border:1px solid var(--border);border-radius:4px;padding:14px;margin-bottom:12px;cursor:pointer;transition:all .22s;position:relative;overflow:hidden}
+.event-card::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:var(--gold);opacity:.5;transition:opacity .2s}
+.event-card:hover{border-color:var(--border-h);transform:translateY(-1px);box-shadow:0 4px 20px rgba(0,0,0,.3)}
+.event-card:hover::before{opacity:1}
+.event-card-img{width:90px;height:90px;min-width:90px;border-radius:3px;object-fit:cover;border:1px solid rgba(201,168,76,.15)}
+.event-card-img-placeholder{width:90px;height:90px;min-width:90px}
+.event-card-body{flex:1;min-width:0}
+.event-card-title{font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.event-card-meta{font-size:.7rem;color:var(--muted);letter-spacing:.04em;margin-bottom:5px}
+.event-card-meta span{color:var(--muted-light);margin-right:10px}
+.event-card-desc{font-size:.78rem;color:var(--cream);opacity:.75;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.event-card-footer{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.interest-badge{font-size:.68rem;font-family:'Josefin Sans',sans-serif;letter-spacing:.06em;color:var(--muted);display:flex;align-items:center;gap:5px}
+
+/* ── EVENT DETAIL VIEW ── */
+.event-detail-img{width:100%;max-height:320px;object-fit:cover;border-radius:4px;border:1px solid var(--border);margin-bottom:20px}
+.event-detail-title{font-family:'Playfair Display',serif;font-size:1.7rem;color:var(--gold-light);margin-bottom:12px;line-height:1.3}
+.event-detail-meta{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:18px}
+.meta-chip{font-size:.72rem;font-family:'Josefin Sans',sans-serif;letter-spacing:.08em;color:var(--muted-light);display:flex;align-items:center;gap:6px}
+.meta-chip .meta-icon{color:var(--gold);font-size:.85rem}
+.event-detail-desc{font-size:.9rem;line-height:1.8;color:var(--cream);background:rgba(0,0,0,.18);border:1px solid rgba(201,168,76,.1);border-radius:3px;padding:16px 18px;margin-bottom:20px;white-space:pre-wrap;word-break:break-word}
+.interest-row{display:flex;align-items:center;gap:16px;padding:16px 0;border-top:1px solid var(--border)}
+
+/* ── ADD EVENT FORM ── */
+.form-panel{background:linear-gradient(160deg,rgba(17,24,39,.97),rgba(10,14,26,.98));border:1px solid var(--border);border-radius:5px;padding:26px 24px;margin-top:24px;position:relative}
+.form-panel::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);border-radius:5px 5px 0 0}
+.form-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:20px}
+.form-row{margin-bottom:14px}
+.form-textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid rgba(201,168,76,.22);border-radius:3px;padding:10px 13px;color:var(--cream);font-family:'Spectral',serif;font-size:14px;outline:none;resize:vertical;min-height:90px;transition:border-color .2s}
+.form-textarea:focus{border-color:var(--border-h)}
+.char-count{font-size:.66rem;color:var(--muted);text-align:right;margin-top:3px}
+.img-upload-area{border:2px dashed rgba(201,168,76,.25);border-radius:4px;padding:20px;text-align:center;cursor:pointer;transition:all .2s;position:relative}
+.img-upload-area:hover{border-color:var(--border-h);background:rgba(201,168,76,.04)}
+.img-upload-area input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.img-upload-label{font-size:.72rem;font-family:'Josefin Sans',sans-serif;letter-spacing:.1em;color:var(--muted-light);text-transform:uppercase}
+.img-preview-wrap{margin-top:12px;text-align:center;display:none}
+.img-preview-wrap img{max-width:200px;max-height:200px;border-radius:4px;border:1px solid var(--border)}
+.img-size-note{font-size:.65rem;color:var(--muted);margin-top:6px}
+.form-actions{display:flex;gap:10px;margin-top:20px}
+.divider{border:none;border-top:1px solid var(--border);margin:20px 0}
+
+/* ── SPIN ── */
+.spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(201,168,76,.3);border-top-color:var(--gold);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── USER BADGE ── */
+.user-badge{display:flex;align-items:center;gap:8px;font-size:.7rem;color:var(--muted)}
+.user-badge strong{color:var(--gold-light)}
+.logout-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;margin-left:6px;padding:3px 6px;border-radius:2px;transition:color .2s}
+.logout-btn:hover{color:var(--cream)}
+
+/* ── NOTIFICATION ── */
+.notif{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1a2440;border:1px solid var(--border-h);border-radius:4px;padding:10px 20px;font-size:.8rem;font-family:'Josefin Sans',sans-serif;letter-spacing:.08em;color:var(--cream);z-index:1000;animation:notifIn .3s ease;pointer-events:none;white-space:nowrap}
+.notif.err{border-color:rgba(192,57,43,.5);background:rgba(20,10,10,.95);color:#e07070}
+@keyframes notifIn{from{opacity:0;transform:translateX(-50%) translateY(12px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+</style>
+</head>
+<body>
+<div class="bg-fixed"></div>
+<div class="hex-bg"></div>
+
+<div class="wrap">
+  <header class="cal-header">
+    <div class="cal-header-left">
+      <div class="cal-logo">⬡</div>
+      <div>
+        <div class="cal-title">Community Calendar</div>
+        <div class="cal-subtitle">Arkology Events</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px">
+      <div id="user-badge-wrap" style="display:none"></div>
+      <a href="/citizen-portal" class="home-link">← Citizen Portal</a>
+    </div>
+  </header>
+
+  <div style="background:rgba(201,168,76,.06);border:1px solid rgba(201,168,76,.15);border-radius:3px;padding:8px 14px;margin-top:12px;font-size:.72rem;color:var(--muted-light);letter-spacing:.02em">
+    📌 Residents may post up to <strong style="color:var(--gold-light)">4 events per month</strong>.
+  </div>
+
+  <div id="app"></div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════
+const state = {
+  view: 'login',      // login | month | day | event | add
+  resId: null,
+  resName: '',
+  password: '',   // from citizen portal session
+  pin: '',        // legacy (kept for backward compat)
+  year: new Date().getFullYear(),
+  month: new Date().getMonth() + 1,  // 1-based
+  dayY: null, dayM: null, dayD: null,
+  dayEvents: [],
+  eventId: null,
+  eventData: null,
+  monthData: {},      // {date_str: count}
+  addForm: { title:'', time:'', location:'', description:'', imageData:null, imageFilename:null },
+  loading: false,
+};
+
+// Load session from Citizen Portal
+function loadPortalSession() {
+  try {
+    const raw = ArkSession.getItem('ark_portal_session');
+    if (raw) {
+      const sess = JSON.parse(raw);
+      if (sess && sess.resId) {
+        state.resId    = sess.resId;
+        state.resName  = sess.name || '';
+        state.password = sess.password || '';
+        return true;
+      }
+    }
+  } catch(e) {}
+  return false;
+}
+
+function getAuthPayload() {
+  // Return whichever auth method is set
+  if (state.password) return { resId: state.resId, password: state.password };
+  return { ...getAuthPayload() };
+}
+
+function fmt_date(y,m,d) { return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+function fmt_display_date(y,m,d) {
+  const dt = new Date(y,m-1,d);
+  return dt.toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+}
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAYS   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+// ═══════════════════════════════════════════════════════════════════
+// API
+// ═══════════════════════════════════════════════════════════════════
+async function api(method, path, body) {
+  const opts = { method, headers: {'Content-Type':'application/json'} };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(path, opts);
+  const data = await res.json();
+  if (!res.ok && !data.success) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// NOTIFICATIONS
+// ═══════════════════════════════════════════════════════════════════
+let notifTimer = null;
+function notify(msg, type='ok') {
+  if (notifTimer) clearTimeout(notifTimer);
+  const old = document.querySelector('.notif');
+  if (old) old.remove();
+  const el = document.createElement('div');
+  el.className = 'notif' + (type === 'err' ? ' err' : '');
+  el.textContent = msg;
+  document.body.appendChild(el);
+  notifTimer = setTimeout(()=>el.remove(), 3000);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// IMAGE COMPRESSION (client-side, before upload)
+// ═══════════════════════════════════════════════════════════════════
+function compressImage(file, callback) {
+  if (file.size > 1024*1024) { callback(null, 'File must be under 1 MB.'); return; }
+  if (!file.type.match(/image\/(jpeg|jpg|png)/i)) { callback(null, 'Only JPG or PNG allowed.'); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const MAX = 600;
+      let w = img.width, h = img.height;
+      if (w > MAX || h > MAX) {
+        const s = Math.min(MAX/w, MAX/h);
+        w = Math.floor(w * s); h = Math.floor(h * s);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      // Reduce quality until under 100 KB
+      let q = 0.88, dataUrl;
+      const TARGET = 100 * 1024 * 1.37; // base64 overhead
+      do {
+        dataUrl = canvas.toDataURL('image/jpeg', q);
+        q -= 0.06;
+      } while (dataUrl.length > TARGET && q > 0.15);
+      callback(dataUrl, null);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// RENDER ENGINE
+// ═══════════════════════════════════════════════════════════════════
+function render() {
+  const app = document.getElementById('app');
+  const badgeWrap = document.getElementById('user-badge-wrap');
+
+  if (state.resId) {
+    badgeWrap.style.display = 'flex';
+    badgeWrap.innerHTML = `<div class="user-badge">
+      Signed in as <strong>${escH(state.resName)} #${state.resId}</strong>
+      <a href="/citizen-portal" style="color:var(--muted);font-size:.65rem;margin-left:8px;text-decoration:underline">← Citizen Portal</a>
+    </div>`;
+  } else {
+    badgeWrap.style.display = 'none';
+  }
+
+  switch(state.view) {
+    case 'login':  app.innerHTML = renderLogin();  break;
+    case 'month':  app.innerHTML = renderMonth();  break;
+    case 'day':    app.innerHTML = renderDay();    break;
+    case 'event':  app.innerHTML = renderEvent();  break;
+    default:       app.innerHTML = renderLogin();
+  }
+}
+
+function escH(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// LOGIN VIEW
+// ═══════════════════════════════════════════════════════════════════
+function renderLogin() {
+  return `<div class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-hex">🔐</div>
+      <div class="auth-heading">Community Calendar</div>
+      <div class="auth-sub">Sign in via Citizen Portal</div>
+      <p style="font-size:.82rem;color:var(--muted);text-align:center;margin-bottom:20px;line-height:1.7">
+        Access to the Community Calendar requires signing in through the Citizen Portal.
+      </p>
+      <a href="/citizen-portal" style="display:block;width:100%;background:linear-gradient(135deg,#3a2f0f,var(--gold));border:none;border-radius:2px;padding:13px;color:#080807;font-family:'Spectral',serif;font-size:.75rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;cursor:pointer;text-align:center;text-decoration:none;box-sizing:border-box">
+        Go to Citizen Portal →
+      </a>
+    </div>
+  </div>`;
+}
+
+async function doLogin() { /* Legacy — calendar now uses portal session */ }
+
+function doLogout() {
+  ArkSession.removeItem('ark_portal_session');
+  window.location.href = '/citizen-portal';
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// MONTH VIEW
+// ═══════════════════════════════════════════════════════════════════
+async function loadMonth(y, m) {
+  try {
+    const data = await api('GET', `/api/cal/month?y=${y}&m=${m}`);
+    state.monthData = data;
+    state.year = y; state.month = m;
+  } catch(e) { notify('Could not load events: ' + e.message, 'err'); }
+}
+
+function renderMonth() {
+  const y = state.year, m = state.month;
+  const today = new Date();
+  const firstDay = new Date(y, m-1, 1).getDay(); // 0=Sun
+  const daysInMonth = new Date(y, m, 0).getDate();
+
+  let cells = '';
+  // Empty cells before first day
+  for (let i=0; i<firstDay; i++) cells += `<div class="cal-cell empty"><div class="cal-day-num"></div></div>`;
+  // Day cells
+  for (let d=1; d<=daysInMonth; d++) {
+    const ds = fmt_date(y,m,d);
+    const cnt = state.monthData[ds] || 0;
+    const isToday = today.getFullYear()===y && today.getMonth()===m-1 && today.getDate()===d;
+    const dots = cnt > 0 ? `<div class="event-dots">
+      ${[...Array(Math.min(cnt,5))].map(()=>'<div class="event-dot"></div>').join('')}
+      ${cnt>5?`<span class="event-count-chip">+${cnt-5}</span>`:''}
+    </div>` : '';
+    cells += `<div class="cal-cell${isToday?' today':''}" onclick="gotoDay(${y},${m},${d})">
+      <div class="cal-day-num">${d}</div>
+      ${dots}
+    </div>`;
+  }
+  // Fill trailing cells to complete last row
+  const total = firstDay + daysInMonth;
+  const trailing = (7 - (total % 7)) % 7;
+  for (let i=0; i<trailing; i++) cells += `<div class="cal-cell empty"><div class="cal-day-num"></div></div>`;
+
+  const dowHeaders = DAYS.map(d=>`<div class="cal-dow">${d}</div>`).join('');
+
+  return `
+    <div class="month-nav">
+      <button class="month-arrow" onclick="changeMonth(-1)">&#8592;</button>
+      <div class="month-label">${MONTHS[m-1]} ${y}</div>
+      <button class="month-arrow" onclick="changeMonth(1)">&#8594;</button>
+    </div>
+    <div class="cal-grid">
+      ${dowHeaders}
+      ${cells}
+    </div>
+    <div style="margin-top:12px;font-size:.68rem;color:var(--muted);text-align:center">
+      Click a day to view or add events
+    </div>`;
+}
+
+async function changeMonth(dir) {
+  let y = state.year, m = state.month + dir;
+  if (m > 12) { m=1; y++; }
+  if (m < 1)  { m=12; y--; }
+  await loadMonth(y, m);
+  render();
+}
+
+async function gotoDay(y,m,d) {
+  state.loading = true;
+  try {
+    const events = await api('GET', `/api/cal/day?y=${y}&m=${m}&d=${d}&resId=${state.resId}`);
+    state.dayY=y; state.dayM=m; state.dayD=d;
+    state.dayEvents = events;
+    state.view = 'day';
+    // Reset add form
+    state.addForm = { title:'', time:'', location:'', description:'', imageData:null, imageFilename:null };
+    render();
+  } catch(e) { notify('Failed to load day: '+e.message,'err'); }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// DAY VIEW
+// ═══════════════════════════════════════════════════════════════════
+function renderDay() {
+  const {dayY:y, dayM:m, dayD:d} = state;
+  const dateLabel = fmt_display_date(y,m,d);
+  const ds = fmt_date(y,m,d);
+
+  const eventCards = state.dayEvents.map(ev => {
+    const imgHtml = ev.image_filename
+      ? `<img class="event-card-img" src="/api/cal/image/${escH(ev.image_filename)}" alt="event" loading="lazy">`
+      : `<div class="event-card-img-placeholder"></div>`;
+    const timeStr = ev.time ? `<span>🕐 ${escH(ev.time)}</span>` : '';
+    const locStr  = ev.location ? `<span>📍 ${escH(ev.location)}</span>` : '';
+    const descSnip = ev.description ? ev.description.slice(0,140) + (ev.description.length>140?'…':'') : '<em style="opacity:.5">No description</em>';
+    return `<div class="event-card" onclick="gotoEvent(${ev.id})">
+      ${imgHtml}
+      <div class="event-card-body">
+        <div class="event-card-title">${escH(ev.title)}</div>
+        <div class="event-card-meta">${timeStr}${locStr}<span>👤 ${escH(ev.creator_name)}</span></div>
+        <div class="event-card-desc">${escH(descSnip)}</div>
+        <div class="event-card-footer">
+          <div class="interest-badge">⭐ ${ev.interested_count} interested${ev.is_interested?' · <span style="color:var(--gold)">You\'re in</span>':''}</div>
+          <span style="font-size:.65rem;color:var(--muted);font-family:'Josefin Sans',sans-serif;letter-spacing:.06em">VIEW →</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const empty = state.dayEvents.length === 0
+    ? `<div class="day-empty">No events scheduled for this day.<br>Be the first to add one below.</div>`
+    : '';
+
+  return `
+    <div class="day-header">
+      <button class="btn btn-ghost btn-sm" onclick="backToMonth()">← Back</button>
+      <div class="day-title">${dateLabel}</div>
+    </div>
+
+    ${eventCards}
+    ${empty}
+
+    <hr class="divider">
+
+    <div id="add-event-toggle" style="text-align:center">
+      <button class="btn btn-add" onclick="showAddForm()">+ Add Event</button>
+    </div>
+    <div id="add-event-form" style="display:none">
+      ${renderAddForm(ds)}
+    </div>`;
+}
+
+function renderAddForm(ds) {
+  return `<div class="form-panel">
+    <div class="form-title">📅 New Event — ${ds}</div>
+    <div id="add-err" style="display:none" class="err-msg"></div>
+    <div id="add-ok"  style="display:none" class="ok-msg"></div>
+
+    <div class="form-row">
+      <label class="field-label">Title <span style="color:var(--muted);font-size:.6rem">(max 50 chars)</span></label>
+      <input class="field-input" id="add-title" maxlength="50" placeholder="Event title…"
+        oninput="updateCharCount('add-title','add-title-count',50)">
+      <div class="char-count"><span id="add-title-count">0</span>/50</div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="form-row">
+        <label class="field-label">Time <span style="color:var(--muted);font-size:.6rem">(optional)</span></label>
+        <input class="field-input" id="add-time" type="time" style="color-scheme:dark">
+      </div>
+      <div class="form-row">
+        <label class="field-label">Location <span style="color:var(--muted);font-size:.6rem">(optional)</span></label>
+        <input class="field-input" id="add-loc" maxlength="200" placeholder="Where?">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <label class="field-label">Description <span style="color:var(--muted);font-size:.6rem">(max 1000 chars)</span></label>
+      <textarea class="form-textarea" id="add-desc" maxlength="1000" placeholder="What's this event about?"
+        oninput="updateCharCount('add-desc','add-desc-count',1000)"></textarea>
+      <div class="char-count"><span id="add-desc-count">0</span>/1000</div>
+    </div>
+
+    <div class="form-row">
+      <label class="field-label">Image <span style="color:var(--muted);font-size:.6rem">(JPG/PNG · max 1 MB · auto-compressed to 600×600, ≤100 KB)</span></label>
+      <div class="img-upload-area" id="upload-area" onclick="document.getElementById('img-file').click()">
+        <div class="img-upload-label">📷 Click to upload image</div>
+        <div class="img-size-note" id="img-note">Accepts JPG or PNG under 1 MB</div>
+        <input type="file" id="img-file" accept="image/jpeg,image/png" style="display:none" onchange="handleImageFile(this)">
+      </div>
+      <div class="img-preview-wrap" id="img-preview-wrap">
+        <img id="img-preview" src="" alt="preview">
+        <div style="font-size:.65rem;color:var(--gold);margin-top:6px" id="img-size-display"></div>
+        <button class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="clearImage()">✕ Remove</button>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-primary" id="add-submit-btn" onclick="submitAddEvent('${ds}')">
+        <span id="add-submit-label">Save Event</span>
+        <span id="add-submit-spin" class="spin" style="display:none"></span>
+      </button>
+      <button class="btn btn-ghost" onclick="hideAddForm()">Cancel</button>
+    </div>
+  </div>`;
+}
+
+function showAddForm() {
+  document.getElementById('add-event-toggle').style.display='none';
+  document.getElementById('add-event-form').style.display='block';
+}
+function hideAddForm() {
+  document.getElementById('add-event-form').style.display='none';
+  document.getElementById('add-event-toggle').style.display='block';
+}
+function updateCharCount(inputId, countId, max) {
+  const el = document.getElementById(inputId);
+  const cnt = document.getElementById(countId);
+  if (el && cnt) cnt.textContent = el.value.length;
+}
+function handleImageFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const noteEl = document.getElementById('img-note');
+  noteEl.textContent = 'Compressing…';
+  compressImage(file, (dataUrl, err) => {
+    if (err) { noteEl.textContent = err; notify(err,'err'); return; }
+    state.addForm.imageData = dataUrl;
+    document.getElementById('img-preview').src = dataUrl;
+    document.getElementById('img-preview-wrap').style.display='block';
+    const kb = Math.round(dataUrl.length * 0.75 / 1024);
+    document.getElementById('img-size-display').textContent = `Compressed: ~${kb} KB`;
+    noteEl.textContent = '✓ Image ready';
+  });
+}
+function clearImage() {
+  state.addForm.imageData = null;
+  document.getElementById('img-preview-wrap').style.display='none';
+  document.getElementById('img-note').textContent = 'Accepts JPG or PNG under 1 MB';
+  document.getElementById('img-file').value='';
+}
+
+async function submitAddEvent(ds) {
+  const title = document.getElementById('add-title')?.value?.trim();
+  const time  = document.getElementById('add-time')?.value?.trim();
+  const loc   = document.getElementById('add-loc')?.value?.trim();
+  const desc  = document.getElementById('add-desc')?.value?.trim();
+  const errEl = document.getElementById('add-err');
+  const okEl  = document.getElementById('add-ok');
+  const btn   = document.getElementById('add-submit-btn');
+  const lbl   = document.getElementById('add-submit-label');
+  const spn   = document.getElementById('add-submit-spin');
+
+  errEl.style.display='none'; okEl.style.display='none';
+  if (!title) { errEl.textContent='Title is required.'; errEl.style.display='block'; return; }
+
+  btn.disabled=true; lbl.style.display='none'; spn.style.display='inline-block';
+
+  try {
+    let imageFilename = null;
+    // Upload image first if present
+    if (state.addForm.imageData) {
+      const imgRes = await api('POST', '/api/cal/upload', {
+        ...getAuthPayload(),
+        imageData: state.addForm.imageData
+      });
+      imageFilename = imgRes.filename;
+    }
+    // Create event
+    await api('POST', '/api/cal/event', {
+      ...getAuthPayload(),
+      date: ds, time, title, location: loc, description: desc,
+      image_filename: imageFilename
+    });
+    okEl.textContent = '✓ Event created!';
+    okEl.style.display='block';
+    notify('Event added!');
+    // Reload day events
+    const events = await api('GET', `/api/cal/day?y=${state.dayY}&m=${state.dayM}&d=${state.dayD}&resId=${state.resId}`);
+    state.dayEvents = events;
+    // Also bump month count
+    state.monthData[ds] = (state.monthData[ds] || 0) + 1;
+    state.addForm = { title:'', time:'', location:'', description:'', imageData:null, imageFilename:null };
+    render();
+  } catch(e) {
+    errEl.textContent = e.message;
+    errEl.style.display='block';
+    btn.disabled=false; lbl.style.display='inline'; spn.style.display='none';
+  }
+}
+
+function backToMonth() {
+  state.view='month'; render();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// EVENT DETAIL VIEW
+// ═══════════════════════════════════════════════════════════════════
+async function gotoEvent(eventId) {
+  try {
+    const ev = await api('GET', `/api/cal/event/${eventId}?resId=${state.resId}`);
+    state.eventId = eventId;
+    state.eventData = ev;
+    state.view = 'event';
+    render();
+  } catch(e) { notify('Could not load event: '+e.message,'err'); }
+}
+
+function renderEvent() {
+  const ev = state.eventData;
+  if (!ev) return '<div style="padding:40px;text-align:center;color:var(--muted)">Loading…</div>';
+
+  const imgHtml = ev.image_filename
+    ? `<img class="event-detail-img" src="/api/cal/image/${escH(ev.image_filename)}" alt="event photo">`
+    : '';
+
+  const timeRow  = ev.time     ? `<div class="meta-chip"><span class="meta-icon">🕐</span>${escH(ev.time)}</div>` : '';
+  const locRow   = ev.location ? `<div class="meta-chip"><span class="meta-icon">📍</span>${escH(ev.location)}</div>` : '';
+  const dateRow  = `<div class="meta-chip"><span class="meta-icon">📅</span>${escH(ev.date)}</div>`;
+  const creator  = `<div class="meta-chip"><span class="meta-icon">👤</span>Posted by ${escH(ev.creator_name)}</div>`;
+
+  const intBtnClass = 'btn btn-interest' + (ev.is_interested ? ' active' : '');
+  const intLabel = ev.is_interested ? '⭐ Interested' : '☆ Mark Interested';
+
+  return `
+    <div style="padding-top:20px">
+      <button class="btn btn-ghost btn-sm" onclick="backToDay()" style="margin-bottom:18px">← Back to Day</button>
+      ${imgHtml}
+      <div class="event-detail-title">${escH(ev.title)}</div>
+      <div class="event-detail-meta">
+        ${dateRow}${timeRow}${locRow}${creator}
+      </div>
+      ${ev.description
+        ? `<div class="event-detail-desc">${escH(ev.description)}</div>`
+        : `<div style="font-size:.82rem;color:var(--muted);font-style:italic;margin-bottom:16px">No description provided.</div>`
+      }
+      <div class="interest-row">
+        <button class="${intBtnClass}" id="int-btn" onclick="toggleInterest(${ev.id})">
+          <span id="int-label">${intLabel}</span>
+          <span id="int-spin" class="spin" style="display:none"></span>
+        </button>
+        <div class="interest-badge" id="int-count" style="margin-left:16px">
+          <strong style="color:var(--gold-light)">${ev.interested_count}</strong>&nbsp;interested
+        </div>
+      </div>
+    </div>`;
+}
+
+async function toggleInterest(eventId) {
+  const btn = document.getElementById('int-btn');
+  const lbl = document.getElementById('int-label');
+  const spn = document.getElementById('int-spin');
+  if (!btn) return;
+  btn.disabled=true; lbl.style.display='none'; spn.style.display='inline-block';
+  try {
+    const d = await api('POST', `/api/cal/event/${eventId}/interest`, {resId:state.resId, pin:state.pin});
+    // Update state
+    state.eventData.is_interested = d.interested;
+    state.eventData.interested_count = d.count;
+    // Update DOM directly for snappiness
+    lbl.textContent = d.interested ? '⭐ Interested' : '☆ Mark Interested';
+    btn.className = 'btn btn-interest' + (d.interested?' active':'');
+    document.getElementById('int-count').innerHTML =
+      `<strong style="color:var(--gold-light)">${d.count}</strong>&nbsp;interested`;
+    notify(d.interested ? 'Marked as interested!' : 'Removed interest');
+  } catch(e) {
+    notify('Failed: '+e.message,'err');
+  } finally {
+    btn.disabled=false; lbl.style.display='inline'; spn.style.display='none';
+  }
+}
+
+function backToDay() {
+  state.view = 'day';
+  render();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// BOOT — Auto-login from Citizen Portal session
+// ═══════════════════════════════════════════════════════════════════
+(async function boot() {
+  if (loadPortalSession()) {
+    try {
+      await loadMonth(state.year, state.month);
+      state.view = 'month';
+    } catch(e) {
+      state.view = 'login';
+    }
+  } else {
+    state.view = 'login';
+  }
+  render();
+})();
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

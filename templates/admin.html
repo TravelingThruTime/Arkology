@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Arkology — Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Josefin+Sans:wght@300;400;600&family=EB+Garamond:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#080807;color:#e0d5bc;font-family:'EB Garamond',Georgia,serif;font-size:15px;min-height:100vh}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-thumb{background:#2a2720}
+input,textarea,select{outline:none;font-family:'EB Garamond',Georgia,serif}
+input:focus,textarea:focus,select:focus{border-color:#3a3020!important}
+button{transition:all .2s;cursor:pointer}
+button:hover:not(:disabled){filter:brightness(1.12)}
+button:disabled{opacity:.5;cursor:not-allowed}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.fade{animation:fadeSlide .25s ease}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+
+/* Layout */
+#login-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;background:#080807}
+#app-screen{display:none;min-height:100vh}
+
+/* Login */
+.login-wrap{width:360px}
+.login-brand{text-align:center;margin-bottom:32px}
+.login-brand-name{font-family:'Playfair Display',serif;font-size:34px;font-weight:900;color:#e8d9b0;letter-spacing:2px}
+.login-brand-sub{font-family:'Josefin Sans',sans-serif;font-size:11px;letter-spacing:4px;color:#c9a84c;text-transform:uppercase;margin-top:4px}
+
+/* Card */
+.card{background:#0e0e0e;border:1px solid #1e1e18;border-radius:4px;padding:20px 24px}
+
+/* Inputs */
+.input{width:100%;background:#0a0a0a;border:1px solid #2a2720;border-radius:3px;color:#e0d5bc;font-family:'EB Garamond',serif;font-size:15px;padding:9px 14px}
+.label{font-family:'Josefin Sans',sans-serif;font-size:10px;color:#c9a84c;letter-spacing:2px;text-transform:uppercase;display:block;margin-bottom:6px}
+.field{margin-bottom:16px}
+textarea.input{min-height:80px;resize:vertical}
+select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23c9a84c' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
+select.input option{background:#0e0e0e}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;border:none;border-radius:3px;font-family:'Josefin Sans',sans-serif;font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;padding:10px 22px;cursor:pointer}
+.btn-primary{background:linear-gradient(135deg,#3a2f0f,#c9a84c);color:#080807}
+.btn-danger{background:#1a0808;border:1px solid #6b2828;color:#c87a7a}
+.btn-success{background:#0e1a0d;border:1px solid #2a6b28;color:#7ec87a}
+.btn-ghost{background:none;border:1px solid #2a2720;color:#8a7d65}
+.btn-sm{padding:7px 14px;font-size:10px}
+.btn-full{width:100%}
+
+/* Header */
+.hdr{background:#0a0a08;border-bottom:1px solid #1e1e18;padding:18px 40px;display:flex;justify-content:space-between;align-items:center}
+.hdr-brand{display:flex;align-items:center;gap:16px}
+.hdr-name{font-family:'Playfair Display',serif;font-size:18px;font-weight:900;color:#e8d9b0;letter-spacing:1px}
+.hdr-sub{font-family:'Josefin Sans',sans-serif;font-size:9px;letter-spacing:3px;color:#c9a84c66;text-transform:uppercase}
+.hdr-actions{display:flex;gap:12px;align-items:center}
+.hdr-link{font-family:'Josefin Sans',sans-serif;font-size:10px;color:#555;letter-spacing:2px;text-decoration:none}
+
+/* Tabs */
+.tabs{background:#09090a;border-bottom:1px solid #1a1a14;padding:0 40px;display:flex;position:sticky;top:0;z-index:100}
+.tab{background:none;border:none;border-bottom:2px solid transparent;color:#555;font-family:'Josefin Sans',sans-serif;font-size:10px;letter-spacing:2px;text-transform:uppercase;padding:14px 18px 12px;cursor:pointer;transition:color .2s;filter:none;transform:none}
+.tab.active{border-bottom-color:#c9a84c;color:#c9a84c}
+
+/* Content */
+.content{max-width:860px;margin:0 auto;padding:32px 40px 80px}
+.section-title{font-family:'Playfair Display',serif;font-size:24px;font-weight:900;color:#e0d5bc;margin-bottom:24px}
+.section-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
+.muted{font-family:'Josefin Sans',sans-serif;font-size:10px;color:#555;letter-spacing:1.5px;text-transform:uppercase}
+.err-text{color:#e87777;font-family:'Josefin Sans',sans-serif;font-size:11px;margin-bottom:12px}
+
+/* Toggle */
+.toggle-wrap{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:16px 0;border-bottom:1px solid #1a1a14}
+.toggle-wrap:last-child{border-bottom:none}
+.toggle-info-name{color:#e0d5bc;font-family:'Playfair Display',serif;font-size:16px}
+.toggle-info-desc{color:#5a5040;font-size:13px;margin-top:2px}
+.toggle{display:flex;align-items:center;gap:12px;cursor:pointer}
+.toggle-track{width:44px;height:24px;border-radius:12px;position:relative;transition:background .2s}
+.toggle-track.on{background:#2a6b28;border:1px solid #4a9b48}
+.toggle-track.off{background:#2a2720;border:1px solid #3a3020}
+.toggle-knob{position:absolute;top:3px;width:16px;height:16px;border-radius:50%;transition:left .2s}
+.toggle-track.on .toggle-knob{left:22px;background:#7ec87a}
+.toggle-track.off .toggle-knob{left:3px;background:#555}
+.toggle-label{font-family:'Josefin Sans',sans-serif;font-size:12px;letter-spacing:1px;transition:color .2s}
+.toggle-track.on+.toggle-label{color:#7ec87a}
+.toggle-track.off+.toggle-label{color:#555}
+
+/* Item rows */
+.item-row{padding:14px 0;border-bottom:1px solid #1a1a14;display:flex;align-items:flex-start;gap:16px}
+.item-row:last-child{border-bottom:none}
+.item-name{font-family:'Playfair Display',serif;font-size:16px;color:#e0d5bc;margin-bottom:3px}
+.item-name.inactive{color:#444}
+.item-sub{color:#6a6052;font-size:13px}
+.item-actions{display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap}
+
+/* Inline form */
+.inline-form{background:#0a0a09;border:1px solid #3a3020;border-radius:4px;padding:20px;margin-bottom:16px}
+.inline-form-title{font-family:'Josefin Sans',sans-serif;font-size:10px;color:#c9a84c;letter-spacing:2px;margin-bottom:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+
+/* Results bar */
+.result-bar-wrap{padding:10px 0;border-bottom:1px solid #1a1a14}
+.result-bar-row{display:flex;justify-content:space-between;margin-bottom:5px;font-size:13px}
+.result-bar{background:#1a1a14;height:6px;border-radius:3px;overflow:hidden;margin-bottom:2px}
+.result-bar-fill{height:100%;border-radius:3px;transition:width .6s}
+
+/* Notification toast */
+#toast{position:fixed;bottom:28px;right:28px;z-index:9999;padding:11px 20px;border-radius:3px;font-family:'Josefin Sans',sans-serif;font-size:11px;letter-spacing:1px;display:none}
+#toast.ok{background:#0e1a0d;border:1px solid #2a6b28;color:#7ec87a}
+#toast.err{background:#2a1010;border:1px solid #8b2020;color:#e87777}
+
+/* Confirm modal */
+#confirm-modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:1000}
+#confirm-modal.show{display:flex}
+.confirm-box{max-width:360px;width:90%}
+.confirm-msg{color:#8a7d65;font-size:14px;margin-bottom:20px}
+.confirm-actions{display:flex;gap:10px}
+
+/* Option tags */
+.option-tag{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#080808;border:1px solid #2a2a1e;border-radius:3px;margin-bottom:6px}
+.option-tag-name{color:#c9c0a0;font-size:14px}
+.option-remove{background:none;border:none;color:#663;font-size:16px;cursor:pointer;padding:0 4px}
+.option-add-row{display:flex;gap:10px;margin-top:4px}
+.hint{font-family:'Josefin Sans',sans-serif;font-size:10px;color:#444;margin-top:6px;letter-spacing:1px}
+</style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="login-screen">
+  <div class="login-wrap">
+    <div class="login-brand">
+      <div class="login-brand-name">ARKOLOGY</div>
+      <div class="login-brand-sub">Admin Panel</div>
+    </div>
+    <div class="card">
+      <div class="field">
+        <span class="label">Admin Password</span>
+        <input type="password" class="input" id="pwd-input" placeholder="Enter password…" autofocus>
+      </div>
+      <div id="login-err" class="err-text" style="display:none"></div>
+      <button class="btn btn-primary btn-full" onclick="doLogin()">Enter Admin Panel →</button>
+    </div>
+    <div style="margin-top:20px;text-align:center">
+      <a href="/" style="font-family:'Josefin Sans',sans-serif;font-size:10px;color:#3a3020;letter-spacing:2px;text-decoration:none">← Back to Registry</a>
+    </div>
+  </div>
+</div>
+
+<!-- APP SCREEN -->
+<div id="app-screen">
+  <header class="hdr">
+    <div class="hdr-brand">
+      <svg width="28" height="32" viewBox="0 0 38 44"><polygon points="19,2 36,11 36,33 19,42 2,33 2,11" fill="none" stroke="#c9a84c" stroke-width="2"/><text x="19" y="27" text-anchor="middle" fill="#c9a84c" font-family="serif" font-size="14" font-weight="bold">A</text></svg>
+      <div>
+        <div class="hdr-name">ARKOLOGY</div>
+        <div class="hdr-sub">Admin Panel</div>
+      </div>
+    </div>
+    <div class="hdr-actions">
+      <a href="/election" class="hdr-link">← View Election</a>
+      <button class="btn btn-ghost btn-sm" onclick="logout()">Log Out</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tab-bar">
+    <button class="tab active" data-tab="overview" onclick="switchTab('overview',this)">Overview</button>
+    <button class="tab" data-tab="candidates" onclick="switchTab('candidates',this)">Candidates</button>
+    <button class="tab" data-tab="charities" onclick="switchTab('charities',this)">Charities</button>
+    <button class="tab" data-tab="proposals" onclick="switchTab('proposals',this)">Proposals</button>
+    <button class="tab" data-tab="results" onclick="switchTab('results',this)">Results</button>
+  </nav>
+
+  <div class="content">
+    <div id="tab-overview" class="fade"></div>
+    <div id="tab-candidates" class="fade" style="display:none"></div>
+    <div id="tab-charities" class="fade" style="display:none"></div>
+    <div id="tab-proposals" class="fade" style="display:none"></div>
+    <div id="tab-results" class="fade" style="display:none"></div>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div id="confirm-modal">
+  <div class="card confirm-box">
+    <div style="font-family:'Playfair Display',serif;font-size:18px;color:#e0d5bc;margin-bottom:12px">Confirm Action</div>
+    <p class="confirm-msg" id="confirm-msg"></p>
+    <div class="confirm-actions">
+      <button class="btn btn-danger" id="confirm-yes">Confirm</button>
+      <button class="btn btn-ghost" onclick="closeConfirm()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+let PWD = '';
+let STATE = {};
+let CONFIRM_CB = null;
+
+// ── Auth ──────────────────────────────────────────────────────────────────────
+async function doLogin() {
+  const p = document.getElementById('pwd-input').value;
+  const errEl = document.getElementById('login-err');
+  errEl.style.display = 'none';
+  try {
+    await api('POST', '/api/admin/auth', { password: p });
+    PWD = p;
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app-screen').style.display = 'block';
+    loadOverview();
+  } catch(e) {
+    errEl.textContent = e.message || 'Incorrect password.';
+    errEl.style.display = 'block';
+  }
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('login-screen').style.display !== 'none') doLogin();
+});
+
+function logout() { PWD = ''; location.reload(); }
+
+// ── Utility ───────────────────────────────────────────────────────────────────
+async function api(method, url, body, headers = {}) {
+  const h = { 'Content-Type': 'application/json', 'x-admin-password': PWD, ...headers };
+  const res = await fetch(url, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+function toast(msg, type = 'ok') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = type; t.style.display = 'block';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.style.display = 'none', 3000);
+}
+
+function confirm2(msg, cb) {
+  document.getElementById('confirm-msg').textContent = msg;
+  document.getElementById('confirm-yes').onclick = () => { closeConfirm(); cb(); };
+  document.getElementById('confirm-modal').classList.add('show');
+  CONFIRM_CB = cb;
+}
+function closeConfirm() { document.getElementById('confirm-modal').classList.remove('show'); }
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('[id^="tab-"]:not(#tab-bar)').forEach(d => d.style.display = 'none');
+  document.getElementById('tab-' + name).style.display = 'block';
+  if (name === 'overview')   loadOverview();
+  if (name === 'candidates') loadCandidates();
+  if (name === 'charities')  loadCharities();
+  if (name === 'proposals')  loadProposals();
+  if (name === 'results')    loadResults();
+}
+
+// ── OVERVIEW ─────────────────────────────────────────────────────────────────
+async function loadOverview() {
+  const el = document.getElementById('tab-overview');
+  try {
+    const state = await api('GET', '/api/state');
+    STATE = state;
+    el.innerHTML = `
+      <h2 class="section-title">Election Control</h2>
+
+      <div class="card" style="margin-bottom:20px">
+        <div class="label" style="margin-bottom:16px">Election Name</div>
+        <div style="display:flex;gap:10px">
+          <input class="input" id="elec-name" value="${esc(state.election_name || '')}" style="flex:1" placeholder="e.g. Annual Arkology Election · July 3rd">
+          <button class="btn btn-primary" onclick="saveName()">Save</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:20px">
+        <div class="label" style="margin-bottom:20px">Voting Windows</div>
+        ${makeToggle('hexarchy_open', 'Hexarchy Election', 'Allow residents to rate and vote for Hexarchy candidates', state.hexarchy_open)}
+        ${makeToggle('charity_open', 'Charity Market', 'Allow residents to allocate 0–10 ratings to charities', state.charity_open)}
+        ${makeToggle('democracy_open', 'Direct Democracy', 'Allow residents to vote on proposals and alliance selection', state.democracy_open)}
+      </div>
+
+      <div class="card">
+        <div class="label" style="margin-bottom:8px">Reset Votes</div>
+        <p style="color:#6a5a40;font-size:13px;margin-bottom:16px">Permanently clears votes. Use before a new election or during testing.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-danger" onclick="resetVotes('hexarchy')">Reset Hexarchy</button>
+          <button class="btn btn-danger" onclick="resetVotes('charity')">Reset Charity</button>
+          <button class="btn btn-danger" onclick="resetVotes('democracy')">Reset Democracy</button>
+          <button class="btn btn-danger" style="border-color:#8b2020;color:#e87777" onclick="resetVotes('all')">Reset ALL</button>
+        </div>
+      </div>`;
+  } catch(e) {
+    el.innerHTML = `<div style="color:#e87777;padding:40px;text-align:center">${e.message}</div>`;
+  }
+}
+
+function makeToggle(key, name, desc, isOn) {
+  return `<div class="toggle-wrap">
+    <div><div class="toggle-info-name">${name}</div><div class="toggle-info-desc">${desc}</div></div>
+    <label class="toggle" onclick="toggleSection('${key}',${isOn})">
+      <div class="toggle-track ${isOn ? 'on' : 'off'}"><div class="toggle-knob"></div></div>
+      <span class="toggle-label">${isOn ? 'OPEN' : 'CLOSED'}</span>
+    </label>
+  </div>`;
+}
+
+async function saveName() {
+  const v = document.getElementById('elec-name').value.trim();
+  await api('POST', '/api/admin/state', { key: 'election_name', value: v });
+  toast('Election name saved.');
+}
+
+async function toggleSection(key, current) {
+  await api('POST', '/api/admin/state', { key, value: current ? '0' : '1' });
+  toast(`${key.replace('_open','')} ${!current ? 'opened' : 'closed'}.`);
+  loadOverview();
+}
+
+async function resetVotes(type) {
+  confirm2(`Reset all ${type === 'all' ? '' : type + ' '}votes? This cannot be undone.`, async () => {
+    await api('POST', '/api/admin/reset-votes', { type });
+    toast(`${type} votes reset.`);
+  });
+}
+
+// ── CANDIDATES ────────────────────────────────────────────────────────────────
+let CANDS = [];
+async function loadCandidates() {
+  const el = document.getElementById('tab-candidates');
+  el.innerHTML = '<div style="color:#555;padding:20px 0">Loading…</div>';
+  CANDS = await api('GET', '/api/admin/candidates');
+  renderCandidates();
+}
+function renderCandidates(editing = null, adding = false) {
+  const el = document.getElementById('tab-candidates');
+  let h = `<div class="section-header"><h2 class="section-title" style="margin:0">Hexarchy Candidates</h2>
+    <button class="btn btn-primary" onclick="addCandidate()">+ Add Candidate</button></div>`;
+  if (adding) h += candidateForm(null);
+  h += `<div class="card">`;
+  if (!CANDS.length) h += `<div style="color:#4a4030;padding:20px 0;text-align:center">No candidates yet.</div>`;
+  CANDS.forEach(c => {
+    if (editing === c.id) { h += candidateForm(c); return; }
+    h += `<div class="item-row">
+      <div style="flex:1">
+        <div style="font-family:'Josefin Sans',sans-serif;font-size:10px;letter-spacing:1px;margin-bottom:2px;color:${c.res_num ? 'rgba(201,168,76,.7)' : 'rgba(224,112,112,.7)'}">
+          ${c.res_num ? `✓ Res#${c.res_num}` : '⚠ No Resident # set'}</div>
+        <div class="item-name ${c.active ? '' : 'inactive'}">${esc(c.name)}</div>
+        <div class="item-sub">${esc(c.platform)}</div>
+      </div>
+      <div class="item-actions">
+        <button class="btn btn-ghost btn-sm" onclick="editCandidate(${c.id})">Edit</button>
+        <button class="btn ${c.active ? 'btn-danger' : 'btn-success'} btn-sm" onclick="toggleItem('candidate',${c.id},${c.active})">${c.active ? 'Deactivate' : 'Reactivate'}</button>
+      </div></div>`;
+  });
+  h += `</div><div class="muted" style="margin-top:10px">${CANDS.filter(c=>c.active).length} active · ${CANDS.filter(c=>!c.active).length} inactive</div>`;
+  el.innerHTML = h;
+}
+function candidateForm(item) {
+  const id = item ? item.id : 'new';
+  return `<div class="inline-form" id="cform-${id}">
+    <div class="inline-form-title">${item ? 'EDIT CANDIDATE' : 'NEW CANDIDATE'}</div>
+    <div class="field"><span class="label">Resident # <span style="color:#c9a84c;font-size:10px">(required — must be a real resident)</span></span><input class="input" id="cf-resnum-${id}" type="number" value="${item?.res_num||''}" placeholder="e.g. 42"></div>
+    <div class="field"><span class="label">Full Name</span><input class="input" id="cf-name-${id}" value="${esc(item?.name||'')}" placeholder="Candidate name"></div>
+    <div class="field"><span class="label">Platform Statement</span><textarea class="input" id="cf-platform-${id}" placeholder="Platform description…">${esc(item?.platform||'')}</textarea></div>
+    ${item ? `<div class="field"><label style="display:flex;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" id="cf-active-${id}" ${item.active?'checked':''}><span style="font-family:'Josefin Sans',sans-serif;font-size:11px;color:#8a7d65">Active</span></label></div>` : ''}
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-primary" onclick="saveCandidate(${item?item.id:'null'})">${item ? 'Save Changes' : 'Add Candidate'}</button>
+      <button class="btn btn-ghost" onclick="loadCandidates()">Cancel</button>
+    </div></div>`;
+}
+function addCandidate() { renderCandidates(null, true); }
+function editCandidate(id) { renderCandidates(id, false); }
+async function saveCandidate(id) {
+  const realId = (id === 'null' || id === null) ? null : id;
+  const k = realId || 'new';
+  const data = { name: document.getElementById('cf-name-'+k).value, platform: document.getElementById('cf-platform-'+k).value, res_num: parseInt(document.getElementById('cf-resnum-'+k)?.value)||null };
+  if (realId) data.active = document.getElementById('cf-active-'+realId)?.checked ? 1 : 0;
+  try {
+    realId ? await api('PUT', '/api/admin/candidates/'+realId, data) : await api('POST', '/api/admin/candidates', data);
+    toast(realId ? 'Candidate updated.' : 'Candidate added.');
+    await loadCandidates();
+  } catch(e) { toast(e.message, 'err'); }
+}
+async function toggleItem(type, id, active) {
+  const url = `/api/admin/${type === 'candidate' ? 'candidates' : type === 'echarity' ? 'charities' : 'proposals'}/${id}`;
+  const row = (type === 'candidate' ? CANDS : type === 'echarity' ? ECHARS : PROPS).find(x => x.id === id);
+  await api('PUT', url, { ...row, active: active ? 0 : 1 });
+  toast(active ? 'Deactivated.' : 'Reactivated.');
+  if (type === 'candidate') loadCandidates();
+  else if (type === 'echarity') loadCharities();
+  else loadProposals();
+}
+
+// ── CHARITIES ─────────────────────────────────────────────────────────────────
+let ECHARS = [];
+async function loadCharities() {
+  const el = document.getElementById('tab-charities');
+  el.innerHTML = '<div style="color:#555;padding:20px 0">Loading…</div>';
+  ECHARS = await api('GET', '/api/admin/charities');
+  renderCharities();
+}
+function renderCharities(editing = null, adding = false) {
+  const el = document.getElementById('tab-charities');
+  let h = `<div class="section-header"><h2 class="section-title" style="margin:0">Charity Market</h2>
+    <button class="btn btn-primary" onclick="addCharity()">+ Add Charity</button></div>`;
+  if (adding) h += charityForm(null);
+  h += `<div class="card">`;
+  if (!ECHARS.length) h += `<div style="color:#4a4030;padding:20px 0;text-align:center">No charities yet. Click + Add Charity.</div>`;
+  ECHARS.forEach(c => {
+    if (editing === c.id) { h += charityForm(c); return; }
+    h += `<div class="item-row">
+      <div style="flex:1">
+        <div style="font-family:'Josefin Sans',sans-serif;font-size:10px;color:rgba(201,168,76,.6);letter-spacing:1px;text-transform:uppercase;margin-bottom:2px">Charity ID #${c.id}</div>
+        <div class="item-name ${c.active ? '' : 'inactive'}">${esc(c.name)}</div>
+        <div class="item-sub">${esc(c.description)} · min votes: ${c.min_votes}</div>
+      </div>
+      <div class="item-actions">
+        <button class="btn btn-ghost btn-sm" onclick="editCharity(${c.id})">Edit</button>
+        <button class="btn ${c.active ? 'btn-danger' : 'btn-success'} btn-sm" onclick="toggleItem('echarity',${c.id},${c.active})">${c.active ? 'Deactivate' : 'Reactivate'}</button>
+      </div></div>`;
+  });
+  h += `</div>`;
+  el.innerHTML = h;
+}
+function charityForm(item) {
+  const id = item ? item.id : 'new';
+  return `<div class="inline-form" id="chform-${id}">
+    <div class="inline-form-title">${item ? 'EDIT CHARITY' : 'NEW CHARITY'}</div>
+    <div class="field"><span class="label">Charity Name</span><input class="input" id="ch-name-${id}" value="${esc(item?.name||'')}" placeholder="Charity name"></div>
+    <div class="field"><span class="label">Description</span><textarea class="input" id="ch-desc-${id}" placeholder="What does this charity do?">${esc(item?.description||'')}</textarea></div>
+    <div class="field"><span class="label">Minimum Votes to Qualify</span><input class="input" type="number" min="1" id="ch-min-${id}" value="${item?.min_votes||20}"></div>
+    ${item ? `<div class="field"><label style="display:flex;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" id="ch-active-${id}" ${item.active?'checked':''}><span style="font-family:'Josefin Sans',sans-serif;font-size:11px;color:#8a7d65">Active</span></label></div>` : ''}
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-primary" onclick="saveCharity(${item?item.id:'null'})">${item ? 'Save Changes' : 'Add Charity'}</button>
+      <button class="btn btn-ghost" onclick="loadCharities()">Cancel</button>
+    </div></div>`;
+}
+function addCharity() { renderCharities(null, true); }
+function editCharity(id) { renderCharities(id, false); }
+async function saveCharity(id) {
+  const realId = (id === 'null' || id === null) ? null : id;
+  const k = realId || 'new';
+  const data = { name: document.getElementById('ch-name-'+k).value, description: document.getElementById('ch-desc-'+k).value, min_votes: parseInt(document.getElementById('ch-min-'+k).value) || 20 };
+  if (realId) data.active = document.getElementById('ch-active-'+realId)?.checked ? 1 : 0;
+  try {
+    realId ? await api('PUT', '/api/admin/charities/'+realId, data) : await api('POST', '/api/admin/charities', data);
+    toast(realId ? 'Charity updated.' : 'Charity added.');
+    await loadCharities();
+  } catch(e) { toast(e.message, 'err'); }
+}
+
+// ── PROPOSALS ─────────────────────────────────────────────────────────────────
+let PROPS = [];
+const THRESHOLD_OPTS = [
+  { label:'2/3 Majority', t:'2/3', val:0.667 },
+  { label:'5/6 Supermajority', t:'5/6', val:0.833 },
+  { label:'Rated Vote (no threshold)', t:'rated', val:null },
+  { label:'Simple Majority (1/2)', t:'1/2', val:0.5 },
+];
+async function loadProposals() {
+  const el = document.getElementById('tab-proposals');
+  el.innerHTML = '<div style="color:#555;padding:20px 0">Loading…</div>';
+  PROPS = await api('GET', '/api/admin/proposals');
+  renderProposals();
+}
+function renderProposals(editing = null, adding = false) {
+  const el = document.getElementById('tab-proposals');
+  let h = `<div class="section-header"><h2 class="section-title" style="margin:0">Direct Democracy Proposals</h2>
+    <button class="btn btn-primary" onclick="addProposal()">+ Add Proposal</button></div>`;
+  if (adding) h += proposalForm(null);
+  h += `<div class="card">`;
+  if (!PROPS.length) h += `<div style="color:#4a4030;padding:20px 0;text-align:center">No proposals yet.</div>`;
+  PROPS.forEach(p => {
+    if (editing === p.id) { h += proposalForm(p); return; }
+    const opts = Array.isArray(p.options) && p.options.length ? ` · options: ${p.options.join(', ')}` : '';
+    h += `<div class="item-row">
+      <div style="flex:1">
+        <div class="item-name ${p.active ? '' : 'inactive'}">${esc(p.title)}</div>
+        <div class="item-sub">${p.type} · ${p.threshold}${opts}</div>
+        <div class="item-sub">${esc(p.description)}</div>
+      </div>
+      <div class="item-actions">
+        <button class="btn btn-ghost btn-sm" onclick="editProposal(${p.id})">Edit</button>
+        <button class="btn ${p.active ? 'btn-danger' : 'btn-success'} btn-sm" onclick="toggleItem('proposals',${p.id},${p.active})">${p.active ? 'Deactivate' : 'Reactivate'}</button>
+      </div></div>`;
+  });
+  h += `</div>`;
+  el.innerHTML = h;
+}
+function proposalForm(item) {
+  const id = item ? item.id : 'new';
+  const tOpts = THRESHOLD_OPTS.map(o => `<option value="${o.t}" data-val="${o.val||''}" ${item?.threshold===o.t?'selected':''}>${o.label}</option>`).join('');
+  const types = ['tax','project','animals','amendment','alliance','other'].map(t => `<option ${item?.type===t?'selected':''}>${t}</option>`).join('');
+  const opts = Array.isArray(item?.options) ? item.options : [];
+  const optsHtml = opts.map((o,i) => `<div class="option-tag"><span class="option-tag-name">${esc(o)}</span><button class="option-remove" onclick="removeOpt('${id}',${i})">✕</button></div>`).join('');
+  return `<div class="inline-form" id="pform-${id}">
+    <div class="inline-form-title">${item ? 'EDIT PROPOSAL' : 'NEW PROPOSAL'}</div>
+    <div class="field"><span class="label">Title</span><input class="input" id="pf-title-${id}" value="${esc(item?.title||'')}" placeholder="Proposal title"></div>
+    <div class="grid2">
+      <div><span class="label">Type</span><select class="input" id="pf-type-${id}" onchange="onPropTypeChange('${id}')">${types}</select></div>
+      <div><span class="label">Threshold</span><select class="input" id="pf-threshold-${id}">${tOpts}</select></div>
+    </div>
+    <div class="field"><span class="label">Description</span><textarea class="input" id="pf-desc-${id}" placeholder="Full proposal description…">${esc(item?.description||'')}</textarea></div>
+    <div id="alliance-opts-${id}" style="${item?.type==='alliance'?'':'display:none'}">
+      <div class="field">
+        <span class="label">Alliance Options</span>
+        <div id="opts-list-${id}">${optsHtml}</div>
+        <div class="option-add-row">
+          <input class="input" id="new-opt-${id}" placeholder="e.g. Northern Compact" style="flex:1">
+          <button class="btn btn-ghost btn-sm" onclick="addOpt('${id}')">+ Add</button>
+        </div>
+        <div class="hint">Each option gets its own 0–10 rating slider. Highest total rating wins.</div>
+      </div>
+    </div>
+    ${item ? `<div class="field"><label style="display:flex;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" id="pf-active-${id}" ${item.active?'checked':''}><span style="font-family:'Josefin Sans',sans-serif;font-size:11px;color:#8a7d65">Active</span></label></div>` : ''}
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-primary" onclick="saveProposal(${item?item.id:'null'})">${item ? 'Save Changes' : 'Add Proposal'}</button>
+      <button class="btn btn-ghost" onclick="loadProposals()">Cancel</button>
+    </div></div>`;
+}
+function onPropTypeChange(id) {
+  const t = document.getElementById(`pf-type-${id}`).value;
+  document.getElementById(`alliance-opts-${id}`).style.display = t === 'alliance' ? '' : 'none';
+  if (t === 'alliance') document.getElementById(`pf-threshold-${id}`).value = 'rated';
+}
+const PROP_OPTS = {};
+function addOpt(id) {
+  const inp = document.getElementById(`new-opt-${id}`);
+  const v = inp.value.trim(); if (!v) return;
+  if (!PROP_OPTS[id]) PROP_OPTS[id] = [];
+  PROP_OPTS[id].push(v); inp.value = '';
+  const list = document.getElementById(`opts-list-${id}`);
+  const div = document.createElement('div'); div.className = 'option-tag';
+  const i = PROP_OPTS[id].length - 1;
+  div.innerHTML = `<span class="option-tag-name">${esc(v)}</span><button class="option-remove" onclick="removeOpt('${id}',${i})">✕</button>`;
+  list.appendChild(div);
+}
+function removeOpt(id, i) {
+  if (!PROP_OPTS[id]) PROP_OPTS[id] = [];
+  // rebuild from DOM
+  const list = document.getElementById(`opts-list-${id}`);
+  list.querySelectorAll('.option-tag')[i]?.remove();
+  if (PROP_OPTS[id][i] !== undefined) PROP_OPTS[id].splice(i, 1);
+}
+function addProposal() { renderProposals(null, true); }
+function editProposal(id) {
+  const p = PROPS.find(x => x.id === id);
+  PROP_OPTS[id] = Array.isArray(p?.options) ? [...p.options] : [];
+  renderProposals(id, false);
+}
+async function saveProposal(id) {
+  const realId = (id === 'null' || id === null) ? null : id;
+  const k = realId || 'new';
+  const type = document.getElementById('pf-type-'+k).value;
+  const tSel = document.getElementById('pf-threshold-'+k);
+  const tOpt = THRESHOLD_OPTS.find(o => o.t === tSel.value);
+  // Collect options from DOM
+  let opts = [];
+  if (type === 'alliance') {
+    document.getElementById(`opts-list-${k}`).querySelectorAll('.option-tag-name').forEach(el => opts.push(el.textContent));
+    if (PROP_OPTS[k]) opts = [...new Set([...opts, ...PROP_OPTS[k]])];
+  }
+  const data = {
+    title: document.getElementById('pf-title-'+k).value,
+    type, description: document.getElementById('pf-desc-'+k).value,
+    threshold: tSel.value, threshold_val: tOpt?.val ?? null,
+    options: opts.length ? opts : [],
+  };
+  if (realId) data.active = document.getElementById('pf-active-'+realId)?.checked ? 1 : 0;
+  try {
+    realId ? await api('PUT', '/api/admin/proposals/'+realId, data) : await api('POST', '/api/admin/proposals', data);
+    PROP_OPTS[k] = [];
+    toast(realId ? 'Proposal updated.' : 'Proposal added.');
+    await loadProposals();
+  } catch(e) { toast(e.message, 'err'); }
+}
+
+// ── RESULTS ───────────────────────────────────────────────────────────────────
+async function loadResults() {
+  const el = document.getElementById('tab-results');
+  el.innerHTML = '<div style="color:#555;padding:20px 0">Loading…</div>';
+  try {
+    const r = await api('GET', '/api/admin/results');
+    let h = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
+      <h2 class="section-title" style="margin:0">Election Results</h2>
+      <button class="btn btn-ghost btn-sm" onclick="loadResults()">↻ Refresh</button>
+    </div>
+    <div class="muted" style="margin-bottom:24px">Total voter sessions: ${r.total_sessions}</div>`;
+
+    // Hexarchy
+    h += `<div class="muted" style="margin-bottom:12px">Hexarchy Standings</div><div class="card" style="margin-bottom:24px">`;
+    r.candidates.forEach((c, i) => {
+      h += `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #1a1a14">
+        <div style="display:flex;align-items:center;gap:14px">
+          <span style="font-family:'Playfair Display',serif;font-size:20px;color:${i<6?'#c9a84c':'#3a3020'};min-width:32px">#${i+1}</span>
+          <div>
+            <div style="color:${i<6?'#e0d5bc':'#555'}">${esc(c.name)}</div>
+            <div class="muted">${c.vote_count} voters</div>
+          </div>
+        </div>
+        <div style="text-align:right">
+          <span style="font-family:'Playfair Display',serif;font-size:22px;color:${i<6?'#c9a84c':'#3a3020'}">${(c.rating_sum||0).toFixed(1)}</span>
+          <div class="muted">total rating</div>
+        </div></div>`;
+    });
+    if (!r.candidates.length) h += '<div style="color:#4a4030;padding:20px 0;text-align:center">No votes yet.</div>';
+    h += `</div>`;
+
+    // Charity
+    const totalRating = r.charities.reduce((s, c) => s + (c.total_rating || 0), 0);
+    h += `<div class="muted" style="margin-bottom:12px">Charity Market Allocation</div><div class="card" style="margin-bottom:24px">`;
+    r.charities.forEach(c => {
+      const pct = totalRating > 0 ? (c.total_rating / totalRating * 100) : 0;
+      h += `<div class="result-bar-wrap">
+        <div class="result-bar-row">
+          <span style="color:#e0d5bc">${esc(c.name)}</span>
+          <span style="font-family:'Playfair Display',serif;color:#c9a84c;font-size:18px">${pct.toFixed(1)}%</span>
+        </div>
+        <div class="result-bar"><div class="result-bar-fill" style="width:${pct}%;background:#c9a84c"></div></div>
+      </div>`;
+    });
+    if (!r.charities.length) h += '<div style="color:#4a4030;padding:20px 0;text-align:center">No votes yet.</div>';
+    h += `</div>`;
+
+    // Proposals
+    h += `<div class="muted" style="margin-bottom:12px">Proposal Results</div><div class="card">`;
+    r.proposals.forEach(p => {
+      const total = (p.yes_votes||0) + (p.no_votes||0);
+      const yesPct = total > 0 ? p.yes_votes / total : 0;
+      const passing = p.threshold_val != null ? yesPct >= p.threshold_val : null;
+      h += `<div style="padding:14px 0;border-bottom:1px solid #1a1a14">
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+          <span style="color:#e0d5bc">${esc(p.title)}</span>`;
+      if (p.type === 'alliance') {
+        h += `<span class="muted" style="color:#b07acf">RATED VOTE</span>`;
+      } else {
+        h += `<span style="font-family:'Josefin Sans',sans-serif;font-size:10px;letter-spacing:1px;color:${passing===null?'#666':passing?'#7ec87a':'#c87a7a'}">${passing?'✓ PASSING':'✗ FAILING'}</span>`;
+      }
+      h += `</div>`;
+      if (p.type === 'alliance' && p.alliance_results?.length) {
+        const maxR = Math.max(...p.alliance_results.map(x => x.total_rating), 1);
+        const sorted = [...p.alliance_results].sort((a,b) => b.total_rating - a.total_rating);
+        sorted.forEach((r, i) => {
+          h += `<div style="margin-bottom:8px">
+            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">
+              <span style="color:${i===0?'#b07acf':'#6a6052'}">${i===0?'★ ':''}${esc(r.option_name)}</span>
+              <span style="color:#c9a84c;font-family:'Playfair Display',serif">${(r.total_rating||0).toFixed(1)}</span>
+            </div>
+            <div class="result-bar"><div class="result-bar-fill" style="width:${(r.total_rating/maxR)*100}%;background:${i===0?'#b07acf':'#3a3020'}"></div></div>
+          </div>`;
+        });
+      } else {
+        h += `<div style="display:flex;justify-content:space-between;font-size:12px;color:#666;font-family:'Josefin Sans',sans-serif;margin-bottom:5px">
+          <span>Yes: ${p.yes_votes||0}</span><span>${(yesPct*100).toFixed(1)}%</span><span>No: ${p.no_votes||0}</span></div>
+          <div class="result-bar"><div class="result-bar-fill" style="width:${yesPct*100}%;background:#7ec87a"></div></div>`;
+      }
+      h += `</div>`;
+    });
+    if (!r.proposals.length) h += '<div style="color:#4a4030;padding:20px 0;text-align:center">No proposals yet.</div>';
+    h += `</div>`;
+    el.innerHTML = h;
+  } catch(e) {
+    el.innerHTML = `<div style="color:#e87777;padding:40px;text-align:center">${e.message}</div>`;
+  }
+}
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

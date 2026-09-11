@@ -2,6 +2,29 @@
 title Arkology — Master Control Panel
 color 0A
 
+:: ═══════════════════════════════════════════════════════════════════════════
+:: E-MAIL CONFIGURATION
+:: Edit these four lines once, then leave them. They are used by the
+:: Citizen Portal "Forgot Password" feature and Administration E-Mail to
+:: send e-mails to residents.
+::
+:: IMPORTANT — GMAIL USERS: You CANNOT use your regular Gmail password here.
+:: You must use a Gmail "App Password" (16-character code, no spaces).
+:: To create one: myaccount.google.com → Security → 2-Step Verification →
+:: App passwords → Select app: Mail → Generate. Copy the 16-char code below.
+:: Make sure 2-Step Verification is ON, or App Passwords won't appear.
+:: ═══════════════════════════════════════════════════════════════════════════
+set ARK_BASE_URL=https://arkology.org
+set ARK_PUBLIC_ORIGIN=https://arkology.org
+set ARK_ALLOW_INSECURE_LOCAL=1
+set ARK_BIND_HOST=0.0.0.0
+set ARK_SMTP_HOST=smtp.gmail.com
+set ARK_SMTP_PORT=587
+set ARK_SMTP_USER=your-address@gmail.com
+set ARK_SMTP_PASS=your-app-password-here
+set ARK_SMTP_FROM=your-address@gmail.com
+:: ═══════════════════════════════════════════════════════════════════════════
+
 :MENU
 cls
 echo.
@@ -28,6 +51,8 @@ echo    8  Set Resident Password        (assign Citizen Portal password)
 echo    9  Set Resident PIN             (assign PIN to any resident)
 echo   10  Search Audit Logs            (logs + receipts)
 echo   11  Search Resident Records      (by name, ID, etc.)
+echo   18  Import Databases             (unzip ark_databases_*.zip into folder)
+echo   20  Deduplicate BCH Addresses    (keeps lowest res# on conflicts)
 echo.
 echo   ── SETUP / TROUBLESHOOT ─────────────────────────────────────
 echo   12  First-Time Setup             (install Python + openpyxl)
@@ -57,6 +82,9 @@ if "%CHOICE%"=="14" goto DIAGNOSE_ELECTION
 if "%CHOICE%"=="15" goto FIX_CADDY
 if "%CHOICE%"=="16" goto START_CADDY_STANDALONE
 if "%CHOICE%"=="17" goto APPLY_ELECTION
+if "%CHOICE%"=="18" goto IMPORT_DATABASES
+if "%CHOICE%"=="19" goto MIGRATE_EXCEL
+if "%CHOICE%"=="20" goto DEDUP_BCH
 if "%CHOICE%"=="0" exit /b 0
 echo.
 echo  Invalid choice. Press any key to try again.
@@ -77,14 +105,37 @@ echo.
 echo  Starting server...
 echo.
 echo  Once started, share this address with citizens:
-echo      http://YOUR-PC-IP-ADDRESS:5000
+echo      https://arkology.org
+echo.
+echo  Password reset e-mails will link to:
+echo      %ARK_BASE_URL%
+echo  (Edit ARK_BASE_URL at the top of this file if wrong)
 echo.
 echo  (To find your IP: ipconfig in another window)
 echo  Press Ctrl+C in this window to stop the server.
 echo  ============================================
 echo.
 cd /d "%~dp0"
-python server.py
+waitress-serve --version >nul 2>&1
+if %errorlevel% == 0 (
+    echo  [OK] Starting with Waitress (production mode - 16 threads)
+    echo.
+    python start_hardened.py
+) else (
+    echo  [!] Waitress not found - installing now...
+    pip install waitress --quiet
+    waitress-serve --version >nul 2>&1
+    if %errorlevel% == 0 (
+        echo  [OK] Waitress installed. Starting production server...
+        echo.
+        python start_hardened.py
+    ) else (
+        echo  [!] Waitress install failed. Starting Flask dev server as fallback.
+        echo      Try manually: pip install waitress
+        echo.
+        python start_hardened.py
+    )
+)
 if errorlevel 1 (
     echo.
     echo  [!] Server stopped with an error.
@@ -114,6 +165,34 @@ echo    3. Click "Start Election" to open voting for residents
 echo.
 echo  The /admin panel lets you start/stop elections and
 echo  see all registered charities.
+echo.
+pause
+goto MENU
+
+:MIGRATE_EXCEL
+echo.
+echo  Syncing residents.db from Excel...
+echo.
+python migrate_from_excel.py
+echo.
+pause
+goto MENU
+
+:DEDUP_BCH
+echo.
+echo  ============================================================
+echo   DEDUPLICATE BCH ADDRESSES
+echo  ============================================================
+echo   Benefits/UBI pay out to each resident's BCH address. If two
+echo   residents share one address, money is misrouted. This keeps
+echo   the address on the LOWEST res# and clears it from the rest.
+echo   A backup of residents.db is made before any change.
+echo.
+echo   Showing a preview first (no changes)...
+echo.
+python dedup_bch.py --dry-run
+echo.
+python dedup_bch.py
 echo.
 pause
 goto MENU
@@ -200,8 +279,10 @@ echo  ==========================================
 echo   ARKOLOGY — Start All Servers
 echo  ==========================================
 echo.
-echo  Starting Citizen Registry (Flask, port 5000)...
-start "Ark Registry" cmd /c "%~dp0START_REGISTRY.bat"
+echo  Starting Citizen Registry (public HTTPS + private LAN, port 5000)...
+netsh advfirewall firewall add rule name="Arkology LAN 5000" dir=in action=allow protocol=TCP localport=5000 remoteip=localsubnet profile=any >nul 2>&1
+if errorlevel 1 echo  [WARN] Could not open Windows Firewall port 5000. Run ARK.bat as Administrator.
+start "Ark Registry" cmd /k "cd /d \"%~dp0\" && set ARK_PUBLIC_ORIGIN=https://arkology.org && set ARK_ALLOW_INSECURE_LOCAL=1 && set ARK_BIND_HOST=0.0.0.0 && python start_hardened.py"
 timeout /t 3 /nobreak >nul
 
 echo  Starting Election Portal (Node, port 3000)...
@@ -219,7 +300,7 @@ if %errorlevel% NEQ 0 (
     echo  [WARN] Caddy not found in PATH. Skipping HTTPS proxy.
     echo         Install Caddy or run without HTTPS for local dev.
 ) else (
-    start "Ark Caddy" cmd /c "%~dp0START_CADDY.bat"
+    start "Ark Caddy" cmd /k "cd /d \"%~dp0\" && set ARK_PUBLIC_ORIGIN=https://arkology.org && caddy run --config Caddyfile"
 )
 
 echo.
@@ -237,30 +318,27 @@ goto MENU
 cls
 echo.
 echo  ╔══════════════════════════════════════════════════════════════╗
-echo  ║                ARK MONTHLY WORKFLOW                         ║
+echo  ║           ARK AUTOMATED PAYMENTS WORKFLOW                    ║
 echo  ║                                                              ║
-echo  ║  SCHEDULE:                                                   ║
-echo  ║    1st of month — UBI + Charity payments go out              ║
-echo  ║    10th of month — Taxes owed are applied                    ║
+echo  ║  STEP 1 — Employee Salaries  paid first (fixed amounts)      ║
+echo  ║           Deducted from wallet before multiplier is set.     ║
 echo  ║                                                              ║
-echo  ║  STEP 1 — CHECK_BCH_BALANCE  (run on the 1st)               ║
-echo  ║           Fetches wallet balance + BCH rate, computes A19.   ║
-echo  ║           Writes new A19 to the spreadsheet.                 ║
+echo  ║  STEP 2 — Balancing Multiplier  computed from:              ║
+echo  ║           (BCH balance - salaries) / (UBI + Benefits        ║
+echo  ║           + Charities).  Written to A19 in spreadsheet.     ║
 echo  ║                                                              ║
-echo  ║  STEP 2 — CHARITY_PAYMENTS  (run on the 1st) *** FIRST ***  ║
-echo  ║           Calculates each charity's budget from ratings.     ║
-echo  ║           Run BEFORE UBI so charity funds are reserved.      ║
+echo  ║  STEP 3 — UBI + Benefits  = Multiplier x N per resident     ║
+echo  ║           Sent as BCH transactions to eligible residents.    ║
 echo  ║                                                              ║
-echo  ║  STEP 3 — SEND_UBI_LIVE.bat  (run on the 1st)               ║
-echo  ║           Sends BCH to residents with positive net * A19.    ║
-echo  ║           Only pays residents with BCH + checked references. ║
-echo  ║           This step actually moves money.                    ║
+echo  ║  STEP 4 — Charities  = Multiplier x charity budget          ║
+echo  ║           Sent to each charity's BCH address.               ║
 echo  ║                                                              ║
-echo  ║  STEP 4 — SEND_UBI_LIVE.bat  (run on the 1st)               ║
-echo  ║           Sends live BCH to all eligible residents,          ║
-echo  ║           charities, and gov employees. Once per month.      ║
+echo  ║  STEP 5 — Large Public Projects  SEPARATE — must collect     ║
+echo  ║           Each project has its own BCH address.  Resident    ║
+echo  ║           shares are computed and reported as Tax Owed.      ║
 echo  ║                                                              ║
-echo  ║  You will be asked to confirm each step before it runs.     ║
+echo  ║  Run monthly_tasks.py first (preview), then --apply,        ║
+echo  ║  then SEND_UBI_LIVE.bat to push the BCH transactions.       ║
 echo  ╚══════════════════════════════════════════════════════════════╝
 echo.
 echo  Make sure Ark_Database_v6-1.xlsx is CLOSED in Excel.
@@ -509,10 +587,17 @@ echo.
 echo  Installing required packages...
 echo.
 pip install openpyxl --quiet
+pip install --upgrade yfinance curl_cffi --quiet
 if errorlevel 1 (
     echo  [!] pip install failed. Try: python -m pip install openpyxl
 ) else (
     echo  [OK] openpyxl installed.
+)
+pip install waitress --quiet
+if errorlevel 1 (
+    echo  [!] waitress install failed. Try: python -m pip install waitress
+) else (
+    echo  [OK] waitress installed ^(production server^).
 )
 echo.
 echo  Setup complete! You can now run option 1 to start the server.
@@ -732,6 +817,53 @@ if /I NOT "%APPLYOK%"=="Y" goto MENU
 echo.
 cd /d "%~dp0"
 python Apply_Election.py
+echo.
+pause
+goto MENU
+
+:: ═══════════════════════════════════════════════════════════════════════════
+:: 18 — IMPORT DATABASES
+:: ═══════════════════════════════════════════════════════════════════════════
+:IMPORT_DATABASES
+cls
+echo.
+echo  ╔══════════════════════════════════════════════════════════════╗
+echo  ║                  IMPORT DATABASES                           ║
+echo  ║                                                              ║
+echo  ║  Finds the newest ark_databases_*.zip in this folder,       ║
+echo  ║  restores .db files only. Media stays in Bulk Data.         ║
+echo  ║  Previous files are saved before replacement.               ║
+echo  ║                                                              ║
+echo  ║  HOW TO USE:                                                 ║
+echo  ║    1. Export databases from the Citizen Portal admin panel   ║
+echo  ║    2. Drop the zip file into this folder (ark_new)           ║
+echo  ║    3. Run this option (18)                                   ║
+echo  ║                                                              ║
+echo  ║  Stop the Registry server before importing.              ║
+echo  ╚══════════════════════════════════════════════════════════════╝
+echo.
+
+cd /d "%~dp0"
+
+:: Find the newest ark_databases_*.zip in this folder
+set /p IMPORTOK=  Extract and replace databases? (Y/N): 
+if /I NOT "%IMPORTOK%"=="Y" goto MENU
+
+echo.
+echo  Extracting...
+python import_databases.py
+if errorlevel 1 (
+    echo  [ERROR] Import failed. See the message above.
+    pause
+    goto MENU
+)
+
+echo.
+echo  ╔══════════════════════════════════════════════════════════════╗
+echo  ║  [OK] Databases updated successfully.                       ║
+echo  ║  Start the server to load the imported databases.  ║
+echo  ║  Existing citizen passwords are preserved.                   ║
+echo  ╚══════════════════════════════════════════════════════════════╝
 echo.
 pause
 goto MENU

@@ -96,7 +96,7 @@ def main():
             rn    = row[1]   # col B
             alive = row[15]  # col P
             if not isinstance(rn, (int, float)): continue
-            if alive == 0: continue  # skip deceased/banned
+            if alive != 1: continue  # skip deceased/banned
             s1    = float(row[38] or 0); s2 = float(row[39] or 0)  # sqft1/sqft2 (cols 39,40)
             t     = s1 + s2
             # Property tax

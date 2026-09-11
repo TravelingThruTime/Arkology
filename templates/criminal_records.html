@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ark — Criminal Records</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Josefin+Sans:wght@300;400;600&family=Spectral:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0a0e1a;--navy-mid:#111827;--card:#151b28;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#f0e8d5;--muted:#6b7a9c;--border:rgba(201,168,76,.25);--green:#6fcf97;--red:#e07070}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{min-height:100vh;background:var(--navy);color:var(--cream)}
+body{font-family:'Spectral',serif;padding:0 0 60px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 20px}
+.hdr{padding:32px 0 24px;border-bottom:1px solid var(--border);margin-bottom:28px;display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.hdr-left{display:flex;align-items:center;gap:16px}
+.hdr-hex{font-size:2.2rem;line-height:1}
+.hdr-title{font-family:'Playfair Display',serif;font-size:1.6rem;font-weight:900;color:var(--gold-light);letter-spacing:.04em;line-height:1}
+.hdr-sub{font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin-top:5px}
+.hdr-home{font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-decoration:none;transition:color .2s}
+.hdr-home:hover{color:var(--gold-light)}
+.loading{text-align:center;padding:60px;color:var(--muted);font-style:italic}
+.auth-fail{max-width:500px;margin:60px auto;padding:28px;border:1px solid rgba(224,112,112,.3);border-radius:4px;background:rgba(224,112,112,.05);text-align:center}
+.auth-fail h3{font-family:'Playfair Display',serif;color:var(--red);font-size:1.1rem;margin-bottom:12px}
+.auth-fail p{color:var(--muted);font-size:.85rem;line-height:1.6}
+.role-badge{display:inline-block;padding:4px 12px;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.15em;text-transform:uppercase;margin-bottom:16px}
+.role-badge.hexarchy{background:rgba(201,168,76,.15);color:var(--gold-light);border:1px solid rgba(201,168,76,.3)}
+.role-badge.judge{background:rgba(176,122,207,.15);color:#c89edb;border:1px solid rgba(176,122,207,.3)}
+.role-badge.deputy{background:rgba(111,207,151,.1);color:var(--green);border:1px solid rgba(111,207,151,.25)}
+.role-badge.auditor{background:rgba(107,143,212,.1);color:#8eaceb;border:1px solid rgba(107,143,212,.25)}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px}
+.btn{padding:10px 18px;border:none;border-radius:2px;font-family:'Spectral',serif;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold-light));color:var(--navy);font-weight:700}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.btn-ghost:hover{border-color:var(--gold-light);color:var(--gold-light)}
+.btn-danger{background:rgba(224,112,112,.15);border:1px solid rgba(224,112,112,.3);color:var(--red)}
+.crime-card{background:linear-gradient(160deg,rgba(26,36,64,.88),rgba(17,24,39,.94));border:1px solid var(--border);border-radius:4px;padding:20px;margin-bottom:14px;position:relative;overflow:hidden}
+.crime-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.5}
+.crime-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;flex-wrap:wrap;gap:8px}
+.crime-id{font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.crime-type{font-family:'Playfair Display',serif;font-size:1.05rem;color:var(--gold-light)}
+.crime-date{font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.1em;color:var(--muted)}
+.crime-parties{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:600px){.crime-parties{grid-template-columns:1fr}}
+.party-box{padding:12px;border:1px solid rgba(201,168,76,.08);border-radius:2px;background:rgba(10,14,26,.4)}
+.party-label{font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.18em;text-transform:uppercase;margin-bottom:4px}
+.party-label.victim{color:var(--green)}
+.party-label.defendant{color:var(--red)}
+.party-name{font-size:.88rem;color:var(--cream);margin-bottom:2px}
+.party-id{font-size:.7rem;color:var(--muted)}
+.account-box{padding:10px 12px;border-left:2px solid rgba(201,168,76,.15);margin-bottom:8px;font-size:.78rem;color:var(--muted);line-height:1.6;font-style:italic}
+.account-label{font-family:'Josefin Sans',sans-serif;font-size:.46rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin-bottom:4px;font-style:normal}
+.ruling-row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding-top:10px;border-top:1px solid rgba(201,168,76,.06)}
+.ruling-badge{padding:5px 14px;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.56rem;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+.ruling-guilty{background:rgba(224,112,112,.12);color:var(--red);border:1px solid rgba(224,112,112,.25)}
+.ruling-not-guilty{background:rgba(111,207,151,.1);color:var(--green);border:1px solid rgba(111,207,151,.2)}
+.ruling-pending{background:rgba(201,168,76,.1);color:var(--gold-light);border:1px solid rgba(201,168,76,.2)}
+.sentence{font-family:'Playfair Display',serif;font-size:.9rem;color:var(--cream)}
+.actions{display:flex;gap:6px;margin-left:auto}
+.actions .btn{padding:5px 10px;font-size:.5rem}
+/* Modal */
+.modal-bg{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:100;align-items:center;justify-content:center}
+.modal-bg.active{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:4px;padding:28px;width:90%;max-width:560px;max-height:90vh;overflow-y:auto;position:relative}
+.modal-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:16px}
+.field{margin-bottom:12px}
+.field label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
+.field input,.field select,.field textarea{width:100%;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.85rem;outline:none}
+.field textarea{min-height:70px;resize:vertical}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modal-actions{display:flex;gap:10px;margin-top:16px}
+.modal-actions .btn{flex:1}
+.err{color:var(--red);font-size:.78rem;padding:8px;display:none}
+.stat-row{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.stat-pill{padding:8px 16px;border:1px solid var(--border);border-radius:2px;background:rgba(26,36,64,.6);font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.stat-pill strong{color:var(--gold-light);font-family:'Playfair Display',serif;font-size:.9rem;margin-left:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div class="hdr-left">
+      <div class="hdr-hex">⚖️</div>
+      <div>
+        <div class="hdr-title">Criminal Records</div>
+        <div class="hdr-sub">Ark Community · Justice Department</div>
+      </div>
+    </div>
+    <a href="/citizen-portal" class="hdr-home">← Citizen Portal</a>
+  </header>
+
+  <div id="page-loading" class="loading">Verifying authorization…</div>
+  <div id="page-fail" style="display:none"></div>
+  <div id="page-content" style="display:none">
+    <div id="role-display"></div>
+    <div class="toolbar">
+      <div class="stat-row" id="stats-bar"></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input type="text" id="search-box" placeholder="Search crime type, name, or Res#…" oninput="filterCrimes()" style="background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:8px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.8rem;outline:none;width:260px">
+        <select id="sort-select" onchange="filterCrimes()" style="background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:8px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.8rem;outline:none;cursor:pointer">
+          <option value="date-desc">Newest First</option>
+          <option value="date-asc">Oldest First</option>
+          <option value="id-desc">Case # (High→Low)</option>
+          <option value="id-asc">Case # (Low→High)</option>
+        </select>
+        <button class="btn btn-gold" id="btn-add" style="display:none" onclick="openAddModal()">+ New Record</button>
+      </div>
+    </div>
+    <div id="crimes-list"></div>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal-bg" id="modal-bg" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">Add Criminal Record</div>
+    <input type="hidden" id="m-crime-id">
+    <div class="field">
+      <label>Crime Type</label>
+      <input type="text" id="m-type" placeholder="e.g. Theft, Assault, Fraud...">
+    </div>
+    <div class="field">
+      <label>Date Filed</label>
+      <input type="date" id="m-date">
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Victim Res#</label><input type="number" id="m-vid" min="1" placeholder="(blank if community)"></div>
+      <div class="field"><label>Victim Name</label><input type="text" id="m-vname" placeholder="Last, First"></div>
+    </div>
+    <div class="field">
+      <label>Victim's Account</label>
+      <textarea id="m-vacc" placeholder="Victim's account of what happened..."></textarea>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Defendant Res#</label><input type="number" id="m-did" min="1"></div>
+      <div class="field"><label>Defendant Name</label><input type="text" id="m-dname" placeholder="Last, First"></div>
+    </div>
+    <div class="field">
+      <label>Defendant's Account</label>
+      <textarea id="m-dacc" placeholder="Defendant's account / defense..."></textarea>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Jury Ruling</label>
+        <select id="m-ruling">
+          <option value="Pending">Pending</option>
+          <option value="Guilty">Guilty</option>
+          <option value="Not Guilty">Not Guilty</option>
+          <option value="Dismissed">Dismissed</option>
+        </select>
+      </div>
+      <div class="field"><label>Sentence (Months)</label><input type="number" id="m-months" min="0" step="0.5" value="0"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Fine Amount ($)</label><input type="number" id="m-fine" min="0" step="0.01" value="0"></div>
+      <div class="field">
+        <label>Case Category</label>
+        <select id="m-category">
+          <option value="">— None —</option>
+          <option value="Criminal">Criminal</option>
+          <option value="Civil">Civil</option>
+          <option value="Military">Military</option>
+        </select>
+      </div>
+    </div>
+    <div class="err" id="modal-err"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-gold" onclick="saveRecord()">Save Record</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var _sess = null;
+try { _sess = JSON.parse(ArkSession.getItem('ark_portal_session')); } catch(e){}
+var _urlP = new URLSearchParams(window.location.search);
+var RES_ID = _sess ? String(_sess.resId) : _urlP.get('resId');
+var PW = _sess ? _sess.password : _urlP.get('pw');
+var CAN_EDIT = false;
+var CRIMES = [];
+
+async function init() {
+  if (!RES_ID || !PW) {
+    showFail('Missing credentials. Please access this page from the Citizen Portal.');
+    return;
+  }
+  try {
+    var r = await fetch('/api/criminal-records/auth-check', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(RES_ID), password: PW})
+    });
+    var d = await r.json();
+    document.getElementById('page-loading').style.display='none';
+    if (!d.authorized) {
+      showFail(d.error || 'Not authorized.');
+      return;
+    }
+    CAN_EDIT = d.can_edit;
+    document.getElementById('page-content').style.display='';
+    var roleClass = d.role.toLowerCase().replace(/\s+/g,'');
+    document.getElementById('role-display').innerHTML =
+      '<span class="role-badge '+roleClass+'">'+esc(d.role)+' Access</span>' +
+      (CAN_EDIT ? ' <span style="font-size:.7rem;color:var(--muted);font-style:italic">— Full read/write access</span>' :
+                  ' <span style="font-size:.7rem;color:var(--muted);font-style:italic">— Read-only access</span>');
+    if (CAN_EDIT) document.getElementById('btn-add').style.display='';
+    loadCrimes();
+  } catch(e) {
+    showFail('Connection error.');
+  }
+}
+
+function showFail(msg) {
+  document.getElementById('page-loading').style.display='none';
+  var el = document.getElementById('page-fail');
+  el.style.display='';
+  el.innerHTML = '<div class="auth-fail"><h3>Access Denied</h3><p>'+esc(msg)+'</p><a href="/citizen-portal" class="btn btn-ghost" style="display:inline-block;margin-top:16px">← Citizen Portal</a></div>';
+}
+
+async function loadCrimes() {
+  try {
+    var r = await fetch('/api/criminal-records/list', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(RES_ID), password: PW})
+    });
+    var d = await r.json();
+    CRIMES = d.crimes || [];
+    filterCrimes();
+  } catch(e) {
+    document.getElementById('crimes-list').innerHTML = '<div class="loading">Failed to load records.</div>';
+  }
+}
+
+function filterCrimes() {
+  var q = (document.getElementById('search-box').value || '').trim().toLowerCase();
+  var sort = document.getElementById('sort-select').value;
+  var filtered = CRIMES;
+  if (q) {
+    filtered = CRIMES.filter(function(c) {
+      return (c.crime_type||'').toLowerCase().indexOf(q) >= 0 ||
+             (c.victim_name||'').toLowerCase().indexOf(q) >= 0 ||
+             (c.defendant_name||'').toLowerCase().indexOf(q) >= 0 ||
+             String(c.victim_id||'').indexOf(q) >= 0 ||
+             String(c.defendant_id||'').indexOf(q) >= 0 ||
+             String(c.crime_id||'').indexOf(q) >= 0;
+    });
+  }
+  filtered = filtered.slice().sort(function(a, b) {
+    if (sort === 'date-desc') return (b.date_filed||'').localeCompare(a.date_filed||'');
+    if (sort === 'date-asc') return (a.date_filed||'').localeCompare(b.date_filed||'');
+    if (sort === 'id-desc') return b.crime_id - a.crime_id;
+    if (sort === 'id-asc') return a.crime_id - b.crime_id;
+    return 0;
+  });
+  renderCrimes(filtered);
+}
+
+function renderCrimes(list) {
+  if (!list) list = CRIMES;
+  // Stats always show full dataset
+  var guilty = CRIMES.filter(function(c){return c.jury_ruling==='Guilty'}).length;
+  var pending = CRIMES.filter(function(c){return c.jury_ruling==='Pending'}).length;
+  var acquitted = CRIMES.filter(function(c){return c.jury_ruling==='Not Guilty'}).length;
+  document.getElementById('stats-bar').innerHTML =
+    '<div class="stat-pill">Total Records<strong>'+CRIMES.length+'</strong></div>' +
+    '<div class="stat-pill">Guilty<strong style="color:var(--red)">'+guilty+'</strong></div>' +
+    '<div class="stat-pill">Pending<strong style="color:var(--gold-light)">'+pending+'</strong></div>' +
+    '<div class="stat-pill">Acquitted<strong style="color:var(--green)">'+acquitted+'</strong></div>';
+
+  if (!list.length) {
+    document.getElementById('crimes-list').innerHTML = '<div class="loading">'+(CRIMES.length ? 'No matching records.' : 'No criminal records on file.')+'</div>';
+    return;
+  }
+  var html = '';
+  list.forEach(function(c) {
+    var rulingClass = c.jury_ruling==='Guilty' ? 'ruling-guilty' :
+                      c.jury_ruling==='Not Guilty' ? 'ruling-not-guilty' : 'ruling-pending';
+    html += '<div class="crime-card">';
+    html += '<div class="crime-header"><div><div class="crime-id">Case #'+c.crime_id+'</div>';
+    html += '<div class="crime-type">'+esc(c.crime_type)+'</div></div>';
+    html += '<div style="text-align:right"><div class="crime-date">Filed: '+esc(c.date_filed||'—')+'</div>';
+    if (CAN_EDIT) {
+      html += '<div class="actions" style="margin-top:6px">';
+      html += '<button class="btn btn-ghost" onclick="openEditModal('+c.crime_id+')">Edit</button>';
+      html += '<button class="btn btn-danger" onclick="deleteRecord('+c.crime_id+')">Delete</button>';
+      html += '</div>';
+    }
+    html += '</div></div>';
+    // Parties
+    html += '<div class="crime-parties">';
+    html += '<div class="party-box"><div class="party-label victim">Victim</div>';
+    html += '<div class="party-name">'+esc(c.victim_name||'—')+'</div>';
+    html += '<div class="party-id">'+(c.victim_id ? 'Res#'+c.victim_id : 'Community')+'</div></div>';
+    html += '<div class="party-box"><div class="party-label defendant">Defendant</div>';
+    html += '<div class="party-name">'+esc(c.defendant_name||'—')+'</div>';
+    html += '<div class="party-id">'+(c.defendant_id ? 'Res#'+c.defendant_id : '—')+'</div></div>';
+    html += '</div>';
+    // Accounts
+    if (c.victim_account) {
+      html += '<div class="account-box"><div class="account-label">Victim\'s Account</div>'+esc(c.victim_account)+'</div>';
+    }
+    if (c.defendant_account) {
+      html += '<div class="account-box"><div class="account-label">Defendant\'s Account</div>'+esc(c.defendant_account)+'</div>';
+    }
+    // Ruling
+    html += '<div class="ruling-row">';
+    html += '<span class="ruling-badge '+rulingClass+'">'+esc(c.jury_ruling)+'</span>';
+    if (c.jury_ruling === 'Guilty' && c.sentence_months > 0) {
+      html += '<span class="sentence">Sentence: '+c.sentence_months+' month'+(c.sentence_months!==1?'s':'')+'</span>';
+    }
+    if (c.jury_ruling === 'Guilty' && c.fine_amount > 0) {
+      html += '<span class="sentence" style="margin-left:8px">Fine: $'+Number(c.fine_amount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+'</span>';
+    }
+    if (c.case_category) {
+      html += '<span style="margin-left:8px;padding:3px 10px;border-radius:2px;font-family:Josefin Sans,sans-serif;font-size:.5rem;letter-spacing:.1em;text-transform:uppercase;background:rgba(107,143,212,.1);color:#8eaceb;border:1px solid rgba(107,143,212,.2)">'+esc(c.case_category)+'</span>';
+    }
+    if (c.jury_case_id) {
+      html += '<span style="margin-left:8px;font-size:.7rem;color:var(--muted)">Jury Case #'+c.jury_case_id+'</span>';
+    }
+    html += '</div></div>';
+  });
+  document.getElementById('crimes-list').innerHTML = html;
+}
+
+function openAddModal() {
+  document.getElementById('modal-title').textContent = 'Add Criminal Record';
+  document.getElementById('m-crime-id').value = '';
+  document.getElementById('m-type').value = '';
+  document.getElementById('m-date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('m-vid').value = '';
+  document.getElementById('m-vname').value = '';
+  document.getElementById('m-vacc').value = '';
+  document.getElementById('m-did').value = '';
+  document.getElementById('m-dname').value = '';
+  document.getElementById('m-dacc').value = '';
+  document.getElementById('m-ruling').value = 'Pending';
+  document.getElementById('m-months').value = '0';
+  document.getElementById('m-fine').value = '0';
+  document.getElementById('m-category').value = '';
+  document.getElementById('modal-err').style.display = 'none';
+  document.getElementById('modal-bg').classList.add('active');
+}
+
+function openEditModal(crimeId) {
+  var c = CRIMES.find(function(x){return x.crime_id===crimeId});
+  if (!c) return;
+  document.getElementById('modal-title').textContent = 'Edit Case #'+crimeId;
+  document.getElementById('m-crime-id').value = crimeId;
+  document.getElementById('m-type').value = c.crime_type||'';
+  document.getElementById('m-date').value = c.date_filed||'';
+  document.getElementById('m-vid').value = c.victim_id||'';
+  document.getElementById('m-vname').value = c.victim_name||'';
+  document.getElementById('m-vacc').value = c.victim_account||'';
+  document.getElementById('m-did').value = c.defendant_id||'';
+  document.getElementById('m-dname').value = c.defendant_name||'';
+  document.getElementById('m-dacc').value = c.defendant_account||'';
+  document.getElementById('m-ruling').value = c.jury_ruling||'Pending';
+  document.getElementById('m-months').value = c.sentence_months||0;
+  document.getElementById('m-fine').value = c.fine_amount||0;
+  document.getElementById('m-category').value = c.case_category||'';
+  document.getElementById('modal-err').style.display = 'none';
+  document.getElementById('modal-bg').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('modal-bg').classList.remove('active');
+}
+
+async function saveRecord() {
+  var errEl = document.getElementById('modal-err');
+  errEl.style.display='none';
+  var crimeId = document.getElementById('m-crime-id').value;
+  var crime = {
+    crime_type: document.getElementById('m-type').value.trim(),
+    date_filed: document.getElementById('m-date').value,
+    victim_id: document.getElementById('m-vid').value ? parseInt(document.getElementById('m-vid').value) : null,
+    victim_name: document.getElementById('m-vname').value.trim(),
+    victim_account: document.getElementById('m-vacc').value.trim(),
+    defendant_id: document.getElementById('m-did').value ? parseInt(document.getElementById('m-did').value) : null,
+    defendant_name: document.getElementById('m-dname').value.trim(),
+    defendant_account: document.getElementById('m-dacc').value.trim(),
+    jury_ruling: document.getElementById('m-ruling').value,
+    sentence_months: parseFloat(document.getElementById('m-months').value)||0,
+    fine_amount: parseFloat(document.getElementById('m-fine').value)||0,
+    case_category: document.getElementById('m-category').value,
+    not_guilty: document.getElementById('m-ruling').value==='Not Guilty'?1:0
+  };
+  if (!crime.crime_type) { errEl.textContent='Crime type required'; errEl.style.display=''; return; }
+  if (!crime.defendant_name) { errEl.textContent='Defendant name required'; errEl.style.display=''; return; }
+  var url = crimeId ? '/api/criminal-records/edit' : '/api/criminal-records/add';
+  if (crimeId) crime.crime_id = parseInt(crimeId);
+  try {
+    var r = await fetch(url, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(RES_ID), password: PW, crime: crime})
+    });
+    var d = await r.json();
+    if (d.error) { errEl.textContent=d.error; errEl.style.display=''; return; }
+    closeModal();
+    loadCrimes();
+  } catch(e) { errEl.textContent='Connection error'; errEl.style.display=''; }
+}
+
+async function deleteRecord(crimeId) {
+  if (!confirm('Delete Case #'+crimeId+'? This cannot be undone.')) return;
+  try {
+    var r = await fetch('/api/criminal-records/delete', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(RES_ID), password: PW, crime_id: crimeId})
+    });
+    var d = await r.json();
+    if (d.error) { alert(d.error); return; }
+    loadCrimes();
+  } catch(e) { alert('Connection error'); }
+}
+
+function esc(s) { if (!s) return ''; var d=document.createElement('div'); d.textContent=String(s); return d.innerHTML; }
+init();
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

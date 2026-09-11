@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ark — Last Month's Budget</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Josefin+Sans:wght@300;400;600&family=Spectral:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0a0e1a;--navy-mid:#111827;--navy-light:#1a2440;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#f0e8d5;--muted:#6b7a9c;--border:rgba(201,168,76,.25);--green:#6fcf97;--red:#e07070}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{min-height:100vh;background:var(--navy);color:var(--cream)}
+body{font-family:'Spectral',serif;padding:0 0 60px}
+.wrap{max-width:900px;margin:0 auto;padding:0 20px}
+.hdr{padding:32px 0 24px;border-bottom:1px solid var(--border);margin-bottom:28px;display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.hdr-left{display:flex;align-items:center;gap:16px}
+.hdr-hex{font-size:2.2rem;line-height:1}
+.hdr-title{font-family:'Playfair Display',serif;font-size:1.6rem;font-weight:900;color:var(--gold-light);letter-spacing:.04em;line-height:1}
+.hdr-sub{font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin-top:5px}
+.hdr-home{font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-decoration:none;transition:color .2s}
+.hdr-home:hover{color:var(--gold-light)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:28px}
+.stat-card{background:linear-gradient(160deg,rgba(26,36,64,.88),rgba(17,24,39,.94));border:1px solid var(--border);border-radius:4px;padding:18px 16px;position:relative;overflow:hidden}
+.stat-card::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.6}
+.stat-label{font-family:'Josefin Sans',sans-serif;font-size:.54rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.stat-val{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold-light);font-weight:700}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:600px){.cols{grid-template-columns:1fr}}
+.col-card{background:linear-gradient(160deg,rgba(26,36,64,.88),rgba(17,24,39,.94));border:1px solid var(--border);border-radius:4px;padding:22px 18px;position:relative;overflow:hidden}
+.col-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.col-title{font-family:'Playfair Display',serif;font-size:1rem;margin-bottom:14px}
+.col-title.green{color:var(--green)}
+.col-title.red{color:var(--red)}
+.row-item{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.03);font-size:.78rem;transition:background .15s}
+.row-item:hover{background:rgba(201,168,76,.04)}
+.row-rank{font-family:'Josefin Sans',sans-serif;font-size:.58rem;color:var(--muted);min-width:24px}
+.row-name{flex:1;color:var(--cream);margin:0 8px}
+.row-amount.green{color:var(--green);font-family:'Playfair Display',serif;font-weight:700}
+.row-amount.red{color:var(--red);font-family:'Playfair Display',serif;font-weight:700}
+.loading{text-align:center;padding:60px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div class="hdr-left">
+      <div class="hdr-hex">💰</div>
+      <div>
+        <div class="hdr-title">Last Month's Budget</div>
+        <div class="hdr-sub">Ark Community · Monthly Payment Summary</div>
+      </div>
+    </div>
+    <a href="/citizen-portal" class="hdr-home">← Citizen Portal</a>
+  </header>
+  <div id="page-loading" class="loading">Loading budget data…</div>
+  <div id="page-content" style="display:none">
+    <div class="stats" id="stats-row"></div>
+    <div class="cols">
+      <div class="col-card">
+        <div class="col-title green">Top 50 Benefit Receivers</div>
+        <div id="receivers-list"></div>
+      </div>
+      <div class="col-card">
+        <div class="col-title red">Top 50 Taxpayers</div>
+        <div id="taxpayers-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+async function loadData() {
+  try {
+    const d = await fetch('/api/last-month-budget').then(r => r.json());
+    document.getElementById('page-loading').style.display = 'none';
+    document.getElementById('page-content').style.display = '';
+    const fmt = n => '$' + Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+    document.getElementById('stats-row').innerHTML =
+      '<div class="stat-card"><div class="stat-label">Active UBI Recipients</div><div class="stat-val" style="font-size:1.4rem">' + (d.ubiCount||0) + ' residents</div><div class="stat-label" style="margin-top:4px">' + fmt(d.ubiTotal) + '/mo</div></div>' +
+      '<div class="stat-card"><div class="stat-label">Charity Market</div><div class="stat-val">' + fmt(d.charityTotal) + '</div><div class="stat-label" style="margin-top:4px">monthly budget</div></div>' +
+      '<div class="stat-card"><div class="stat-label">Gov Employee Salaries</div><div class="stat-val">' + fmt(d.salaryTotal) + '</div><div class="stat-label" style="margin-top:4px">' + (d.salaryCount||0) + ' employees</div></div>' +
+      '<div class="stat-card"><div class="stat-label">Large Public Projects</div><div class="stat-val">' + fmt(d.projectTotal) + '</div><div class="stat-label" style="margin-top:4px">this month</div></div>' +
+      '<div class="stat-card" style="border-color:rgba(201,168,76,.5)"><div class="stat-label">Grand Total</div><div class="stat-val">' + fmt(d.grandTotal) + '</div><div class="stat-label" style="margin-top:4px">all spending</div></div>' +
+      '<div class="stat-card"><div class="stat-label">Per Capita</div><div class="stat-val">' + fmt(d.grandPerCapita) + '</div><div class="stat-label" style="margin-top:4px">per ' + (d.activeCount||0) + ' residents</div></div>' +
+      '<div class="stat-card"><div class="stat-label">Budget Multiplier</div><div class="stat-val">' + (d.multiplier||0).toFixed(2) + '%</div></div>';
+    var rList = document.getElementById('receivers-list');
+    rList.innerHTML = d.receivers.map(function(r, i) {
+      return '<div class="row-item"><span class="row-rank">#' + (i+1) + '</span><span class="row-name">Res#' + r.resId + ' ' + r.name + '</span><span class="row-amount green">+' + fmt(r.amount) + '</span></div>';
+    }).join('') || '<div style="color:var(--muted);text-align:center;padding:16px;font-style:italic">No benefit receivers this month.</div>';
+    var tList = document.getElementById('taxpayers-list');
+    tList.innerHTML = d.taxpayers.map(function(r, i) {
+      return '<div class="row-item"><span class="row-rank">#' + (i+1) + '</span><span class="row-name">Res#' + r.resId + ' ' + r.name + '</span><span class="row-amount red">-' + fmt(r.amount) + '</span></div>';
+    }).join('') || '<div style="color:var(--muted);text-align:center;padding:16px;font-style:italic">No taxpayers this month.</div>';
+  } catch(e) {
+    document.getElementById('page-loading').textContent = 'Failed to load data.';
+  }
+}
+loadData();
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

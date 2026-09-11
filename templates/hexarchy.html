@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hexarchy — Ark</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0a0e1a;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#e8dcc8;--muted:#7a8099;--border:rgba(201,168,76,.2);--green:#6fcf97}
+body{background:var(--navy);color:var(--cream);font-family:'Spectral',serif;min-height:100vh;padding-bottom:60px}
+.page-header{background:linear-gradient(180deg,rgba(17,24,39,.98),rgba(10,14,26,.95));border-bottom:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center;text-align:center}
+.back-btn{padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Spectral',serif;font-size:.7rem;letter-spacing:.15em;text-transform:uppercase;text-decoration:none}
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border);background:rgba(17,24,39,.8);padding:0 24px;justify-content:center}
+.tab{padding:14px 22px;font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:.2s}
+.tab.active{color:var(--gold-light);border-bottom-color:var(--gold)}
+@media(max-width:600px){.tab{padding:14px 2px;font-size:.52rem;letter-spacing:.08em}}
+.content{max-width:960px;margin:0 auto;padding:28px 16px}
+.section-label{font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.btn{padding:10px 18px;border:none;border-radius:2px;font-family:'Spectral',serif;font-size:.72rem;font-weight:600;letter-spacing:.15em;text-transform:uppercase;cursor:pointer}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+
+/* Members */
+.members-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:28px}@media(max-width:600px){.members-grid{grid-template-columns:1fr}}
+.member-card{border:1px solid rgba(201,168,76,.3);border-radius:4px;padding:20px;background:linear-gradient(160deg,rgba(40,32,10,.7),rgba(10,14,26,.9));position:relative}
+.member-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.member-name{font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light);margin-bottom:3px}
+.member-pos{font-size:.68rem;color:var(--muted);margin-bottom:10px}
+.member-stat{display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid rgba(201,168,76,.08);font-size:.78rem}
+.member-stat-val{font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light)}
+
+/* Schedule */
+.schedule-bar{padding:12px 18px;border:1px solid rgba(201,168,76,.2);border-radius:3px;background:rgba(201,168,76,.05);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.schedule-empty{padding:12px 18px;border:1px dashed rgba(201,168,76,.2);border-radius:3px;color:var(--muted);font-size:.78rem;font-style:italic;display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+
+/* Meeting cards */
+.meeting-card{border:1px solid var(--border);border-radius:3px;margin-bottom:12px;overflow:hidden}
+.meeting-card img{width:100%;max-height:200px;object-fit:cover;display:block;cursor:zoom-in}
+.meeting-body{padding:16px}
+.meeting-title{font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light);margin-bottom:4px}
+.meeting-date{font-size:.7rem;color:var(--muted);margin-bottom:10px}
+.meeting-desc{font-size:.85rem;line-height:1.65;color:var(--cream);white-space:pre-wrap}
+
+/* Hex Forum */
+.forum-controls{display:flex;flex-direction:column;gap:12px;margin-bottom:20px;padding:16px;border:1px solid var(--border);border-radius:3px;background:rgba(201,168,76,.03)}
+.forum-search{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.forum-search input{flex:1;min-width:180px;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:8px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none}
+.forum-search select{background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:8px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.82rem;outline:none}
+.sort-btns{display:flex;gap:6px;flex-wrap:wrap}
+.sort-btn{padding:5px 12px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:.15s}
+.sort-btn.active,.sort-btn:hover{border-color:var(--gold);color:var(--gold-light);background:rgba(201,168,76,.06)}
+.cat-filters{display:flex;flex-wrap:wrap;gap:8px}
+.cat-filter-label{display:flex;align-items:center;gap:5px;font-size:.72rem;cursor:pointer;color:var(--muted)}
+.cat-filter-label input{accent-color:var(--gold);cursor:pointer}
+/* Idea grid */
+.ideas-grid{display:grid;grid-template-columns:repeat(5,200px);gap:14px;justify-content:center}
+@media(max-width:1100px){.ideas-grid{grid-template-columns:repeat(4,200px)}}
+@media(max-width:880px){.ideas-grid{grid-template-columns:repeat(3,200px)}}
+@media(max-width:660px){.ideas-grid{grid-template-columns:repeat(2,1fr)}}
+.idea-card{width:200px;height:400px;border:1px solid var(--border);border-radius:4px;background:linear-gradient(160deg,rgba(26,36,64,.8),rgba(10,14,26,.9));display:flex;flex-direction:column;overflow:hidden;cursor:pointer;transition:border-color .2s,transform .15s;position:relative}
+@media(max-width:660px){.idea-card{width:100%}}
+.idea-card:hover{border-color:var(--gold);transform:translateY(-2px)}
+.idea-card-img{width:100%;height:120px;object-fit:cover;display:block;flex-shrink:0}
+.idea-card-img-placeholder{width:100%;height:120px;background:rgba(201,168,76,.06);display:flex;align-items:center;justify-content:center;font-size:1.6rem;flex-shrink:0}
+.idea-card-body{padding:12px;flex:1;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.idea-card-cat{font-family:'Josefin Sans',sans-serif;font-size:.44rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);padding:2px 7px;border:1px solid rgba(201,168,76,.25);border-radius:2px;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.idea-card-title{font-family:'Playfair Display',serif;font-size:.88rem;color:var(--gold-light);line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.idea-card-desc{font-size:.72rem;color:var(--muted);line-height:1.5;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;flex:1}
+.idea-card-footer{padding:8px 12px;border-top:1px solid rgba(201,168,76,.08);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.idea-card-author{font-size:.62rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
+.idea-card-comments{font-family:'Josefin Sans',sans-serif;font-size:.52rem;color:var(--muted)}
+.hex-badge{position:absolute;top:8px;right:8px;padding:2px 8px;background:rgba(201,168,76,.85);color:#0a0e1a;font-family:'Josefin Sans',sans-serif;font-size:.44rem;letter-spacing:.1em;text-transform:uppercase;border-radius:2px;font-weight:700}
+
+/* Modals */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:1000;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto}
+.modal-bg.open{display:flex}
+.modal{background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid var(--border);border-radius:4px;width:100%;max-width:640px;padding:28px 24px;margin:auto}
+.modal h2{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:18px}
+.field{margin-bottom:12px}
+.field label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px}
+.field input,.field textarea,.field select{width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none}
+.field textarea{resize:vertical}
+.err{display:none;padding:9px 12px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.8rem;margin-bottom:10px}
+.ok{display:none;padding:9px 12px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:var(--green);font-size:.8rem;margin-bottom:10px}
+
+/* (idea detail is now its own page) */
+.idea-detail-img-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.idea-detail-img-row img{width:120px;height:90px;object-fit:cover;border-radius:3px;cursor:zoom-in;border:1px solid var(--border)}
+
+/* Login bar */
+.login-bar{background:rgba(201,168,76,.05);border-bottom:1px solid var(--border);padding:10px 24px;display:none;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
+.login-bar input{background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:6px 10px;color:var(--cream);font-family:Spectral,serif;font-size:.82rem;outline:none}
+
+#img-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:9999;align-items:center;justify-content:center;cursor:zoom-out}
+#img-overlay.open{display:flex}
+#img-overlay img{max-width:94vw;max-height:94vh;border-radius:4px}
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <a href="/citizen-portal" class="back-btn">← Portal</a>
+  <div>
+    <div style="font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold-light)">⚖️ The Hexarchy</div>
+    <div style="font-size:.7rem;color:var(--muted);margin-top:2px;font-style:italic">Governing body of the Ark</div>
+  </div>
+</div>
+
+<div class="login-bar" id="login-bar">
+  <span style="font-size:.72rem;color:var(--muted)">Log in to post ideas:</span>
+  <input type="number" id="lb-res" placeholder="Res#" style="width:80px">
+  <input type="password" id="lb-pw" placeholder="Password" style="width:130px" onkeydown="if(event.key==='Enter')hexLogin()">
+  <button class="btn btn-gold" style="padding:7px 16px;font-size:.6rem" onclick="hexLogin()">Log In</button>
+  <span id="lb-err" style="color:#e07070;font-size:.72rem;display:none"></span>
+</div>
+
+<div class="tabs">
+  <div class="tab active" id="tab-members" onclick="switchTab('members')">Members</div>
+  <div class="tab" id="tab-meetings" onclick="switchTab('meetings')">Meetings</div>
+  <div class="tab" id="tab-forum" onclick="switchTab('forum')">Hex Forum</div>
+  <div class="tab" id="tab-audit" onclick="switchTab('audit')">Audit</div>
+  <div class="tab" id="tab-reverts" onclick="switchTab('reverts')">Reverts</div>
+</div>
+
+<!-- MEMBERS TAB -->
+<div id="panel-members" class="content">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+    <div class="section-label" style="margin:0">Hexarchy Members</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-ghost" style="font-size:.56rem;padding:6px 14px" id="add-candidate-btn" onclick="openAddCandidate()" title="Self-nominate as a hexarchy candidate">⬡ Add Candidate</button>
+      <button class="btn btn-ghost" style="font-size:.56rem;padding:6px 14px;border-color:rgba(224,112,112,.4);color:#e07070" onclick="window.location.href='/recall'">⚠ Recall Hexarchy</button>
+    </div>
+  </div>
+  <!-- Recall progress bar -->
+  <div id="recall-bar-wrap" style="margin-bottom:20px;padding:12px 16px;background:rgba(224,112,112,.04);border:1px solid rgba(224,112,112,.15);border-radius:3px;display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px">
+      <div style="font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.14em;text-transform:uppercase;color:#e07070">Recall Vote Progress</div>
+      <div id="recall-bar-status" style="font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.1em;color:var(--muted)"></div>
+    </div>
+    <div style="height:8px;background:rgba(255,255,255,.06);border-radius:4px;overflow:hidden">
+      <div id="recall-bar-fill" style="height:100%;background:linear-gradient(90deg,#e07070,#c03030);border-radius:4px;transition:width .5s;width:0%"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:4px;font-size:.6rem;color:var(--muted)">
+      <span id="recall-bar-count"></span>
+      <span id="recall-bar-threshold"></span>
+    </div>
+  </div>
+  <div class="members-grid" id="members-grid">
+    <div style="color:var(--muted);font-style:italic">Loading…</div>
+  </div>
+
+  <!-- Additional Candidates section -->
+  <div id="candidates-section" style="display:none">
+    <div class="section-label" style="margin-top:28px">Additional Candidates</div>
+    <div style="font-size:.74rem;color:var(--muted);margin-bottom:14px">Residents who have self-nominated for the Hexarchy. Click any card to view their full profile.</div>
+    <div class="members-grid" id="candidates-grid"></div>
+  </div>
+</div>
+
+<!-- MEETINGS TAB -->
+<div id="panel-meetings" class="content" style="display:none">
+  <!-- Schedule -->
+  <div id="hex-schedule-bar" class="schedule-bar" style="display:none">
+    <div style="font-size:.82rem;color:var(--cream)" id="hex-schedule-text"></div>
+    <button id="hex-sched-edit-btn" style="display:none" class="btn btn-ghost" onclick="openScheduleModal()" style="font-size:.6rem;padding:7px 14px">📅 Edit Schedule</button>
+  </div>
+  <div id="hex-schedule-empty" class="schedule-empty" style="display:none">
+    No weekly meeting schedule set yet.
+    <button id="hex-sched-set-btn" style="display:none" class="btn btn-ghost" onclick="openScheduleModal()">📅 Set Schedule</button>
+  </div>
+  <!-- Meetings list -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+    <div class="section-label" style="margin-bottom:0">Recent Meetings</div>
+    <button id="add-meeting-btn" style="display:none" class="btn btn-gold" onclick="openMeetingModal()">+ Add Meeting</button>
+  </div>
+  <div id="meetings-list">
+    <div style="text-align:center;padding:40px;color:var(--muted);font-style:italic">Loading…</div>
+  </div>
+</div>
+
+<!-- HEX FORUM TAB -->
+<div id="panel-forum" class="content" style="display:none">
+  <!-- Sub-tab bar -->
+  <div style="display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:20px">
+    <div id="forum-sub-ideas" onclick="switchForumSub('ideas')" style="padding:10px 22px;font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;color:var(--gold-light);border-bottom:2px solid var(--gold);transition:.2s">Ideas</div>
+    <div id="forum-sub-complaints" onclick="switchForumSub('complaints')" style="padding:10px 22px;font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:.2s">Complaints</div>
+  </div>
+
+  <!-- IDEAS PANEL -->
+  <div id="forum-ideas-panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <div class="section-label" style="margin-bottom:0">Community Ideas</div>
+      <button class="btn btn-gold" onclick="openCreateIdea()">+ Create Idea</button>
+    </div>
+    <!-- Controls -->
+    <div class="forum-controls">
+      <div class="forum-search">
+        <input type="text" id="forum-search" placeholder="Search by keyword…" oninput="applyForumFilters()">
+        <div class="sort-btns">
+          <button class="sort-btn active" id="sort-date-btn" onclick="setForumSort('date')">Latest</button>
+          <button class="sort-btn" id="sort-comments-btn" onclick="setForumSort('comments')">Most Discussed</button>
+          <button class="sort-btn" id="sort-hex-btn" onclick="setForumSort('hexarchy')">By Hexarchy</button>
+        </div>
+      </div>
+      <div class="cat-filters" id="cat-filters"></div>
+    </div>
+    <div class="ideas-grid" id="ideas-grid">
+      <div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted);font-style:italic">Loading ideas…</div>
+    </div>
+  </div>
+
+  <!-- COMPLAINTS PANEL -->
+  <div id="forum-complaints-panel" style="display:none">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <div class="section-label" style="margin-bottom:0">Community Complaints</div>
+      <button class="btn btn-gold" onclick="openCreateComplaint()">+ Add Complaint</button>
+    </div>
+    <!-- Complaint controls -->
+    <div class="forum-controls">
+      <div class="forum-search">
+        <input type="text" id="complaint-search" placeholder="Search complaints…" oninput="applyComplaintFilters()">
+        <div class="sort-btns">
+          <button class="sort-btn active" id="csort-date-btn" onclick="setComplaintSort('date')">Latest</button>
+          <button class="sort-btn" id="csort-comments-btn" onclick="setComplaintSort('comments')">Most Discussed</button>
+          <button class="sort-btn" id="csort-severity-btn" onclick="setComplaintSort('severity')">Highest Rated</button>
+        </div>
+      </div>
+      <div class="cat-filters" id="complaint-cat-filters"></div>
+    </div>
+    <div class="ideas-grid" id="complaints-grid">
+      <div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted);font-style:italic">Loading complaints…</div>
+    </div>
+  </div>
+</div>
+
+<!-- Schedule Modal -->
+<div class="modal-bg" id="modal-schedule">
+  <div class="modal" style="max-width:420px">
+    <h2>📅 Meeting Schedule</h2>
+    <div class="field"><label>Day / Frequency</label><input id="sched-day" placeholder="e.g. Every Wednesday"></div>
+    <div class="field"><label>Time</label><input id="sched-time" placeholder="e.g. 8:00 PM"></div>
+    <div class="field"><label>Location</label><input id="sched-loc" placeholder="e.g. Council Chamber"></div>
+    <div class="err" id="sched-err"></div>
+    <div class="ok" id="sched-ok"></div>
+    <div style="display:flex;gap:10px;margin-top:6px">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-schedule').classList.remove('open')">Cancel</button>
+      <button class="btn btn-gold" id="sched-save-btn" onclick="saveSchedule()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Meeting Modal -->
+<div class="modal-bg" id="modal-meeting">
+  <div class="modal">
+    <h2>+ Add Meeting</h2>
+    <div class="field"><label>Title</label><input id="mtg-title" placeholder="Meeting title"></div>
+    <div class="field"><label>Date</label><input type="date" id="mtg-date"></div>
+    <div class="field"><label>Description (up to 600 characters)</label>
+      <textarea id="mtg-desc" rows="4" maxlength="600" oninput="document.getElementById('mtg-char').textContent=this.value.length"></textarea>
+      <div style="text-align:right;font-size:.55rem;color:var(--muted)"><span id="mtg-char">0</span>/600</div>
+    </div>
+    <div class="field">
+      <label>Banner Image (JPG or PNG, 2MB)</label>
+      <input type="file" id="mtg-img-input" accept="image/jpeg,image/jpg,image/png" style="display:none" onchange="handleMtgImg(event)">
+      <button class="btn btn-ghost" onclick="document.getElementById('mtg-img-input').click()" style="font-size:.6rem;padding:7px 14px">+ Upload</button>
+      <div id="mtg-img-preview" style="margin-top:8px"></div>
+    </div>
+    <div class="field"><label>YouTube Link (optional)</label><input id="mtg-yt" placeholder="https://youtube.com/watch?v=..."></div>
+    <div class="err" id="mtg-err"></div>
+    <div style="display:flex;gap:10px;margin-top:6px">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-meeting').classList.remove('open')">Cancel</button>
+      <button class="btn btn-gold" id="mtg-submit-btn" onclick="submitMeeting()">Add Meeting</button>
+    </div>
+  </div>
+</div>
+
+<!-- Create Idea Modal -->
+<div class="modal-bg" id="modal-create-idea">
+  <div class="modal">
+    <h2>💡 Create Idea</h2>
+    <div class="field">
+      <label>Title (60 characters max)</label>
+      <input id="idea-title" maxlength="60" placeholder="Your idea title…" oninput="document.getElementById('idea-title-char').textContent=this.value.length">
+      <div style="text-align:right;font-size:.55rem;color:var(--muted)"><span id="idea-title-char">0</span>/60</div>
+    </div>
+    <div class="field">
+      <label>Category</label>
+      <select id="idea-category">
+        <option value="">— Select Category —</option>
+        <option>Hexarchy Election</option>
+        <option>Taxes</option>
+        <option>Artistic Council</option>
+        <option>Development Council</option>
+        <option>Education Council</option>
+        <option>Health Council</option>
+        <option>Panarchist Alliance</option>
+        <option>Dogs and Cats</option>
+        <option>Criminal Court</option>
+        <option>Civil Court</option>
+        <option>Military Court</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Description (600 characters max)</label>
+      <textarea id="idea-desc" rows="5" maxlength="600" placeholder="Describe your idea…" oninput="document.getElementById('idea-desc-char').textContent=this.value.length"></textarea>
+      <div style="text-align:right;font-size:.55rem;color:var(--muted)"><span id="idea-desc-char">0</span>/600</div>
+    </div>
+    <div class="field">
+      <label>Images (up to 6, JPG or PNG, 2MB each)</label>
+      <input type="file" id="idea-img-input" accept="image/jpeg,image/jpg,image/png" multiple style="display:none" onchange="handleIdeaImages(event)">
+      <button class="btn btn-ghost" onclick="document.getElementById('idea-img-input').click()" style="font-size:.6rem;padding:7px 14px">+ Add Images</button>
+      <div id="idea-img-thumbs" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div>
+    </div>
+    <div class="field">
+      <label>Video (optional, MP4, 20MB max)</label>
+      <input type="file" id="idea-vid-input" accept="video/mp4" style="display:none" onchange="handleIdeaVideo(event)">
+      <button class="btn btn-ghost" onclick="document.getElementById('idea-vid-input').click()" style="font-size:.6rem;padding:7px 14px">+ Add Video</button>
+      <div id="idea-vid-status" style="font-size:.72rem;color:var(--muted);margin-top:4px"></div>
+    </div>
+    <div class="err" id="idea-err"></div>
+    <div style="display:flex;gap:10px;margin-top:6px">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-create-idea').classList.remove('open')">Cancel</button>
+      <button class="btn btn-gold" id="idea-submit-btn" onclick="submitIdea()">Post Idea</button>
+    </div>
+  </div>
+</div>
+
+<!-- Create Complaint Modal -->
+<div class="modal-bg" id="modal-create-complaint">
+  <div class="modal">
+    <h2>🚨 Add Complaint</h2>
+    <div style="font-size:.75rem;color:var(--muted);margin-bottom:14px">Login required to post a complaint.</div>
+    <div id="complaint-login-section" style="display:none;padding:12px;border:1px solid rgba(201,168,76,.15);border-radius:3px;background:rgba(10,14,26,.5);margin-bottom:14px">
+      <div style="font-size:.78rem;color:var(--muted);margin-bottom:8px">Log in to post:</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input type="number" id="complaint-login-res" placeholder="Res#" style="width:80px;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:7px 10px;color:var(--cream);font-family:Spectral,serif;font-size:.82rem;outline:none">
+        <input type="password" id="complaint-login-pw" placeholder="Password" style="width:130px;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:7px 10px;color:var(--cream);font-family:Spectral,serif;font-size:.82rem;outline:none">
+        <button class="btn btn-gold" style="padding:7px 14px;font-size:.6rem" onclick="complaintLogin()">Log In</button>
+      </div>
+      <div id="complaint-login-err" style="color:#e07070;font-size:.72rem;margin-top:6px;display:none"></div>
+    </div>
+    <div id="complaint-form-body">
+      <div class="field">
+        <label>Title (60 characters max)</label>
+        <input id="complaint-title" maxlength="60" placeholder="Brief summary of your complaint…" oninput="document.getElementById('complaint-title-char').textContent=this.value.length">
+        <div style="text-align:right;font-size:.55rem;color:var(--muted)"><span id="complaint-title-char">0</span>/60</div>
+      </div>
+      <div class="field">
+        <label>Category</label>
+        <select id="complaint-category">
+          <option value="">— Select Category —</option>
+          <option>Policing</option><option>Noise</option><option>Smell</option>
+          <option>Garbage</option><option>Criminal Court</option><option>Civil Court</option>
+          <option>Military Court</option><option>Website</option><option>Auditors</option><option>Misc</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Description (600 characters max)</label>
+        <textarea id="complaint-desc" rows="5" maxlength="600" placeholder="Describe your complaint in detail…" oninput="document.getElementById('complaint-desc-char').textContent=this.value.length"></textarea>
+        <div style="text-align:right;font-size:.55rem;color:var(--muted)"><span id="complaint-desc-char">0</span>/600</div>
+      </div>
+      <div class="field">
+        <label>Images (up to 6, JPG or PNG, 2MB each)</label>
+        <input type="file" id="complaint-img-input" accept="image/jpeg,image/jpg,image/png" multiple style="display:none" onchange="handleComplaintImages(event)">
+        <button class="btn btn-ghost" onclick="document.getElementById('complaint-img-input').click()" style="font-size:.6rem;padding:7px 14px">+ Add Images</button>
+        <div id="complaint-img-thumbs" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div>
+      </div>
+      <div class="field">
+        <label>Video (optional, MP4, 20MB max)</label>
+        <input type="file" id="complaint-vid-input" accept="video/mp4" style="display:none" onchange="handleComplaintVideo(event)">
+        <button class="btn btn-ghost" onclick="document.getElementById('complaint-vid-input').click()" style="font-size:.6rem;padding:7px 14px">+ Add Video</button>
+        <div id="complaint-vid-status" style="font-size:.72rem;color:var(--muted);margin-top:4px"></div>
+      </div>
+    </div>
+    <div class="err" id="complaint-err"></div>
+    <div style="display:flex;gap:10px;margin-top:6px">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-create-complaint').classList.remove('open')">Cancel</button>
+      <button class="btn btn-gold" id="complaint-submit-btn" onclick="submitComplaint()">Post Complaint</button>
+    </div>
+  </div>
+</div>
+
+<!-- AUDIT TAB -->
+<div id="panel-audit" class="content" style="display:none">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px">
+    <div class="section-label" style="margin-bottom:0">Hexarchy Change Log</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="sort-btn active" id="audit-sort-date" onclick="setAuditSort('date')">Latest</button>
+      <button class="sort-btn" id="audit-sort-flags" onclick="setAuditSort('flags')">Most Flagged</button>
+      <button class="sort-btn" id="audit-sort-severity" onclick="setAuditSort('severity')">Highest Severity</button>
+      <button class="sort-btn" id="audit-sort-member" onclick="setAuditSort('member')">By Member</button>
+    </div>
+  </div>
+  <div id="audit-list">
+    <div style="text-align:center;padding:40px;color:var(--muted);font-style:italic">Loading…</div>
+  </div>
+</div>
+
+<!-- REVERTS TAB -->
+<div id="panel-reverts" class="content" style="display:none">
+  <div class="section-label">Reverted Changes</div>
+  <div id="reverts-list">
+    <div style="text-align:center;padding:40px;color:var(--muted);font-style:italic">Loading…</div>
+  </div>
+</div>
+
+<div id="img-overlay" onclick="this.classList.remove('open')"><img id="img-overlay-src"></div>
+
+<script>
+var SESSION = null;
+var IS_HEX = false;
+var CURRENT_TAB = 'members';
+var FORUM_SORT = 'date';
+var ALL_IDEAS = [];
+var MTG_BANNER = null;
+var IDEA_IMAGES = [];
+var IDEA_VIDEO = null;
+
+var CATEGORIES = [
+  'Hexarchy Election','Taxes','Artistic Council','Development Council',
+  'Education Council','Health Council','Panarchist Alliance',
+  'Dogs and Cats','Criminal Court','Civil Court','Military Court'
+];
+
+function esc(s){var d=document.createElement('div');d.textContent=String(s||'');return d.innerHTML;}
+function fmt(n){return Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function timeAgo(ts){
+  if(!ts) return '';
+  var d=new Date(ts.replace(' ','T')), now=new Date(), diff=Math.floor((now-d)/1000);
+  if(diff<120) return 'just now';
+  if(diff<3600) return Math.floor(diff/60)+' minutes ago';
+  if(diff<86400) return Math.floor(diff/3600)+' hours ago';
+  if(diff<86400*2) return 'yesterday';
+  if(diff<86400*30) return Math.floor(diff/86400)+' days ago';
+  if(diff<86400*365) return Math.floor(diff/86400/30)+' months ago';
+  return Math.floor(diff/86400/365)+' years ago';
+}
+
+function loadSession(){
+  try{var r=ArkSession.getItem('ark_portal_session');if(r)SESSION=JSON.parse(r);}catch(e){}
+  if(!SESSION) document.getElementById('login-bar').style.display='flex';
+}
+
+async function hexLogin(){
+  var res=parseInt(document.getElementById('lb-res').value);
+  var pw=document.getElementById('lb-pw').value;
+  var errEl=document.getElementById('lb-err'); errEl.style.display='none';
+  if(!res||!pw){errEl.textContent='Enter Res# and password.';errEl.style.display='';return;}
+  try{
+    var r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:res,password:pw})});
+    var d=await r.json();
+    if(!d.firstName){errEl.textContent='Invalid credentials.';errEl.style.display='';return;}
+    SESSION={resId:res,name:d.firstName+' '+(d.lastName||''),password:pw};
+    ArkSession.setItem('ark_portal_session',JSON.stringify(SESSION));
+    document.getElementById('login-bar').style.display='none';
+    checkHexAuth();
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+}
+
+async function checkHexAuth(){
+  if(!SESSION) return;
+  try{
+    var r=await fetch('/api/hexarchy-check',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password})});
+    var d=await r.json();
+    IS_HEX=d.isHexarchy||false;
+    if(IS_HEX){
+      document.getElementById('add-meeting-btn').style.display='';
+      document.getElementById('hex-sched-edit-btn').style.display='';
+      document.getElementById('hex-sched-set-btn').style.display='';
+    }
+  }catch(e){}
+}
+
+// ── Tab switching (5 tabs) ────────────────────────────────────────────────────
+function switchTab(tab){
+  CURRENT_TAB=tab;
+  ['members','meetings','forum','audit','reverts'].forEach(function(t){
+    document.getElementById('tab-'+t).classList.toggle('active',t===tab);
+    document.getElementById('panel-'+t).style.display=t===tab?'':'none';
+  });
+  if(tab==='meetings'){loadSchedule();loadMeetings();}
+  if(tab==='forum'){ loadIdeas(); if(FORUM_SUB==='complaints') loadComplaints(); }
+  if(tab==='audit'){loadAudit();}
+  if(tab==='reverts'){loadReverts();}
+}
+
+// ── Audit ─────────────────────────────────────────────────────────────────────
+var ALL_AUDIT = [];
+var AUDIT_SORT = 'date';
+var IS_HIGHEST_HEX = false;
+var HIGHEST_HEX_RES = null;
+
+async function loadAudit(){
+  var el = document.getElementById('audit-list');
+  try {
+    // Check if current user is highest hexarchy
+    if(SESSION && IS_HEX) {
+      var r2 = await fetch('/api/hex/highest-member').then(function(r){return r.json();});
+      HIGHEST_HEX_RES = r2.resId;
+      IS_HIGHEST_HEX = r2.resId === SESSION.resId;
+    }
+    var d = await fetch('/api/hex/audit').then(function(r){return r.json();});
+    ALL_AUDIT = d.entries || [];
+    renderAudit();
+  } catch(e) { el.innerHTML = '<div style="color:#e07070;padding:20px">Failed to load audit log.</div>'; }
+}
+
+function setAuditSort(s){
+  AUDIT_SORT = s;
+  document.querySelectorAll('[id^="audit-sort-"]').forEach(function(b){b.classList.remove('active');});
+  var el = document.getElementById('audit-sort-'+s);
+  if(el) el.classList.add('active');
+  renderAudit();
+}
+
+function severityColor(s){
+  if(!s||s<=0) return '';
+  if(s<=2) return 'background:rgba(111,207,151,.04)';
+  if(s<=5) return 'background:rgba(230,200,40,.04)';
+  if(s<=7) return 'background:rgba(224,112,112,.05)';
+  return 'background:rgba(192,48,48,.07)';
+}
+function severityBorder(s){
+  if(!s||s<=0) return '';
+  if(s<=2) return 'border-left:3px solid rgba(111,207,151,.4)';
+  if(s<=5) return 'border-left:3px solid rgba(230,200,40,.4)';
+  if(s<=7) return 'border-left:3px solid rgba(224,112,112,.4)';
+  return 'border-left:3px solid rgba(192,48,48,.5)';
+}
+function flagTallies(count){
+  if(!count||count===0) return '<span style="color:var(--muted);font-size:.72rem">—</span>';
+  var color=count>=5?'#c03030':count>=2?'#e07070':'#e6c828';
+  return '<span style="color:'+color+';font-size:.82rem;font-weight:600">⚑ '+count+'</span>';
+}
+
+function renderAudit(){
+  var sorted = ALL_AUDIT.slice();
+  if(AUDIT_SORT === 'flags') sorted.sort(function(a,b){return b.flagCount-a.flagCount;});
+  else if(AUDIT_SORT === 'severity') sorted.sort(function(a,b){return b.avgSeverity-a.avgSeverity;});
+  else if(AUDIT_SORT === 'member') sorted.sort(function(a,b){return (a.changedByName||'').localeCompare(b.changedByName||'');});
+  else sorted.sort(function(a,b){return new Date(b.createdAt)-new Date(a.createdAt);});
+
+  if(!sorted.length){
+    document.getElementById('audit-list').innerHTML='<div style="text-align:center;padding:40px;color:var(--muted);font-style:italic">No audit entries yet. Changes made by hexarchy members will appear here.</div>';
+    return;
+  }
+
+  var html = '<div style="border:1px solid var(--border);border-radius:3px;overflow:hidden">';
+  html += '<div style="display:grid;grid-template-columns:140px 1fr 80px 90px 80px 80px;gap:6px;padding:8px 14px;background:rgba(201,168,76,.06);font-family:Josefin Sans,sans-serif;font-size:.46rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)">'
+        + '<div>Time</div><div>Change</div><div>Target</div><div>By</div><div>Flags</div><div>Action</div></div>';
+
+  sorted.forEach(function(e){
+    var isReverted = !!e.revertedAt;
+    var isDeleted = e.valueAfter === '(deleted)';
+    var canRevert = IS_HIGHEST_HEX && !isReverted && SESSION && e.changedByRes !== SESSION.resId;
+    var rowBg = isDeleted ? 'background:rgba(192,48,48,.06)' : severityColor(e.avgSeverity);
+    var rowBorder = isDeleted ? 'border-left:3px solid rgba(192,48,48,.5)' : severityBorder(e.avgSeverity);
+    var flagDisplay = flagTallies(e.flagCount);
+    var severityLabel = e.flagCount>0?'<div style="font-family:Josefin Sans,sans-serif;font-size:.44rem;color:var(--muted);margin-top:2px">avg '+e.avgSeverity+'/10</div>':'';
+    var revertedBadge = isReverted ? '<span style="color:#6fcf97;font-size:.58rem">✓ Reverted</span>' : '';
+    var deletedBadge  = isDeleted  ? '<span style="font-family:Josefin Sans,sans-serif;font-size:.44rem;letter-spacing:.08em;text-transform:uppercase;color:#e07070;border:1px solid rgba(224,112,112,.4);border-radius:2px;padding:1px 6px;margin-left:6px">Deleted</span>' : '';
+
+    html += '<div style="display:grid;grid-template-columns:140px 1fr 80px 90px 80px 80px;gap:6px;padding:10px 14px;border-top:1px solid rgba(201,168,76,.06);align-items:center;'+(isReverted?'opacity:.65':'')+';'+rowBg+';'+rowBorder+'">';
+    html += '<div style="font-size:.65rem;color:var(--muted)">'+(e.createdAt||'').replace('T',' ').slice(0,16)+'</div>';
+    // Change summary — clickable
+    html += '<div style="cursor:pointer" onclick="window.open(\'/audit/'+e.id+'\',\'_blank\')">'
+          + '<div style="font-size:.78rem;color:var(--cream)">'
+          + esc(e.action)+' — <strong>'+esc(e.fieldName)+'</strong>'+deletedBadge
+          + (e.valueBefore&&e.valueAfter&&!isDeleted?' <span style="color:#e07070">'+esc(String(e.valueBefore).slice(0,20))+'</span> → <span style="color:#6fcf97">'+esc(String(e.valueAfter).slice(0,20))+'</span>':'')
+          + '</div>'
+          + revertedBadge
+          + '</div>';
+    html += '<div style="font-size:.72rem;color:var(--muted)">'+(e.targetResId?'Res#'+e.targetResId:esc(e.targetName||'—'))+'</div>';
+    html += '<div style="font-size:.72rem;color:var(--muted)">'+esc((e.changedByName||'').split(' ')[0])+' ('+e.changedByRes+')</div>';
+    html += '<div>'+flagDisplay+severityLabel+'</div>';
+    html += '<div>';
+    if(canRevert) html += '<button onclick="revertEntry('+e.id+')" class="btn btn-ghost" style="font-size:.5rem;padding:4px 9px;border-color:rgba(224,112,112,.4);color:#e07070">↩ Revert</button>';
+    html += '</div>';
+    html += '</div>';
+  });
+
+  html += '</div>';
+  document.getElementById('audit-list').innerHTML = html;
+}
+
+async function revertEntry(auditId){
+  if(!SESSION||!IS_HIGHEST_HEX){alert('Only the highest-ranked hexarchy member can revert.');return;}
+  if(!confirm('Revert this change? This will log a revert entry in the audit trail.')) return;
+  try{
+    var r=await fetch('/api/hex/audit/revert',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password,auditId:auditId})});
+    var d=await r.json();
+    if(d.error){alert('Error: '+d.error);}
+    else{loadAudit();}
+  }catch(e){alert('Connection error.');}
+}
+
+async function loadMembers(){
+  var el=document.getElementById('members-grid');
+  try{
+    var d=await fetch('/api/hex/members').then(function(r){return r.json();});
+    var members=d.members||[];
+    var statsMap={};
+    try{var sd=await fetch('/api/hex/member-flag-stats').then(function(r){return r.json();});statsMap=sd.stats||{};}catch(e){}
+    // Load profiles for banner/slogan
+    var profileMap={};
+    try{await Promise.all(members.filter(function(m){return m.resId;}).map(async function(m){try{var pd=await fetch('/api/hex/profile/'+m.resId).then(function(r){return r.json();});profileMap[m.resId]=pd;}catch(e){}}))}catch(e){}
+    if(!members.length){el.innerHTML='<div style="color:var(--muted);font-style:italic">No hexarchy members found in Gov Employees.</div>';return;}
+    el.innerHTML=members.map(function(m){
+      var stats=statsMap[m.resId]||{changeCount:0,flagCount:0,flagsPerMonth:0};
+      var prof=profileMap[m.resId]||{};
+      m.bannerImage=prof.bannerImage||'';
+      m.slogan=prof.slogan||'';
+      var voteHtml=m.voteCount!=null?'<div class="member-stat"><span style="color:var(--muted)">Last Election Votes</span><span class="member-stat-val">'+m.voteCount+'</span></div>':'';
+      var fc=stats.flagCount||0;
+      var fpm=stats.flagsPerMonth||0;
+      var flagHtml='<div class="member-stat"><span style="color:var(--muted)">Flags Received</span><span class="member-stat-val" style="color:'+(fc>0?'#e07070':'var(--green)')+'">'+fc+'</span></div>'
+        +'<div class="member-stat"><span style="color:var(--muted)">Flags / Month</span><span class="member-stat-val" style="color:'+(fpm>0.5?'#e07070':'var(--muted)')+'">'+fpm+'</span></div>'
+        +'<div class="member-stat"><span style="color:var(--muted)">Total Changes</span><span class="member-stat-val">'+(stats.changeCount||0)+'</span></div>';
+      var ratingHtml=prof.avgRating!=null
+        ?'<div class="member-stat"><span style="color:var(--muted)">Avg Rating</span><span class="member-stat-val">'+Number(prof.avgRating).toFixed(1)+' / 10</span></div>'
+        :'';
+      var commentCount=prof.commentCount||0;
+      return '<div class="member-card" onclick="window.location.href=\'/hexarchy/member/'+(m.resId||0)+'\'" style="cursor:pointer">'
+        +(m.bannerImage?'<div style="width:100%;padding-top:56.25%;position:relative;overflow:hidden;border-radius:3px 3px 0 0;margin:-20px -20px 12px -20px;width:calc(100% + 40px)"><img src="/api/hex/media/'+esc(m.bannerImage)+'" style="position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover"></div>':'')
+        +'<div class="member-name">'+esc(m.name)+'</div>'
+        +(m.slogan?'<div style="font-style:italic;font-size:.75rem;color:var(--cream);margin-bottom:4px">'+esc(m.slogan)+'</div>':'')
+        +'<div class="member-pos">'+esc(m.position)+'</div>'
+        +(m.salary?'<div class="member-stat"><span style="color:var(--muted)">Salary</span><span class="member-stat-val">$'+fmt(m.salary)+' / mo</span></div>':'')
+        +voteHtml+ratingHtml+flagHtml
+        +(m.resId?'<div style="margin-top:10px"><a href="/forum?dm='+m.resId+'" class="btn btn-ghost" style="font-size:.58rem;padding:6px 12px;display:inline-block;text-decoration:none" onclick="event.stopPropagation()">✉ Message</a></div>':'')
+        +'<div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(201,168,76,.08)">'
+          +(prof.avgRating!=null?'<span style="font-family:\'Josefin Sans\',sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)">★ '+Number(prof.avgRating).toFixed(1)+' / 10</span>':'<span style="font-size:.48rem;color:var(--muted)">No ratings</span>')
+          +'<span style="font-family:\'Josefin Sans\',sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)">'+commentCount+' comment'+(commentCount===1?'':'s')+'</span>'
+        +'</div>'
+        +'</div>';
+    }).join('');
+  }catch(e){el.innerHTML='<div style="color:#e07070">Failed to load members.</div>';}
+}
+
+// ── Schedule ──────────────────────────────────────────────────────────────────
+async function loadSchedule(){
+  try{
+    var d=await fetch('/api/hex/schedule').then(function(r){return r.json();});
+    var bar=document.getElementById('hex-schedule-bar');
+    var empty=document.getElementById('hex-schedule-empty');
+    if(d.time||d.day||d.location){
+      bar.style.display='flex'; empty.style.display='none';
+      var parts=[];
+      if(d.day) parts.push(d.day);
+      if(d.time) parts.push(d.time);
+      if(d.location) parts.push('📍 '+esc(d.location));
+      document.getElementById('hex-schedule-text').innerHTML='📅 Weekly Meeting: '+parts.join(' · ');
+    } else {
+      bar.style.display='none'; empty.style.display='flex';
+    }
+  }catch(e){}
+}
+
+function openScheduleModal(){
+  fetch('/api/hex/schedule').then(function(r){return r.json();}).then(function(d){
+    document.getElementById('sched-day').value=d.day||'';
+    document.getElementById('sched-time').value=d.time||'';
+    document.getElementById('sched-loc').value=d.location||'';
+  }).catch(function(){});
+  document.getElementById('sched-err').style.display='none';
+  document.getElementById('sched-ok').style.display='none';
+  document.getElementById('modal-schedule').classList.add('open');
+}
+
+async function saveSchedule(){
+  if(!SESSION) return;
+  var btn=document.getElementById('sched-save-btn');
+  var errEl=document.getElementById('sched-err');
+  var okEl=document.getElementById('sched-ok');
+  errEl.style.display='none'; okEl.style.display='none';
+  btn.disabled=true; btn.textContent='Saving…';
+  try{
+    var r=await fetch('/api/hex/set-schedule',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password,
+        day:document.getElementById('sched-day').value.trim(),
+        time:document.getElementById('sched-time').value.trim(),
+        location:document.getElementById('sched-loc').value.trim()})});
+    var d=await r.json();
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';}
+    else{okEl.textContent='Saved!';okEl.style.display='';setTimeout(function(){document.getElementById('modal-schedule').classList.remove('open');loadSchedule();},1200);}
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false; btn.textContent='Save';
+}
+
+// ── Meetings ──────────────────────────────────────────────────────────────────
+async function loadMeetings(){
+  var el=document.getElementById('meetings-list');
+  try{
+    var d=await fetch('/api/hex/meetings').then(function(r){return r.json();});
+    var meetings=d.meetings||[];
+    if(!meetings.length){el.innerHTML='<div style="color:var(--muted);font-style:italic;padding:14px;text-align:center">No meetings recorded yet.</div>';return;}
+    el.innerHTML=meetings.map(function(m){
+      var ytId='';
+      if(m.youtubeUrl){var match=m.youtubeUrl.match(/[?&]v=([\w-]+)|youtu\.be\/([\w-]+)/);if(match)ytId=match[1]||match[2];}
+      return '<div class="meeting-card">'
+        +(m.bannerImage?'<img src="/api/hex/media/'+esc(m.bannerImage)+'" onclick="showImg(this.src)" alt="banner">':'')
+        +'<div class="meeting-body">'
+        +'<div class="meeting-title">'+esc(m.title)+'</div>'
+        +'<div class="meeting-date">📅 '+(m.date||m.createdAt||'').split(' ')[0]+'</div>'
+        +(m.description?'<div class="meeting-desc">'+esc(m.description)+'</div>':'')
+        +(ytId?'<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:3px;margin-top:12px"><iframe style="position:absolute;top:0;left:0;width:100%;height:100%" src="https://www.youtube.com/embed/'+ytId+'" frameborder="0" allowfullscreen loading="lazy"></iframe></div>':'')
+        +'</div></div>';
+    }).join('');
+  }catch(e){el.innerHTML='<div style="color:#e07070;padding:14px">Failed to load meetings.</div>';}
+}
+
+function openMeetingModal(){
+  MTG_BANNER=null;
+  ['mtg-title','mtg-date','mtg-desc','mtg-yt'].forEach(function(id){document.getElementById(id).value='';});
+  document.getElementById('mtg-char').textContent='0';
+  document.getElementById('mtg-img-preview').innerHTML='';
+  document.getElementById('mtg-err').style.display='none';
+  document.getElementById('modal-meeting').classList.add('open');
+}
+
+function handleMtgImg(event){
+  var file=event.target.files[0];if(!file)return;
+  if(file.size>2*1024*1024){alert('Image exceeds 2 MB.');return;}
+  var reader=new FileReader();
+  reader.onload=function(e){
+    MTG_BANNER=e.target.result;
+    document.getElementById('mtg-img-preview').innerHTML='<img src="'+e.target.result+'" style="max-width:100%;max-height:120px;border-radius:3px;border:1px solid var(--border)">';
+  };reader.readAsDataURL(file);event.target.value='';
+}
+
+async function submitMeeting(){
+  if(!SESSION) return;
+  var errEl=document.getElementById('mtg-err'); errEl.style.display='none';
+  var title=document.getElementById('mtg-title').value.trim();
+  if(!title){errEl.textContent='Title required.';errEl.style.display='';return;}
+  var btn=document.getElementById('mtg-submit-btn');btn.disabled=true;btn.textContent='Adding…';
+  try{
+    var r=await fetch('/api/hex/add-meeting',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password,
+        title:title,meetingDate:document.getElementById('mtg-date').value,
+        description:document.getElementById('mtg-desc').value.trim(),
+        bannerImage:MTG_BANNER||'',
+        youtubeUrl:document.getElementById('mtg-yt').value.trim()})});
+    var d=await r.json();
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';}
+    else{document.getElementById('modal-meeting').classList.remove('open');loadMeetings();}
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;btn.textContent='Add Meeting';
+}
+
+// ── Hex Forum ─────────────────────────────────────────────────────────────────
+function buildCatFilters(){
+  var el=document.getElementById('cat-filters');
+  el.innerHTML=CATEGORIES.map(function(cat){
+    return '<label class="cat-filter-label"><input type="checkbox" class="cat-cb" value="'+esc(cat)+'" checked onchange="applyForumFilters()"> '+esc(cat)+'</label>';
+  }).join('');
+}
+
+async function loadIdeas(){
+  try{
+    var d=await fetch('/api/hex/ideas').then(function(r){return r.json();});
+    ALL_IDEAS=d.ideas||[];
+    applyForumFilters();
+  }catch(e){document.getElementById('ideas-grid').innerHTML='<div style="grid-column:1/-1;color:#e07070;padding:20px">Failed to load ideas.</div>';}
+}
+
+function setForumSort(s){
+  FORUM_SORT=s;
+  document.querySelectorAll('.sort-btn').forEach(function(b){b.classList.remove('active');});
+  var map={'date':'sort-date-btn','comments':'sort-comments-btn','hexarchy':'sort-hex-btn'};
+  if(map[s]) document.getElementById(map[s]).classList.add('active');
+  applyForumFilters();
+}
+
+function applyForumFilters(){
+  var keyword=(document.getElementById('forum-search').value||'').toLowerCase().trim();
+  var checkedCats=Array.from(document.querySelectorAll('.cat-cb:checked')).map(function(cb){return cb.value;});
+  var filtered=ALL_IDEAS.filter(function(idea){
+    if(keyword && !idea.title.toLowerCase().includes(keyword) && !idea.description.toLowerCase().includes(keyword)) return false;
+    if(checkedCats.length && !checkedCats.includes(idea.category)) return false;
+    return true;
+  });
+  if(FORUM_SORT==='comments') filtered.sort(function(a,b){return b.commentCount-a.commentCount;});
+  else if(FORUM_SORT==='hexarchy') filtered=filtered.filter(function(i){return i.isHexarchy;}).concat(filtered.filter(function(i){return !i.isHexarchy;}));
+  else filtered.sort(function(a,b){return new Date(b.createdAt)-new Date(a.createdAt);});
+  renderIdeas(filtered);
+}
+
+function ideaScoreColor(avg){
+  if(avg===null||avg===undefined) return 'rgba(26,36,64,.8)';
+  if(avg>=8) return 'rgba(30,80,40,.85)';   // green
+  if(avg>=6) return 'rgba(70,65,10,.85)';   // yellow
+  if(avg>=3) return 'rgba(80,20,20,.85)';   // red
+  return 'rgba(8,4,4,.95)';                  // near-black
+}
+function complaintScoreColor(avg){
+  if(avg===null||avg===undefined) return 'rgba(26,36,64,.8)'; // unrated
+  if(avg<=2) return 'rgba(30,80,40,.85)';   // green = low severity
+  if(avg<=4) return 'rgba(70,65,10,.85)';   // yellow
+  if(avg<=6) return 'rgba(80,20,20,.85)';   // red
+  if(avg<=8) return 'rgba(40,5,5,.9)';       // dark red
+  return 'rgba(8,4,4,.97)';                  // near-black = most severe
+}
+function complaintScoreBorder(avg){
+  if(avg===null||avg===undefined) return 'var(--border)';
+  if(avg<=2) return 'rgba(111,207,151,.4)';
+  if(avg<=4) return 'rgba(230,200,40,.4)';
+  if(avg<=6) return 'rgba(224,112,112,.4)';
+  if(avg<=8) return 'rgba(180,30,30,.5)';
+  return 'rgba(120,10,10,.7)';
+}
+function ideaScoreBorder(avg){
+  if(avg===null||avg===undefined) return 'var(--border)';
+  if(avg>=8) return 'rgba(111,207,151,.4)';
+  if(avg>=6) return 'rgba(230,200,40,.4)';
+  if(avg>=3) return 'rgba(224,112,112,.4)';
+  return 'rgba(180,30,30,.5)';
+}
+
+function renderIdeas(ideas){
+  var el=document.getElementById('ideas-grid');
+  if(!ideas.length){el.innerHTML='<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted);font-style:italic">No ideas found.</div>';return;}
+  el.innerHTML=ideas.map(function(idea){
+    var bg=ideaScoreColor(idea.avgScore);
+    var border=ideaScoreBorder(idea.avgScore);
+    var scoreLabel=idea.avgScore!==null&&idea.avgScore!==undefined
+      ?'<span style="font-family:Josefin Sans,sans-serif;font-size:.48rem;color:var(--gold-light)">⭐ '+idea.avgScore+'</span>':'';
+    var img=idea.images&&idea.images[0]
+      ?'<img class="idea-card-img" src="/api/hex/media/'+esc(idea.images[0])+'" alt="" loading="lazy">'
+      :'<div class="idea-card-img-placeholder">💡</div>';
+    return '<a href="/hex/idea/'+idea.id+'" style="text-decoration:none;display:block">'
+      +'<div class="idea-card" style="background:'+bg+';border-color:'+border+'">'
+      +(idea.isHexarchy?'<div class="hex-badge">⚖️ Hexarchy</div>':'')
+      +img
+      +'<div class="idea-card-body">'
+      +'<span class="idea-card-cat">'+esc(idea.category)+'</span>'
+      +'<div class="idea-card-title">'+esc(idea.title)+'</div>'
+      +'<div class="idea-card-desc">'+esc(idea.description)+'</div>'
+      +'</div>'
+      +'<div class="idea-card-footer">'
+      +'<div class="idea-card-author">'+esc(idea.posterName||'Anonymous')+'</div>'
+      +'<div style="display:flex;gap:6px;align-items:center">'+scoreLabel+'<span class="idea-card-comments">💬 '+idea.commentCount+'</span></div>'
+      +'</div>'
+      +'</div></a>';
+  }).join('');
+}
+
+// ── Forum Sub-tabs ────────────────────────────────────────────────────────────
+var FORUM_SUB = 'ideas';
+var ALL_COMPLAINTS = [];
+var COMPLAINT_SORT = 'date';
+var COMPLAINT_SESSION = null; // separate session for complaint login
+var COMPLAINT_IMAGES = []; var COMPLAINT_VIDEO = null;
+
+var COMPLAINT_CATEGORIES = ['Policing','Noise','Smell','Garbage','Criminal Court','Civil Court','Military Court','Website','Auditors','Misc'];
+
+function switchForumSub(sub){
+  FORUM_SUB = sub;
+  var ideas = document.getElementById('forum-ideas-panel');
+  var comps = document.getElementById('forum-complaints-panel');
+  var tabI = document.getElementById('forum-sub-ideas');
+  var tabC = document.getElementById('forum-sub-complaints');
+  if(sub==='ideas'){
+    ideas.style.display=''; comps.style.display='none';
+    tabI.style.color='var(--gold-light)'; tabI.style.borderBottom='2px solid var(--gold)';
+    tabC.style.color='var(--muted)'; tabC.style.borderBottom='2px solid transparent';
+  } else {
+    ideas.style.display='none'; comps.style.display='';
+    tabC.style.color='var(--gold-light)'; tabC.style.borderBottom='2px solid var(--gold)';
+    tabI.style.color='var(--muted)'; tabI.style.borderBottom='2px solid transparent';
+    loadComplaints();
+  }
+}
+
+function buildComplaintCatFilters(){
+  var el=document.getElementById('complaint-cat-filters');
+  if(!el) return;
+  el.innerHTML=COMPLAINT_CATEGORIES.map(function(cat){
+    return '<label class="cat-filter-label"><input type="checkbox" class="complaint-cat-cb" value="'+esc(cat)+'" checked onchange="applyComplaintFilters()"> '+esc(cat)+'</label>';
+  }).join('');
+}
+
+async function loadComplaints(){
+  try{
+    var d=await fetch('/api/hex/complaints').then(function(r){return r.json();});
+    ALL_COMPLAINTS=d.complaints||[];
+    applyComplaintFilters();
+  }catch(e){ document.getElementById('complaints-grid').innerHTML='<div style="grid-column:1/-1;color:#e07070;padding:20px">Failed to load complaints.</div>'; }
+}
+
+function setComplaintSort(s){
+  COMPLAINT_SORT=s;
+  document.querySelectorAll('[id^="csort-"]').forEach(function(b){b.classList.remove('active');});
+  var el=document.getElementById('csort-'+s+'-btn');if(el)el.classList.add('active');
+  applyComplaintFilters();
+}
+
+function applyComplaintFilters(){
+  var keyword=(document.getElementById('complaint-search').value||'').toLowerCase().trim();
+  var checkedCats=Array.from(document.querySelectorAll('.complaint-cat-cb:checked')).map(function(cb){return cb.value;});
+  var filtered=ALL_COMPLAINTS.filter(function(c){
+    if(keyword&&!c.title.toLowerCase().includes(keyword)&&!c.description.toLowerCase().includes(keyword)) return false;
+    if(checkedCats.length&&!checkedCats.includes(c.category)) return false;
+    return true;
+  });
+  if(COMPLAINT_SORT==='comments') filtered.sort(function(a,b){return b.commentCount-a.commentCount;});
+  else if(COMPLAINT_SORT==='severity') filtered.sort(function(a,b){return (b.avgScore||0)-(a.avgScore||0);});
+  else filtered.sort(function(a,b){return new Date(b.createdAt)-new Date(a.createdAt);});
+  renderComplaints(filtered);
+}
+
+function renderComplaints(complaints){
+  var el=document.getElementById('complaints-grid');
+  if(!complaints.length){el.innerHTML='<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted);font-style:italic">No complaints yet.</div>';return;}
+  el.innerHTML=complaints.map(function(c){
+    var bg=complaintScoreColor(c.avgScore); var border=complaintScoreBorder(c.avgScore);
+    var scoreLabel=c.avgScore!==null&&c.avgScore!==undefined?'<span style="font-family:Josefin Sans,sans-serif;font-size:.48rem;color:var(--gold-light)">⭐ '+c.avgScore+'</span>':'';
+    var img=c.images&&c.images[0]?'<img class="idea-card-img" src="/api/hex/media/'+esc(c.images[0])+'" alt="" loading="lazy">':'<div class="idea-card-img-placeholder">🚨</div>';
+    return '<a href="/hex/complaint/'+c.id+'" style="text-decoration:none;display:block">'
+      +'<div class="idea-card" style="background:'+bg+';border-color:'+border+'">'
+      +img
+      +'<div class="idea-card-body">'
+      +'<span class="idea-card-cat">'+esc(c.category)+'</span>'
+      +'<div class="idea-card-title">'+esc(c.title)+'</div>'
+      +'<div class="idea-card-desc">'+esc(c.description)+'</div>'
+      +'</div>'
+      +'<div class="idea-card-footer">'
+      +'<div class="idea-card-author">'+esc(c.posterName||'Anonymous')+'</div>'
+      +'<div style="display:flex;gap:6px;align-items:center">'+scoreLabel+'<span class="idea-card-comments">💬 '+c.commentCount+'</span></div>'
+      +'</div></div></a>';
+  }).join('');
+}
+
+// ── Open Complaint Modal ──────────────────────────────────────────────────────
+function openCreateComplaint(){
+  COMPLAINT_IMAGES=[]; COMPLAINT_VIDEO=null;
+  document.getElementById('complaint-title').value='';
+  document.getElementById('complaint-category').value='';
+  document.getElementById('complaint-desc').value='';
+  document.getElementById('complaint-title-char').textContent='0';
+  document.getElementById('complaint-desc-char').textContent='0';
+  document.getElementById('complaint-img-thumbs').innerHTML='';
+  document.getElementById('complaint-vid-status').textContent='';
+  document.getElementById('complaint-err').style.display='none';
+  // Show login section if not logged in
+  var loggedIn = SESSION || COMPLAINT_SESSION;
+  document.getElementById('complaint-login-section').style.display = loggedIn ? 'none' : '';
+  document.getElementById('modal-create-complaint').classList.add('open');
+}
+
+async function complaintLogin(){
+  var res=parseInt(document.getElementById('complaint-login-res').value);
+  var pw=document.getElementById('complaint-login-pw').value;
+  var errEl=document.getElementById('complaint-login-err'); errEl.style.display='none';
+  if(!res||!pw){errEl.textContent='Enter Res# and password.';errEl.style.display='';return;}
+  try{
+    var r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:res,password:pw})});
+    var d=await r.json();
+    if(!d.firstName){errEl.textContent='Invalid credentials.';errEl.style.display='';return;}
+    COMPLAINT_SESSION={resId:res,name:d.firstName+' '+(d.lastName||''),password:pw};
+    SESSION=COMPLAINT_SESSION;
+    ArkSession.setItem('ark_portal_session',JSON.stringify(SESSION));
+    document.getElementById('complaint-login-section').style.display='none';
+    document.getElementById('login-bar').style.display='none';
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+}
+
+function handleComplaintImages(event){
+  Array.from(event.target.files).slice(0,6-COMPLAINT_IMAGES.length).forEach(function(file){
+    if(file.size>2*1024*1024){alert(file.name+' exceeds 2 MB.');return;}
+    var reader=new FileReader();
+    reader.onload=function(e){
+      COMPLAINT_IMAGES.push(e.target.result);
+      var img=document.createElement('img');img.src=e.target.result;
+      img.style.cssText='width:70px;height:50px;object-fit:cover;border-radius:3px;border:1px solid var(--border)';
+      document.getElementById('complaint-img-thumbs').appendChild(img);
+    };reader.readAsDataURL(file);
+  });event.target.value='';
+}
+function handleComplaintVideo(event){
+  var file=event.target.files[0];if(!file)return;
+  if(file.size>20*1024*1024){alert('Video exceeds 20 MB.');return;}
+  var reader=new FileReader();
+  reader.onload=function(e){COMPLAINT_VIDEO=e.target.result;document.getElementById('complaint-vid-status').textContent='Ready: '+file.name;};
+  reader.readAsDataURL(file);event.target.value='';
+}
+
+async function submitComplaint(){
+  var sess=SESSION||COMPLAINT_SESSION;
+  if(!sess){document.getElementById('complaint-login-section').style.display='';return;}
+  var errEl=document.getElementById('complaint-err'); errEl.style.display='none';
+  var title=document.getElementById('complaint-title').value.trim();
+  var cat=document.getElementById('complaint-category').value;
+  if(!title){errEl.textContent='Title required.';errEl.style.display='';return;}
+  if(!cat){errEl.textContent='Please select a category.';errEl.style.display='';return;}
+  var btn=document.getElementById('complaint-submit-btn');btn.disabled=true;btn.textContent='Posting…';
+  try{
+    var r=await fetch('/api/hex/complaint/create',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:sess.resId,password:sess.password,
+        title:title,category:cat,description:document.getElementById('complaint-desc').value.trim(),
+        images:COMPLAINT_IMAGES,video:COMPLAINT_VIDEO||''})});
+    var d=await r.json();
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';}
+    else{document.getElementById('modal-create-complaint').classList.remove('open');loadComplaints();}
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;btn.textContent='Post Complaint';
+}
+
+// ── Idea detail modal (now just navigation) ────────────────────────────────────
+function openIdeaDetail(id){ window.open('/hex/idea/'+id,'_blank'); }
+
+// ── Open Create Idea modal ─────────────────────────────────────────────────────
+function openCreateIdea(){
+  if(!SESSION){alert('Log in to post an idea.');return;}
+  IDEA_IMAGES=[]; IDEA_VIDEO=null;
+  ['idea-title','idea-desc'].forEach(function(id){document.getElementById(id).value='';});
+  document.getElementById('idea-category').value='';
+  document.getElementById('idea-title-char').textContent='0';
+  document.getElementById('idea-desc-char').textContent='0';
+  document.getElementById('idea-img-thumbs').innerHTML='';
+  document.getElementById('idea-vid-status').textContent='';
+  document.getElementById('idea-err').style.display='none';
+  document.getElementById('modal-create-idea').classList.add('open');
+}
+
+function handleIdeaImages(event){
+  Array.from(event.target.files).slice(0,6-IDEA_IMAGES.length).forEach(function(file){
+    if(file.size>2*1024*1024){alert(file.name+' exceeds 2 MB.');return;}
+    var reader=new FileReader();
+    reader.onload=function(e){
+      IDEA_IMAGES.push(e.target.result);
+      var img=document.createElement('img');
+      img.src=e.target.result;
+      img.style.cssText='width:70px;height:50px;object-fit:cover;border-radius:3px;border:1px solid var(--border)';
+      document.getElementById('idea-img-thumbs').appendChild(img);
+    };reader.readAsDataURL(file);
+  });event.target.value='';
+}
+
+function handleIdeaVideo(event){
+  var file=event.target.files[0];if(!file)return;
+  if(file.size>20*1024*1024){alert('Video exceeds 20 MB.');return;}
+  var reader=new FileReader();
+  reader.onload=function(e){IDEA_VIDEO=e.target.result;document.getElementById('idea-vid-status').textContent='Ready: '+file.name;};
+  reader.readAsDataURL(file);event.target.value='';
+}
+
+async function submitIdea(){
+  if(!SESSION){alert('Log in first.');return;}
+  var errEl=document.getElementById('idea-err'); errEl.style.display='none';
+  var title=document.getElementById('idea-title').value.trim();
+  var cat=document.getElementById('idea-category').value;
+  var desc=document.getElementById('idea-desc').value.trim();
+  if(!title){errEl.textContent='Title required.';errEl.style.display='';return;}
+  if(!cat){errEl.textContent='Please select a category.';errEl.style.display='';return;}
+  var btn=document.getElementById('idea-submit-btn');btn.disabled=true;btn.textContent='Posting…';
+  try{
+    var r=await fetch('/api/hex/create-idea',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password,
+        title:title,description:desc,category:cat,images:IDEA_IMAGES,video:IDEA_VIDEO||''})});
+    var d=await r.json();
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';}
+    else{document.getElementById('modal-create-idea').classList.remove('open');loadIdeas();}
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;btn.textContent='Post Idea';
+}
+
+function showImg(src){document.getElementById('img-overlay-src').src=src;document.getElementById('img-overlay').classList.add('open');}
+
+// ── Add Candidate ─────────────────────────────────────────────────────────────
+var AC_PFP=null,AC_BANNER=null,AC_GALLERY=[],AC_VIDEO=null;
+
+function openAddCandidate(){
+  AC_PFP=null;AC_BANNER=null;AC_GALLERY=[];AC_VIDEO=null;
+  ['ac-res','ac-pw','ac-slogan','ac-bio','ac-p1','ac-p2','ac-p3','ac-p4','ac-p5','ac-p6'].forEach(function(id){
+    var el=document.getElementById(id); if(el)el.value='';
+  });
+  ['ac-slogan-char','ac-bio-char'].forEach(function(id){
+    var el=document.getElementById(id); if(el)el.textContent='0';
+  });
+  document.getElementById('ac-pfp-preview').innerHTML='';
+  document.getElementById('ac-banner-preview').innerHTML='';
+  document.getElementById('ac-gallery-thumbs').innerHTML='';
+  document.getElementById('ac-video-status').textContent='';
+  document.getElementById('ac-err').style.display='none';
+  document.getElementById('ac-ok').style.display='none';
+  document.getElementById('ac-submit-btn').disabled=false;
+  document.getElementById('ac-submit-btn').textContent='Submit Candidate Profile';
+  // Pre-fill if already logged in
+  if(SESSION){
+    document.getElementById('ac-res').value=SESSION.resId||'';
+    document.getElementById('ac-pw').value=SESSION.password||'';
+  }
+  document.getElementById('modal-add-candidate').classList.add('open');
+}
+
+function acHandlePfp(ev){
+  var f=ev.target.files[0];ev.target.value='';if(!f)return;
+  if(f.size>2*1024*1024){alert('Profile pic must be under 2MB');return;}
+  var r=new FileReader();r.onload=function(e){
+    AC_PFP=e.target.result;
+    document.getElementById('ac-pfp-preview').innerHTML='<img src="'+AC_PFP+'" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid var(--gold)">';
+  };r.readAsDataURL(f);
+}
+
+function acHandleBanner(ev){
+  var f=ev.target.files[0];ev.target.value='';if(!f)return;
+  if(f.size>2*1024*1024){alert('Banner must be under 2MB');return;}
+  var r=new FileReader();r.onload=function(e){
+    AC_BANNER=e.target.result;
+    document.getElementById('ac-banner-preview').innerHTML='<img src="'+AC_BANNER+'" style="height:36px;border-radius:2px;border:1px solid var(--border)">';
+  };r.readAsDataURL(f);
+}
+
+function acHandleGallery(ev){
+  Array.from(ev.target.files).slice(0,6-AC_GALLERY.length).forEach(function(f){
+    if(f.size>2*1024*1024){alert(f.name+' exceeds 2MB');return;}
+    var r=new FileReader();r.onload=function(e){
+      AC_GALLERY.push(e.target.result);
+      var img=document.createElement('img');
+      img.src=e.target.result;
+      img.style.cssText='width:52px;height:40px;object-fit:cover;border-radius:2px;border:1px solid var(--border)';
+      document.getElementById('ac-gallery-thumbs').appendChild(img);
+    };r.readAsDataURL(f);
+  });ev.target.value='';
+}
+
+function acHandleVideo(ev){
+  var f=ev.target.files[0];ev.target.value='';if(!f)return;
+  if(f.size>20*1024*1024){alert('Video must be under 20MB');return;}
+  var r=new FileReader();r.onload=function(e){AC_VIDEO=e.target.result;document.getElementById('ac-video-status').textContent='Ready: '+f.name;};
+  r.readAsDataURL(f);
+}
+
+async function submitCandidate(){
+  var errEl=document.getElementById('ac-err');errEl.style.display='none';
+  var okEl=document.getElementById('ac-ok');okEl.style.display='none';
+  var res=parseInt(document.getElementById('ac-res').value);
+  var pw=document.getElementById('ac-pw').value.trim();
+  if(!res||!pw){errEl.textContent='Res# and password are required.';errEl.style.display='';return;}
+  var btn=document.getElementById('ac-submit-btn');btn.disabled=true;btn.textContent='Submitting…';
+  try{
+    var payload={
+      residentId:res, password:pw,
+      slogan:document.getElementById('ac-slogan').value.trim(),
+      bio:document.getElementById('ac-bio').value.trim(),
+      policy1:document.getElementById('ac-p1').value.trim(),
+      policy2:document.getElementById('ac-p2').value.trim(),
+      policy3:document.getElementById('ac-p3').value.trim(),
+      policy4:document.getElementById('ac-p4').value.trim(),
+      policy5:document.getElementById('ac-p5').value.trim(),
+      policy6:document.getElementById('ac-p6').value.trim(),
+      profilePic:AC_PFP||'',
+      bannerImage:AC_BANNER||'',
+      gallery:AC_GALLERY,
+      video:AC_VIDEO||'',
+    };
+    var d=await fetch('/api/hex/add-candidate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}).then(function(r){return r.json();});
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';btn.disabled=false;btn.textContent='Submit Candidate Profile';return;}
+    okEl.textContent='✓ Candidate profile saved! Your card now appears in the Additional Candidates section.';
+    okEl.style.display='';
+    btn.textContent='Profile Saved';
+    setTimeout(function(){
+      document.getElementById('modal-add-candidate').classList.remove('open');
+      loadCandidates();
+    },1600);
+  }catch(e){errEl.textContent='Connection error: '+e.message;errEl.style.display='';}
+  btn.disabled=false;
+}
+
+async function loadCandidates(){
+  try{
+    var d=await fetch('/api/hex/candidates').then(function(r){return r.json();});
+    var cands=d.candidates||[];
+    var section=document.getElementById('candidates-section');
+    var grid=document.getElementById('candidates-grid');
+    if(!cands.length){section.style.display='none';return;}
+    section.style.display='';
+    grid.innerHTML=cands.map(function(c){
+      var pfp=c.profilePic
+        ?'<img src="/api/hex/media/'+esc(c.profilePic)+'" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);margin-bottom:8px;flex-shrink:0">'
+        :'<div style="width:52px;height:52px;border-radius:50%;border:2px solid var(--border);background:rgba(201,168,76,.06);display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0;margin-bottom:8px">⬡</div>';
+      var policies=c.policies.filter(function(p){return p;}).slice(0,3).map(function(p){
+        return '<div style="font-size:.68rem;color:var(--muted);line-height:1.4">→ '+esc(p)+'</div>';
+      }).join('');
+      return '<a href="/hexarchy/member/'+c.resId+'" style="text-decoration:none">'
+        +'<div class="member-card" style="cursor:pointer">'
+          +(c.bannerImage?'<img src="/api/hex/media/'+esc(c.bannerImage)+'" style="width:100%;height:60px;object-fit:cover;border-radius:2px;margin-bottom:10px">':'')
+          +'<div style="display:flex;gap:10px;align-items:flex-start">'
+            +pfp
+            +'<div style="flex:1;min-width:0">'
+              +'<div style="font-family:\'Playfair Display\',serif;font-size:.9rem;color:var(--gold-light);margin-bottom:2px">'+esc(c.name)+'</div>'
+              +'<div style="font-size:.58rem;color:var(--muted);font-family:\'Josefin Sans\',sans-serif;letter-spacing:.08em;margin-bottom:4px">Res #'+c.resId+'</div>'
+              +(c.slogan?'<div style="font-size:.72rem;font-style:italic;color:var(--cream);margin-bottom:6px">&ldquo;'+esc(c.slogan)+'&rdquo;</div>':'')
+              +policies
+            +'</div>'
+          +'</div>'
+        +'</div>'
+      +'</a>';
+    }).join('');
+  }catch(e){}
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+loadSession();
+checkHexAuth();
+loadMembers();
+buildCatFilters();
+buildComplaintCatFilters();
+loadRecallBar();
+loadCandidates();
+
+async function loadRecallBar(){
+  try{
+    var d=await fetch('/api/recall/status').then(function(r){return r.json();});
+    var wrap=document.getElementById('recall-bar-wrap');
+    if(!wrap)return;
+    wrap.style.display='';
+    var pct=Math.min(d.pct||0,100);
+    var threshPct=Math.round((d.threshold/d.total_ubi)*100);
+    document.getElementById('recall-bar-fill').style.width=pct+'%';
+    document.getElementById('recall-bar-count').textContent=d.count+' votes cast';
+    document.getElementById('recall-bar-threshold').textContent='Threshold: '+Math.ceil(d.threshold)+' (1/3 of '+d.total_ubi+' UBI citizens)';
+    var statusEl=document.getElementById('recall-bar-status');
+    if(d.passed){
+      statusEl.textContent='THRESHOLD REACHED — Election Triggered';
+      statusEl.style.color='#e07070';
+    } else {
+      statusEl.textContent=pct.toFixed(1)+'% / '+threshPct+'% threshold';
+      statusEl.style.color='var(--muted)';
+    }
+  }catch(e){}
+}
+</script>
+<!-- ADD CANDIDATE MODAL -->
+<div class="modal-bg" id="modal-add-candidate">
+  <div class="modal" style="max-width:620px">
+    <h2>⬡ Add Candidate Profile</h2>
+    <p style="font-size:.74rem;color:var(--muted);margin-bottom:18px">Self-nominate as a Hexarchy candidate. Your card will appear below the elected members. One profile per Res# — submitting again updates your existing card.</p>
+
+    <div class="field"><label>Resident # *</label><input type="number" id="ac-res" min="1" placeholder="Your Res#"></div>
+    <div class="field"><label>Password *</label><input type="password" id="ac-pw" placeholder="Your password"></div>
+
+    <div class="field">
+      <label>Profile Picture (JPG/PNG, 2MB)</label>
+      <input type="file" id="ac-pfp-input" accept="image/jpeg,image/jpg,image/png" style="display:none" onchange="acHandlePfp(event)">
+      <div style="display:flex;gap:10px;align-items:center;margin-top:4px">
+        <button type="button" class="btn btn-ghost" style="font-size:.56rem;padding:6px 12px" onclick="document.getElementById('ac-pfp-input').click()">+ Profile Pic</button>
+        <div id="ac-pfp-preview"></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Banner Image — 16:9 (JPG/PNG, 2MB)</label>
+      <input type="file" id="ac-banner-input" accept="image/jpeg,image/jpg,image/png" style="display:none" onchange="acHandleBanner(event)">
+      <div style="display:flex;gap:10px;align-items:center;margin-top:4px">
+        <button type="button" class="btn btn-ghost" style="font-size:.56rem;padding:6px 12px" onclick="document.getElementById('ac-banner-input').click()">+ Banner</button>
+        <div id="ac-banner-preview"></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Slogan (100 chars) — shown in election admin</label>
+      <input id="ac-slogan" maxlength="100" placeholder="Your guiding principle…" oninput="document.getElementById('ac-slogan-char').textContent=this.value.length">
+      <div style="text-align:right;font-size:.5rem;color:var(--muted)"><span id="ac-slogan-char">0</span>/100</div>
+    </div>
+
+    <div class="field">
+      <label>Bio (3600 chars)</label>
+      <textarea id="ac-bio" rows="5" maxlength="3600" placeholder="Your background, values, and vision…" oninput="document.getElementById('ac-bio-char').textContent=this.value.length" style="resize:vertical"></textarea>
+      <div style="text-align:right;font-size:.5rem;color:var(--muted)"><span id="ac-bio-char">0</span>/3600</div>
+    </div>
+
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:10px">Policy Points (up to 6, 60 chars each)</div>
+    <div class="field-row" style="margin-bottom:8px">
+      <div class="field"><input id="ac-p1" maxlength="60" placeholder="Policy point 1"></div>
+      <div class="field"><input id="ac-p2" maxlength="60" placeholder="Policy point 2"></div>
+    </div>
+    <div class="field-row" style="margin-bottom:8px">
+      <div class="field"><input id="ac-p3" maxlength="60" placeholder="Policy point 3"></div>
+      <div class="field"><input id="ac-p4" maxlength="60" placeholder="Policy point 4"></div>
+    </div>
+    <div class="field-row" style="margin-bottom:14px">
+      <div class="field"><input id="ac-p5" maxlength="60" placeholder="Policy point 5"></div>
+      <div class="field"><input id="ac-p6" maxlength="60" placeholder="Policy point 6"></div>
+    </div>
+
+    <div class="field">
+      <label>Gallery Images (up to 6, JPG/PNG, 2MB each)</label>
+      <input type="file" id="ac-gallery-input" accept="image/jpeg,image/jpg,image/png" multiple style="display:none" onchange="acHandleGallery(event)">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px">
+        <button type="button" class="btn btn-ghost" style="font-size:.56rem;padding:6px 12px" onclick="document.getElementById('ac-gallery-input').click()">+ Gallery</button>
+        <div id="ac-gallery-thumbs" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Video (MP4, 20MB max)</label>
+      <input type="file" id="ac-video-input" accept="video/mp4" style="display:none" onchange="acHandleVideo(event)">
+      <div style="display:flex;gap:10px;align-items:center;margin-top:4px">
+        <button type="button" class="btn btn-ghost" style="font-size:.56rem;padding:6px 12px" onclick="document.getElementById('ac-video-input').click()">+ Video</button>
+        <span id="ac-video-status" style="font-size:.72rem;color:var(--muted)"></span>
+      </div>
+    </div>
+
+    <div class="err" id="ac-err"></div>
+    <div class="ok"  id="ac-ok"></div>
+    <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-add-candidate').classList.remove('open')">Cancel</button>
+      <button class="btn btn-gold" id="ac-submit-btn" onclick="submitCandidate()">Submit Candidate Profile</button>
+    </div>
+  </div>
+</div>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

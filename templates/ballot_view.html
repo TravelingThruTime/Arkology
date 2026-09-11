@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ballot Record — Arkology</title>
+<style>
+:root{--navy:#0a0e1a;--cream:#e8dfc8;--gold:#c9a84c;--gold-light:#e0c068;--muted:#8a8070;--border:rgba(201,168,76,.22)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--navy);color:var(--cream);font-family:'Georgia',serif;min-height:100vh}
+.header{padding:22px 28px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:flex-start}
+.header-left .title{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold-light)}
+.header-left .sub{font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.rep-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:.52rem;font-family:'Josefin Sans',sans-serif;letter-spacing:.1em;text-transform:uppercase;background:rgba(111,207,151,.1);border:1px solid rgba(111,207,151,.3);color:#6fcf97;margin-top:6px}
+.back{font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);text-decoration:none}
+.tabs{display:flex;border-bottom:1px solid var(--border);padding:0 28px}
+.tab{padding:14px 24px;font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s}
+.tab.active{color:var(--gold-light);border-bottom-color:var(--gold)}
+.content{max-width:700px;margin:32px auto;padding:0 28px 60px}
+.section-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:4px}
+.section-sub{font-size:.72rem;color:var(--muted);margin-bottom:20px}
+.card{background:rgba(26,36,64,.6);border:1px solid var(--border);border-radius:4px;padding:20px;margin-bottom:16px;position:relative}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);border-radius:4px 4px 0 0}
+.card-title{font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:12px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid rgba(201,168,76,.07)}
+.row:last-child{border-bottom:none}
+.row-label{font-size:.78rem;color:var(--muted)}
+.row-val{font-size:.85rem;color:var(--cream)}
+.badge-yes{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:12px;font-size:.65rem;background:rgba(111,207,151,.1);border:1px solid rgba(111,207,151,.3);color:#6fcf97}
+.badge-no{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:12px;font-size:.65rem;background:rgba(224,112,112,.1);border:1px solid rgba(224,112,112,.3);color:#e07070}
+.rating-bar-wrap{display:flex;align-items:center;gap:10px;flex:1;justify-content:flex-end}
+.rating-bar{height:6px;border-radius:3px;background:rgba(201,168,76,.15);width:80px;overflow:hidden}
+.rating-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--gold),var(--gold-light))}
+.rating-num{font-size:.78rem;color:var(--gold-light);min-width:28px;text-align:right}
+.note{font-size:.72rem;color:var(--muted);font-style:italic;margin-top:20px;line-height:1.6;padding:12px 16px;border:1px solid rgba(201,168,76,.1);border-radius:3px;background:rgba(201,168,76,.03)}
+.loading{color:var(--muted);font-style:italic;text-align:center;padding:40px 0}
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="header-left">
+    <div class="title" id="header-title">Ballot Record</div>
+    <div class="sub" id="header-sub">Loading…</div>
+    <div id="rep-badge" style="display:none"><span class="rep-badge">🌐 Public Representative</span></div>
+  </div>
+  <a class="back" href="javascript:history.back()">← Back</a>
+</div>
+
+<div class="tabs">
+  <div class="tab active" id="tab-hex"  onclick="switchTab('hex')">⬡ Hexarchy</div>
+  <div class="tab"        id="tab-char" onclick="switchTab('char')">❤ Charity Market</div>
+  <div class="tab"        id="tab-dem"  onclick="switchTab('dem')">📋 Democracy</div>
+</div>
+
+<div class="content">
+  <div id="tab-content-hex" ><div class="loading">Loading…</div></div>
+  <div id="tab-content-char" style="display:none"><div class="loading">Loading…</div></div>
+  <div id="tab-content-dem"  style="display:none"><div class="loading">Loading…</div></div>
+</div>
+
+<script>
+function esc(s){ var d=document.createElement('div'); d.textContent=String(s||''); return d.innerHTML; }
+
+function switchTab(t) {
+  ['hex','char','dem'].forEach(function(id){
+    document.getElementById('tab-'+id).classList.toggle('active', id===t);
+    document.getElementById('tab-content-'+id).style.display = id===t ? '' : 'none';
+  });
+}
+
+function badge(voted) {
+  return voted
+    ? '<span class="badge-yes">✓ Participated</span>'
+    : '<span class="badge-no">✗ Did Not Participate</span>';
+}
+
+function ratingRow(name, rating, maxRating) {
+  var pct = Math.min(100, (rating / (maxRating||10)) * 100);
+  return '<div class="row">'
+    + '<span class="row-label">'+esc(name)+'</span>'
+    + '<div class="rating-bar-wrap">'
+      + '<div class="rating-bar"><div class="rating-fill" style="width:'+pct+'%"></div></div>'
+      + '<span class="rating-num">'+rating+'</span>'
+    + '</div></div>';
+}
+
+function privacyNote(isRep) {
+  return isRep
+    ? '<div class="note">🌐 This resident is a <strong style="color:#6fcf97">Public Representative</strong> and has opted in to ballot transparency. Their ratings are shown above.</div>'
+    : '<div class="note">🔒 Individual vote choices are kept private per the secret ballot. This record shows participation only — not how the resident voted on specific candidates or proposals.</div>';
+}
+
+var rid = parseInt(window.location.pathname.split('/').pop());
+if (!rid) {
+  document.getElementById('tab-content-hex').innerHTML = '<div style="color:#e07070">Invalid Res#.</div>';
+} else {
+  fetch('/api/election/ballot-lookup/' + rid)
+    .then(function(r){ return r.json(); })
+    .then(function(d) {
+      if (d.error) {
+        document.getElementById('tab-content-hex').innerHTML = '<div style="color:#e07070">'+esc(d.error)+'</div>';
+        return;
+      }
+
+      document.getElementById('header-title').textContent = d.name || ('Res#'+rid);
+      document.getElementById('header-sub').textContent   = 'Election ballot — Resident #' + rid;
+      if (d.isPublicRep) document.getElementById('rep-badge').style.display = '';
+
+      var isRep = d.isPublicRep;
+
+      // ── Hexarchy tab ────────────────────────────────────────────────────────
+      var hexHtml = '<div class="section-title">⬡ Hexarchy Vote</div>'
+        + '<div class="section-sub">Top 6 candidates by total weighted rating form the Hexarchy.</div>'
+        + '<div class="card"><div class="row"><span class="row-label">Participation</span>' + badge(d.voted_hexarchy) + '</div></div>';
+      if (isRep && d.hex_votes && d.hex_votes.length) {
+        hexHtml += '<div class="card"><div class="card-title">Ratings Given</div>'
+          + d.hex_votes.map(function(v){ return ratingRow(v.name, v.rating, 10); }).join('')
+          + '</div>';
+      }
+      hexHtml += privacyNote(isRep);
+      document.getElementById('tab-content-hex').innerHTML = hexHtml;
+
+      // ── Charity tab ─────────────────────────────────────────────────────────
+      var charHtml = '<div class="section-title">❤ Charity Market Vote</div>'
+        + '<div class="section-sub">Residents rate charities to determine their share of the monthly budget.</div>'
+        + '<div class="card"><div class="row"><span class="row-label">Participation</span>' + badge(d.voted_charity) + '</div></div>';
+      if (isRep && d.char_votes && d.char_votes.length) {
+        charHtml += '<div class="card"><div class="card-title">Ratings Given</div>'
+          + d.char_votes.map(function(v){ return ratingRow(v.name, v.rating, 10); }).join('')
+          + '</div>';
+      }
+      charHtml += privacyNote(isRep);
+      document.getElementById('tab-content-char').innerHTML = charHtml;
+
+      // ── Democracy tab ────────────────────────────────────────────────────────
+      var demHtml = '<div class="section-title">📋 Direct Democracy Vote</div>'
+        + '<div class="section-sub">Community proposals — tax changes, public projects, and contract amendments.</div>'
+        + '<div class="card"><div class="row"><span class="row-label">Participation</span>' + badge(d.voted_democracy) + '</div></div>';
+      if (isRep && d.dem_votes && d.dem_votes.length) {
+        demHtml += '<div class="card"><div class="card-title">Proposals Voted On</div>'
+          + d.dem_votes.map(function(v){
+              return '<div class="row"><span class="row-label">Proposal #'+v.proposal_id+'</span><span class="badge-yes">✓ Voted</span></div>';
+            }).join('')
+          + '</div>';
+      }
+      demHtml += privacyNote(isRep);
+      document.getElementById('tab-content-dem').innerHTML = demHtml;
+    })
+    .catch(function() {
+      document.getElementById('tab-content-hex').innerHTML = '<div style="color:#e07070">Connection error.</div>';
+    });
+}
+</script>
+</body>
+</html>

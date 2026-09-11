@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>TikTok Hashtag Universe</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--pink:#ff2d78;--cyan:#00f5d4;--dark:#080810;--darker:#040408;--card:rgba(255,255,255,.04);--border:rgba(255,255,255,.1);--text:#d0d0ff;--dim:rgba(208,208,255,.45)}
+body{background:var(--dark);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:7px 14px;background:var(--darker);border-bottom:1px solid var(--border);flex-shrink:0;flex-wrap:wrap;min-height:50px}
+header h1{font-family:'Bebas Neue',sans-serif;font-size:1.65rem;letter-spacing:4px;background:linear-gradient(120deg,var(--pink),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;white-space:nowrap}
+.view-buttons{display:flex;gap:4px;flex-wrap:wrap}
+.view-btn{background:transparent;border:1px solid var(--border);color:var(--dim);padding:4px 9px;cursor:pointer;font-family:'Space Mono',monospace;font-size:.57rem;letter-spacing:.4px;transition:all .2s;text-transform:uppercase;border-radius:2px;white-space:nowrap}
+.view-btn:hover{border-color:var(--cyan);color:var(--cyan)}
+.view-btn.active{background:var(--pink);border-color:var(--pink);color:#fff;box-shadow:0 0 10px rgba(255,45,120,.35)}
+.wasd-badge{font-size:.52rem;color:var(--dim);border:1px solid var(--border);padding:3px 7px;border-radius:2px;white-space:nowrap;margin-left:4px}
+.main{display:flex;flex:1;overflow:hidden}
+.sidebar{width:210px;background:var(--darker);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden}
+.sidebar-controls{padding:7px;display:flex;flex-direction:column;gap:4px;border-bottom:1px solid var(--border)}
+.ctrl-row{display:flex;gap:4px}
+.ctrl-btn{flex:1;background:var(--card);border:1px solid var(--border);color:var(--text);padding:5px 4px;cursor:pointer;font-family:'Space Mono',monospace;font-size:.57rem;text-transform:uppercase;letter-spacing:.3px;transition:all .2s;border-radius:2px;white-space:nowrap}
+.ctrl-btn:hover{border-color:var(--cyan);color:var(--cyan)}
+.ctrl-btn.active{border-color:var(--pink);color:var(--pink);background:rgba(255,45,120,.1)}
+.hashtag-list{flex:1;overflow-y:auto;padding:4px}
+.hashtag-list::-webkit-scrollbar{width:3px}
+.hashtag-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.hashtag-item{display:flex;align-items:center;gap:5px;padding:4px 5px;border-radius:3px;cursor:pointer;transition:background .15s;border:1px solid transparent;user-select:none}
+.hashtag-item:hover{background:var(--card);border-color:var(--border)}
+.hashtag-item.selected{border-color:var(--pink);background:rgba(255,45,120,.08)}
+.hashtag-item input{accent-color:var(--pink);cursor:pointer;flex-shrink:0;width:12px;height:12px}
+.color-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.tag-name{font-size:.58rem;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag-count{font-size:.5rem;color:var(--dim);white-space:nowrap}
+.canvas-area{flex:1;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 50%,#0d0d20 0%,#080810 70%)}
+#threeCanvas{display:block;width:100%;height:100%}
+.legend{position:absolute;top:10px;right:10px;background:rgba(4,4,8,.88);border:1px solid var(--border);padding:8px 10px;backdrop-filter:blur(8px);border-radius:3px}
+.legend-item{display:flex;align-items:center;gap:6px;margin-bottom:3px;font-size:.54rem;color:var(--dim);text-transform:capitalize}
+.legend-item:last-child{margin-bottom:0}
+.legend-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.info-panel{position:absolute;bottom:0;left:0;right:0;background:rgba(4,4,8,.96);border-top:2px solid var(--pink);padding:12px 16px 14px;transform:translateY(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);max-height:190px;overflow-y:auto;backdrop-filter:blur(12px)}
+.info-panel.visible{transform:translateY(0)}
+.info-panel h3{font-family:'Bebas Neue',sans-serif;font-size:1.5rem;color:var(--pink);letter-spacing:3px;margin-bottom:3px}
+.info-count{font-size:.66rem;color:var(--cyan);margin-bottom:7px;letter-spacing:1px}
+.info-panel p{font-size:.66rem;line-height:1.75;color:var(--text)}
+.close-btn{position:absolute;top:8px;right:12px;background:none;border:1px solid var(--border);color:var(--dim);cursor:pointer;font-size:.63rem;padding:2px 7px;border-radius:2px;transition:all .15s}
+.close-btn:hover{border-color:var(--pink);color:var(--pink)}
+.hint{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-size:.55rem;color:var(--dim);background:rgba(4,4,8,.75);padding:4px 10px;border-radius:20px;pointer-events:none;white-space:nowrap;letter-spacing:.3px}
+.mobile-controls{position:absolute;bottom:14px;right:10px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.mob-grid{display:grid;grid-template-columns:repeat(3,40px);grid-template-rows:repeat(3,40px);gap:3px}
+.mob-btn{width:40px;height:40px;border-radius:50%;background:rgba(255,45,120,.15);border:1px solid rgba(255,45,120,.4);color:var(--pink);cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+.mob-btn:active{background:rgba(255,45,120,.35)}
+.zoom-row{display:flex;gap:6px}
+.mob-btn.zoom{background:rgba(0,245,212,.1);border-color:rgba(0,245,212,.4);color:var(--cyan);font-size:1.2rem;font-weight:700}
+.mob-btn.zoom:active{background:rgba(0,245,212,.3)}
+.tooltip{position:absolute;background:rgba(4,4,8,.94);border:1px solid var(--pink);padding:10px 16px;pointer-events:none;white-space:nowrap;border-radius:4px;display:none;z-index:10;box-shadow:0 0 18px rgba(255,45,120,.3);backdrop-filter:blur(6px)}
+.t-tag{display:block;font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:2px;color:var(--pink);line-height:1.1}
+.t-count{display:block;font-size:16px;color:var(--cyan);margin-top:2px;letter-spacing:1px}
+@media(max-width:600px){.sidebar{width:140px}header h1{font-size:1.2rem}.tag-count,.legend,.wasd-badge{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>HASHTAG UNIVERSE</h1>
+  <div class="view-buttons">
+    <button class="view-btn active" data-view="bars">&#9638; CUBE CITY</button>
+    <button class="view-btn" data-view="bubbles">&#9711; BUBBLE CLOUD</button>
+    <button class="view-btn" data-view="helix">&#8710; VIRAL HELIX</button>
+    <button class="view-btn" data-view="volcubes">&#11035; VOL&middot;CUBES</button>
+    <button class="view-btn" data-view="dodeca">&#11043; DODECA</button>
+  </div>
+  <span class="wasd-badge">WASD pan</span>
+</header>
+<div class="main">
+  <aside class="sidebar">
+    <div class="sidebar-controls">
+      <div class="ctrl-row">
+        <button class="ctrl-btn" id="checkAllBtn">&#10003; ALL</button>
+        <button class="ctrl-btn" id="uncheckAllBtn">&#10007; ALL</button>
+      </div>
+      <button class="ctrl-btn" id="sortBtn">SORT BY SIZE</button>
+      <button class="ctrl-btn active" id="logBtn">LOG SCALE &#9679;</button>
+    </div>
+    <div class="hashtag-list" id="hashtagList"></div>
+  </aside>
+  <div class="canvas-area" id="canvasArea">
+    <canvas id="threeCanvas"></canvas>
+    <div class="legend" id="legend"></div>
+    <div class="hint">Drag&#183;rotate &nbsp;|&nbsp; Scroll&#183;zoom &nbsp;|&nbsp; WASD&#183;pan &nbsp;|&nbsp; Click&#183;explore</div>
+    <div class="info-panel" id="infoPanel">
+      <button class="close-btn" id="closeInfoBtn">&#10005; CLOSE</button>
+      <h3 id="infoTag"></h3>
+      <div class="info-count" id="infoCount"></div>
+      <p id="infoDesc"></p>
+    </div>
+    <div class="tooltip" id="tooltip"><span class="t-tag" id="ttTag"></span><span class="t-count" id="ttCount"></span></div>
+    <div class="mobile-controls">
+      <div class="mob-grid">
+        <div></div>
+        <button class="mob-btn" id="rotU">&#9650;</button>
+        <div></div>
+        <button class="mob-btn" id="rotL">&#9664;</button>
+        <div style="width:40px;height:40px;opacity:.15;display:flex;align-items:center;justify-content:center;font-size:.7rem;color:var(--pink)">&#8853;</div>
+        <button class="mob-btn" id="rotR">&#9654;</button>
+        <div></div>
+        <button class="mob-btn" id="rotD">&#9660;</button>
+        <div></div>
+      </div>
+      <div class="zoom-row">
+        <button class="mob-btn zoom" id="zoomIn">+</button>
+        <button class="mob-btn zoom" id="zoomOut">&#8722;</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const DATA=[
+  {tag:'#love',count:460000000,cat:'entertainment'},
+  {tag:'#music',count:150000000,cat:'entertainment'},
+  {tag:'#cats',count:75000000,cat:'animals'},
+  {tag:'#dogs',count:54000000,cat:'animals'},
+  {tag:'#sports',count:32000000,cat:'sports'},
+  {tag:'#news',count:22000000,cat:'news'},
+  {tag:'#taylorswift',count:18000000,cat:'entertainment'},
+  {tag:'#nba',count:17000000,cat:'sports'},
+  {tag:'#trump',count:15000000,cat:'politics'},
+  {tag:'#nfl',count:14000000,cat:'sports'},
+  {tag:'#china',count:12000000,cat:'news'},
+  {tag:'#education',count:8000000,cat:'education'},
+  {tag:'#nhl',count:2600000,cat:'sports'},
+  {tag:'#republican',count:2000000,cat:'politics'},
+  {tag:'#democrat',count:1400000,cat:'politics'},
+  {tag:'#conspiracy',count:1000000,cat:'fringe'},
+  {tag:'#economy',count:750000,cat:'economics'},
+  {tag:'#geopolitics',count:450000,cat:'news'},
+  {tag:'#revelation',count:420000,cat:'fringe'},
+  {tag:'#solutions',count:220000,cat:'economics'},
+  {tag:'#ubi',count:118000,cat:'economics'},
+  {tag:'#collapse',count:55000,cat:'fringe'},
+  {tag:'#ancap',count:30000,cat:'politics'},
+  {tag:'#ancom',count:30000,cat:'politics'},
+  {tag:'#yearzero',count:10000,cat:'fringe'},
+  {tag:'#4dayworkweek',count:5500,cat:'economics'},
+  {tag:'#anmon',count:5125,cat:'politics'},
+  {tag:'#newsystem',count:6750,cat:'future'},
+  {tag:'#3dayworkweek',count:500,cat:'economics'},
+  {tag:'#3dcity',count:350,cat:'future'},
+  {tag:'#newconstitution',count:300,cat:'future'},
+  {tag:'#peakoil',count:200,cat:'future'},
+  {tag:'#arcology',count:135,cat:'future'},
+  {tag:'#liquiddemocracy',count:35,cat:'politics'},
+  {tag:'#arkology',count:10,cat:'future'},
+];
+const DESC={
+  '#love':'The undisputed emperor of TikTok hashtags, #love commands a staggering 460 million videos. Love in its infinite forms flows through every frame: romantic milestones and heartbreaks, self-love journeys and body positivity, family bonds and pet devotion, and philosophical musings on human connection. This towering number reveals something elemental — the desire to express and celebrate love transcends every cultural, generational, and algorithmic boundary imaginable.',
+  '#music':'Music is TikTok original heartbeat — the platform began as Musical.ly — and 150 million videos capture every dimension of musical life. From artists dropping new tracks to fans creating viral dances, #music fulfills the platform core promise. TikTok is now the most powerful music discovery engine in history, capable of resurrecting decade-old songs and launching unknown artists to mainstream stardom overnight.',
+  '#cats':'Cats have conquered TikTok 75 million videos as completely as they have conquered human hearts. From enigmatic behaviors and perfectly timed zoomies to judgmental stares and physics-defying positions, the hashtag has launched countless feline celebrities and genuine debates about feline intelligence.',
+  '#dogs':'Dogs claimed 54 million TikTok videos in a testament to their unbreakable grip on human affection. The hashtag spans heartwarming rescue transformations, impressive training, hilarious fails, and tear-jerking moments of dog-human connection. No algorithm can resist a golden retriever experiencing snow for the first time.',
+  '#sports':'Sports content on TikTok has transformed how fans connect with athletics, with 32 million videos spanning highlights, analysis, and athlete lifestyle. Athletes share training routines, locker room moments, and personal milestones — building fan loyalty that goes far deeper than traditional broadcast media.',
+  '#news':'News content has exploded on TikTok as Gen Z increasingly turns to the platform for current events, with 22 million videos capturing everything from breaking stories to citizen journalism. TikTok algorithmic feed often amplifies stories virally before traditional outlets pick them up.',
+  '#taylorswift':'Taylor Swift TikTok presence is a civilizational phenomenon — 18 million videos making her one of the most discussed artists in platform history. From lyric breakdowns and elaborate Easter egg theories to concert footage and the economic Swift Effect, the hashtag captures a fandom that operates with the intensity and organizational sophistication of a social movement.',
+  '#nba':'Basketball global cultural reach is manifest in 17 million videos, capturing the sport unique fusion of athletic excellence, celebrity culture, fashion, and streetwear aesthetics. The NBA has cultivated one of TikTok most passionate communities, growing the game in markets from Southeast Asia to Sub-Saharan Africa.',
+  '#trump':'Donald Trump generates 15 million TikTok videos spanning campaign highlights, policy debates, memes, and parody — producing some of the platform most ferocious comment section battles. Trump represents one of TikTok most algorithmically potent topics.',
+  '#nfl':'American football shows 14 million #nfl videos that balloons dramatically during season as highlights, fantasy sports strategy, and divisional rivalries play out with religious intensity. The NFL storytelling infrastructure translates extraordinarily well to short-form video.',
+  '#china':'China generates 12 million TikTok videos, reflecting the particular irony of discussing a nation whose government banned TikTok on a platform owned by a Chinese company. Content spans breathtaking landscapes to geopolitical tensions and Chinese diaspora creators sharing bicultural perspectives.',
+  '#education':'With 8 million videos, #education represents TikTok remarkable EduTok pivot, where teachers and scientists distill complex knowledge into engaging clips. The hashtag has democratized learning in unprecedented ways, proving genuine intellectual curiosity can compete with pure entertainment.',
+  '#nhl':'With 2.6 million videos, hockey TikTok presence is modest but fiercely dedicated — showcasing the NHL unique blend of elite athleticism, physical intensity, and one of sports most close-knit fan cultures.',
+  '#republican':'Political identity thrives with 2 million #republican videos spanning earnest conservative policy advocacy, rural patriotic storytelling, and younger creators developing a Gen Z aesthetic for right-leaning politics.',
+  '#democrat':'Democratic politics generates 1.4 million TikTok videos spanning progressive policy advocacy and social justice commentary. Content features creators translating abstract policy into personal narratives — healthcare access stories, student debt testimonials, climate anxiety.',
+  '#conspiracy':'Conspiracy theories found fertile algorithmic soil on TikTok with 1 million videos, ranging from legitimate institutional critiques to flat earth claims. The hashtag represents one of the platform most contested spaces.',
+  '#economy':'Economic content found remarkable traction with 750,000 videos translating arcane monetary policy and financial systems into content resonating with people experiencing economic precarity firsthand.',
+  '#geopolitics':'Geopolitics finds a surprisingly engaged audience with 450,000 videos breaking down international relations and global power struggles using animated maps and clear causal storytelling.',
+  '#revelation':'The Book of Revelation meets the TikTok algorithm in this 420,000-video hashtag, where theological interpretation and end-times speculation find an unexpectedly large digital congregation.',
+  '#solutions':'Standing as a deliberate counterpoint to doom-scrolling culture, the 220,000 videos under #solutions represent creators committed to constructive engagement with civilization challenges.',
+  '#ubi':'Universal Basic Income has found a dedicated TikTok community with 118,000 videos making the case for unconditional cash transfers as a response to automation and poverty.',
+  '#collapse':'The 55,000 videos under #collapse represent a growing collapsology movement analyzing the systemic unraveling of industrial civilization, from ecological grief to resource depletion.',
+  '#ancap':'Anarcho-capitalism has generated 30,000 TikTok videos from libertarian economists and Austrian school enthusiasts engaging in lively debates about whether markets without states produce freedom.',
+  '#ancom':'Anarcho-communism matches #ancap with 30,000 videos, creating a fascinating symmetry between opposing anarchist traditions that share state rejection but diverge radically on economics.',
+  '#yearzero':'The 10,000 videos under #yearzero explore philosophical questions about whether existing systems can be reformed or must be fundamentally replaced — from historical analysis to speculative fiction.',
+  '#4dayworkweek':'With 5,500 videos, the four-day work week has moved from utopian vision to serious policy debate backed by impressive evidence from Iceland government trials and Microsoft Japan productivity studies.',
+  '#anmon':'This small community of 5,125 videos explores anarcho-monarchist political philosophy — a provocative blend combining anarchist rejection of coercive state power with monarchical aesthetics.',
+  '#newsystem':'The 6,750 videos tagged #newsystem capture a genuine yearning for political and economic alternatives, functioning as a gathering point for people who know they want something fundamentally different.',
+  '#3dayworkweek':'The 500 videos arguing for a three-day work week represent the radical edge of labor reform discourse, building on evidence that shorter schedules maintain productivity while enhancing wellbeing.',
+  '#3dcity':'The 350 videos under #3dcity capture excitement about three-dimensional city planning, architectural visualization, and digital twin urban modeling at the intersection of technology and civic engagement.',
+  '#newconstitution':'With 300 videos, #newconstitution is a tiny community grappling with whether foundational legal documents are adequate for 21st-century challenges including digital rights and environmental protections.',
+  '#peakoil':'With 200 videos, the peak oil community explores the theory and reality of global petroleum production limits and the civilizational implications of the energy transition.',
+  '#arcology':'Arcology — Paolo Soleri visionary concept of architecture-ecology integration — has generated 135 TikTok videos from enthusiasts fascinated by dense self-sufficient megastructures and utopian urban planning.',
+  '#liquiddemocracy':'Liquid democracy — where citizens vote directly or delegate fluidly to trusted representatives — has just 35 TikTok videos, yet represents genuinely sophisticated thinking about evolving democratic participation.',
+  '#arkology':'With just 10 videos, #arkology explores self-sufficient arks designed to preserve knowledge and human capability through civilizational disruption — illustrating the extraordinary long tail TikTok enables.',
+};
+const CAT_COL={entertainment:0xff2d78,animals:0x00f5d4,sports:0xff8c42,news:0x4a90e2,politics:0x9b59b6,economics:0xf5c518,fringe:0xe74c3c,education:0x2ecc71,future:0x00b4d8};
+const CAT_CSS={entertainment:'#ff2d78',animals:'#00f5d4',sports:'#ff8c42',news:'#4a90e2',politics:'#9b59b6',economics:'#f5c518',fringe:'#e74c3c',education:'#2ecc71',future:'#00b4d8'};
+
+let currentView='bars',logScale=true,sortBySize=false;
+let checked=new Set(DATA.map(d=>d.tag));
+let selectedTag=null,isDragging=false,dragDist=0,lastMX=0,lastMY=0;
+const keys={};
+
+const canvas=document.getElementById('threeCanvas');
+const canvasArea=document.getElementById('canvasArea');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+const scene=new THREE.Scene();
+
+const camera=new THREE.PerspectiveCamera(60,1,0.1,600);
+
+scene.add(new THREE.AmbientLight(0x223355,1.2));
+const sun=new THREE.DirectionalLight(0xffffff,1.8);sun.position.set(15,30,20);sun.castShadow=true;scene.add(sun);
+const dl2=new THREE.DirectionalLight(0x224488,.55);dl2.position.set(-20,-10,-15);scene.add(dl2);
+const pinkPt=new THREE.PointLight(0xff2d78,2.5,100);scene.add(pinkPt);
+const cyanPt=new THREE.PointLight(0x00f5d4,1.5,80);cyanPt.position.set(-20,20,-20);scene.add(cyanPt);
+
+
+let camTheta=.4,camPhi=1.1,camRadius=60;
+const target=new THREE.Vector3();
+function updateCamera(){
+  var sp=Math.sin(camPhi),cp=Math.cos(camPhi),st=Math.sin(camTheta),ct=Math.cos(camTheta);
+  camera.position.set(target.x+camRadius*sp*st,target.y+camRadius*cp,target.z+camRadius*sp*ct);
+  camera.lookAt(target);
+}
+
+canvas.addEventListener('mousedown',function(e){isDragging=true;dragDist=0;lastMX=e.clientX;lastMY=e.clientY;});
+window.addEventListener('mousemove',function(e){
+  if(!isDragging)return;
+  var dx=e.clientX-lastMX,dy=e.clientY-lastMY;
+  dragDist+=Math.abs(dx)+Math.abs(dy);
+  camTheta-=dx*.006;camPhi=Math.max(.06,Math.min(Math.PI-.06,camPhi+dy*.006));
+  lastMX=e.clientX;lastMY=e.clientY;updateCamera();
+});
+window.addEventListener('mouseup',function(){isDragging=false;});
+canvas.addEventListener('wheel',function(e){camRadius=Math.max(4,Math.min(250,camRadius+e.deltaY*.05));updateCamera();e.preventDefault();},{passive:false});
+
+var lastTouch=null,lastTouchDist=0;
+canvas.addEventListener('touchstart',function(e){e.preventDefault();isDragging=true;dragDist=0;if(e.touches.length===1)lastTouch={x:e.touches[0].clientX,y:e.touches[0].clientY};else if(e.touches.length===2)lastTouchDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);},{passive:false});
+canvas.addEventListener('touchmove',function(e){e.preventDefault();if(e.touches.length===1&&lastTouch){var dx=e.touches[0].clientX-lastTouch.x,dy=e.touches[0].clientY-lastTouch.y;dragDist+=Math.abs(dx)+Math.abs(dy);camTheta-=dx*.009;camPhi=Math.max(.06,Math.min(Math.PI-.06,camPhi+dy*.009));lastTouch={x:e.touches[0].clientX,y:e.touches[0].clientY};updateCamera();}else if(e.touches.length===2){var d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);camRadius=Math.max(4,Math.min(250,camRadius-(d-lastTouchDist)*.18));lastTouchDist=d;updateCamera();}},{passive:false});
+canvas.addEventListener('touchend',function(e){
+  isDragging=false;
+  if(dragDist<12&&e.changedTouches.length>0){
+    var t=e.changedTouches[0],r=canvas.getBoundingClientRect();
+    // Show tooltip briefly on tap, then fade after 2s
+    var cx=t.clientX-r.left,cy=t.clientY-r.top;
+    m2.set((cx/r.width)*2-1,-(cy/r.height)*2+1);
+    raycaster.setFromCamera(m2,camera);
+    var hits=raycaster.intersectObjects(clickObjs,false);
+    if(hits.length){
+      var ud=hits[0].object.userData;
+      document.getElementById('ttTag').textContent=ud.tag;
+      document.getElementById('ttCount').textContent=fmt(ud.count)+' videos';
+      tip.style.display='block';
+      tip.style.left=Math.min(t.clientX-r.left+18, r.width-180)+'px';
+      tip.style.top=Math.max(t.clientY-r.top-90,8)+'px';
+      clearTimeout(tip._hideTimer);
+      tip._hideTimer=setTimeout(function(){tip.style.display='none';},2200);
+    }
+    doRaycast(cx,cy);
+  }
+  lastTouch=null;
+});
+
+window.addEventListener('keydown',function(e){var k=e.key.toLowerCase();keys[k]=true;if('wasd'.includes(k)&&k.length===1)e.preventDefault();});
+window.addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
+
+function holdBtn(id,fn){var el=document.getElementById(id),iv=null;el.addEventListener('pointerdown',function(){fn();iv=setInterval(fn,75);});['pointerup','pointerleave','pointercancel'].forEach(function(ev){el.addEventListener(ev,function(){clearInterval(iv);});});}
+holdBtn('zoomIn',function(){camRadius=Math.max(4,camRadius-2.5);updateCamera();});
+holdBtn('zoomOut',function(){camRadius=Math.min(250,camRadius+2.5);updateCamera();});
+holdBtn('rotL',function(){camTheta-=.06;updateCamera();});
+holdBtn('rotR',function(){camTheta+=.06;updateCamera();});
+holdBtn('rotU',function(){camPhi=Math.max(.06,camPhi-.06);updateCamera();});
+holdBtn('rotD',function(){camPhi=Math.min(Math.PI-.06,camPhi+.06);updateCamera();});
+
+var raycaster=new THREE.Raycaster(),m2=new THREE.Vector2();
+var clickObjs=[],hoveredObj=null;
+var tip=document.getElementById('tooltip');
+
+function doRaycast(cx,cy){
+  var r=canvas.getBoundingClientRect();
+  m2.set((cx/r.width)*2-1,-(cy/r.height)*2+1);
+  raycaster.setFromCamera(m2,camera);
+  var hits=raycaster.intersectObjects(clickObjs,false);
+  if(hits.length){var ud=hits[0].object.userData;if(ud.tag)showInfo(ud.tag,ud.count);}
+}
+// Click: show tooltip + open info panel
+canvas.addEventListener('click',function(e){
+  if(dragDist>6)return;
+  var r=canvas.getBoundingClientRect();
+  var cx=e.clientX-r.left,cy=e.clientY-r.top;
+  m2.set((cx/r.width)*2-1,-(cy/r.height)*2+1);
+  raycaster.setFromCamera(m2,camera);
+  var hits=raycaster.intersectObjects(clickObjs,false);
+  tip.style.display='none';
+  if(hits.length){
+    var ud=hits[0].object.userData;
+    document.getElementById('ttTag').textContent=ud.tag;
+    document.getElementById('ttCount').textContent=fmt(ud.count)+' videos';
+    tip.style.left=Math.min(cx+18,r.width-200)+'px';
+    tip.style.top=Math.max(cy-75,8)+'px';
+    tip.style.display='block';
+    clearTimeout(tip._hideTimer);
+    tip._hideTimer=setTimeout(function(){tip.style.display='none';},2500);
+    if(ud.tag)showInfo(ud.tag,ud.count);
+  }
+});
+// Mousemove: highlight hovered object + change cursor (no tooltip)
+canvas.addEventListener('mousemove',function(e){
+  if(isDragging)return;
+  var r=canvas.getBoundingClientRect();
+  m2.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  raycaster.setFromCamera(m2,camera);
+  var hits=raycaster.intersectObjects(clickObjs,false);
+  if(hoveredObj){hoveredObj.material.emissive.setHex(0);hoveredObj=null;canvas.style.cursor='default';}
+  if(hits.length){
+    hoveredObj=hits[0].object;
+    hoveredObj.material.emissive.setHex(Math.floor(hoveredObj.material.color.getHex()/4));
+    canvas.style.cursor='pointer';
+  }
+});
+
+var sceneObjs=[];
+function clearScene(){
+  sceneObjs.forEach(function(o){
+    scene.remove(o);
+    if(o.geometry)o.geometry.dispose();
+    if(o.material){var mm=Array.isArray(o.material)?o.material:[o.material];mm.forEach(function(m){if(m.map)m.map.dispose();m.dispose();});}
+  });
+  sceneObjs=[];clickObjs=[];
+  if(hoveredObj){hoveredObj=null;canvas.style.cursor='default';}
+}
+function addObj(o){scene.add(o);sceneObjs.push(o);return o;}
+
+function fmt(n){if(n>=1e9)return(n/1e9).toFixed(2)+'B';if(n>=1e6)return(n/1e6).toFixed(1)+'M';if(n>=1e3)return(n/1e3).toFixed(1)+'K';return String(n);}
+
+var GLOBAL_MAX=460000000;
+var GLOBAL_LOG_MAX=Math.log10(GLOBAL_MAX);
+var ACTIVE_MAX=GLOBAL_MAX; // set per-view to max of selected items
+
+// Sizes are relative to ACTIVE_MAX = largest currently-selected hashtag.
+// LINEAR: r = maxR * cbrt(count/ACTIVE_MAX)  =>  VOLUME proportional to count
+// LOG:    r maps log(count)/log(ACTIVE_MAX) linearly across orders of magnitude
+function sphR(count,minR,maxR){
+  var am=Math.max(1,ACTIVE_MAX);
+  if(logScale){var v=Math.log10(Math.max(1,count)),mv=Math.log10(am);return minR+(v/mv)*(maxR-minR);}
+  return Math.max(0.04,Math.pow(count/am,1/3)*maxR);
+}
+function solidS(count,minS,maxS){
+  var am=Math.max(1,ACTIVE_MAX);
+  if(logScale){var v=Math.log10(Math.max(1,count)),mv=Math.log10(am);return minS+(v/mv)*(maxS-minS);}
+  return Math.max(0.04,Math.pow(count/am,1/3)*maxS);
+}
+
+function makeLabel(text,css,sw,sh){
+  var c=document.createElement('canvas');c.width=512;c.height=128;
+  var ctx=c.getContext('2d');
+  ctx.font='bold 26px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.shadowColor=css;ctx.shadowBlur=18;ctx.fillStyle=css;ctx.fillText(text,256,64);
+  var tex=new THREE.CanvasTexture(c);
+  var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+  sp.scale.set(sw,sh,1);return sp;
+}
+var CC=function(c){return CAT_COL[c]||0x888888;};
+var CS=function(c){return CAT_CSS[c]||'#888';};
+function getActive(){var d=DATA.filter(function(x){return checked.has(x.tag);});if(sortBySize)d=d.slice().sort(function(a,b){return b.count-a.count;});return d;}
+
+// VIEW 1: CUBE CITY — 4x bigger labels
+function buildBars(){
+  clearScene();
+  var active=getActive();if(!active.length)return;
+  ACTIVE_MAX=active.reduce(function(m,d){return Math.max(m,d.count);},1);
+  var COLS=6,SP=5.2,MH=28;
+  var rows=Math.ceil(active.length/COLS);
+  var fl=new THREE.Mesh(new THREE.PlaneGeometry(COLS*SP+5,rows*SP+5),new THREE.MeshPhongMaterial({color:0x0a0a18,transparent:true,opacity:.9}));
+  fl.rotation.x=-Math.PI/2;fl.position.set(0,-.05,(rows-1)*SP/2);addObj(fl);
+  var grid=new THREE.GridHelper(COLS*SP+5,COLS*2,0x151530,0x0d0d22);grid.position.set(0,0,(rows-1)*SP/2);addObj(grid);
+  active.forEach(function(d,i){
+    var col=i%COLS,row=Math.floor(i/COLS);
+    var x=(col-(COLS-1)/2)*SP,z=row*SP-(rows-1)*SP/2;
+    var h=Math.max(.25,solidS(d.count,.25,MH));
+    var geo=new THREE.BoxGeometry(3.6,h,3.6);
+    var mat=new THREE.MeshPhongMaterial({color:CC(d.cat),shininess:120,transparent:true,opacity:.9,emissive:0x000000});
+    var mesh=new THREE.Mesh(geo,mat);mesh.position.set(x,h/2,z);mesh.castShadow=true;
+    mesh.userData={tag:d.tag,count:d.count};addObj(mesh);clickObjs.push(mesh);
+    mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:CC(d.cat),transparent:true,opacity:.55})));
+    var cap=new THREE.Mesh(new THREE.PlaneGeometry(3.6,3.6),new THREE.MeshBasicMaterial({color:CC(d.cat),transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false}));
+    cap.rotation.x=-Math.PI/2;cap.position.set(x,h+.01,z);addObj(cap);
+    var lbl=makeLabel(d.tag,CS(d.cat),22,5.2);lbl.position.set(x,h+4.5,z);addObj(lbl);
+  });
+  camRadius=62;camTheta=.35;camPhi=1.05;target.set(0,0,0);updateCamera();
+}
+
+// VIEW 2: BUBBLE CLOUD — fixed spread prevents overlap
+function buildBubbles(){
+  clearScene();
+  var active=getActive();if(!active.length)return;
+
+  // Sort LARGEST FIRST so the biggest bubbles land on the most-separated
+  // Fibonacci positions (poles), preventing the worst-case overlap.
+  var sorted=active.slice().sort(function(a,b){return b.count-a.count;});
+  var n=sorted.length;
+  ACTIVE_MAX=sorted[0].count;
+
+  // Pre-compute all radii so we can derive the minimum safe SPREAD.
+  var radii=sorted.map(function(d){return sphR(d.count,0.8,8.5);});
+  var maxR=radii[0];
+
+  // For n Fibonacci points on a unit sphere, the empirical minimum chord
+  // between any two neighbours is ~0.47. We need that chord > 2*maxR (no overlap).
+  // SPREAD = 2*maxR / 0.44  (0.44 = conservative factor, verified for n=35)
+  // Add a small constant so tiny-bubble clouds aren't absurdly tight.
+  var SPREAD=Math.max(22, (maxR*2)/0.44);
+
+  sorted.forEach(function(d,i){
+    var r=radii[i];
+    var phi=Math.acos(1-2*(i+.5)/n);
+    var theta=Math.PI*(1+Math.sqrt(5))*i;
+    var px=SPREAD*Math.sin(phi)*Math.cos(theta);
+    var py=SPREAD*Math.cos(phi)*.72;
+    var pz=SPREAD*Math.sin(phi)*Math.sin(theta);
+
+    var geo=new THREE.SphereGeometry(r,32,16);
+    var mat=new THREE.MeshPhongMaterial({color:CC(d.cat),shininess:160,transparent:true,opacity:.88,emissive:0x000000});
+    var mesh=new THREE.Mesh(geo,mat);mesh.position.set(px,py,pz);mesh.userData={tag:d.tag,count:d.count};
+    addObj(mesh);clickObjs.push(mesh);
+
+    // Inner glow child
+    mesh.add(new THREE.Mesh(new THREE.SphereGeometry(r*.62,16,8),new THREE.MeshBasicMaterial({color:CC(d.cat),transparent:true,opacity:.15,depthWrite:false})));
+
+    // Label SIZE scales with bubble radius — no more giant labels on invisible spheres
+    var lsw=Math.max(3.5, r*2.1);
+    var lsh=Math.max(0.85, r*0.50);
+    var lbl=makeLabel(d.tag,CS(d.cat),lsw,lsh);
+    lbl.position.set(px,py+r+lsh*0.6,pz);
+    addObj(lbl);
+  });
+
+  // Camera distance just outside the shell + biggest bubble
+  camRadius=SPREAD+maxR+16;
+  camTheta=.3;camPhi=1.0;target.set(0,0,0);updateCamera();
+}
+
+// VIEW 3: HELIX — 30deg steps, 4x bigger labels, true size scale
+function buildHelix(){
+  clearScene();
+  var active=getActive();if(!active.length)return;
+  ACTIVE_MAX=active.reduce(function(m,d){return Math.max(m,d.count);},1);
+  var n=active.length;
+  var STEP=Math.PI/6;
+  var SH=1.35;
+  var HR=12;
+  for(var s=0;s<2;s++){
+    var pts=[];
+    for(var j=0;j<=500;j++){var t=j/500*(n-1),a=t*STEP+s*Math.PI;pts.push(new THREE.Vector3(HR*Math.cos(a),t*SH-((n-1)*SH/2),HR*Math.sin(a)));}
+    addObj(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),500,.21,8,false),new THREE.MeshPhongMaterial({color:s?0x00f5d4:0xff2d78,shininess:80,transparent:true,opacity:.5,emissive:s?0x003322:0x330010})));
+  }
+  active.forEach(function(d,i){
+    var ang=i*STEP,y=i*SH-((n-1)*SH/2);
+    var px=HR*Math.cos(ang),pz=HR*Math.sin(ang);
+    var r=sphR(d.count,.25,3.5);
+    var rC=Math.max(.07,r);
+    var geo=new THREE.SphereGeometry(rC,24,12);
+    var mat=new THREE.MeshPhongMaterial({color:CC(d.cat),shininess:180,emissive:0x000000});
+    var mesh=new THREE.Mesh(geo,mat);mesh.position.set(px,y,pz);mesh.userData={tag:d.tag,count:d.count};
+    addObj(mesh);clickObjs.push(mesh);
+    var ax2=ang+Math.PI,px2=HR*Math.cos(ax2),pz2=HR*Math.sin(ax2);
+    var dir=new THREE.Vector3(px2-px,0,pz2-pz);
+    var cyl=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,dir.length(),8),new THREE.MeshPhongMaterial({color:0x2a3366,transparent:true,opacity:.35}));
+    cyl.position.set((px+px2)/2,y,(pz+pz2)/2);
+    cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.clone().normalize());
+    addObj(cyl);
+    var lr=HR+rC+2;
+    var lbl=makeLabel(d.tag,CS(d.cat),20,4.8);lbl.position.set(lr*Math.cos(ang),y,lr*Math.sin(ang));addObj(lbl);
+  });
+  var axH=(n-1)*SH+4;
+  addObj(new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,axH,8),new THREE.MeshPhongMaterial({color:0x334466,transparent:true,opacity:.25})));
+  camRadius=52;camTheta=0;camPhi=1.25;target.set(0,0,0);updateCamera();
+}
+
+// VIEW 4: VOLUMETRIC CUBES — variable spacing so small cubes cluster tightly
+function buildVolCubes(){
+  clearScene();
+  var sorted=getActive().slice().sort(function(a,b){return b.count-a.count;});
+  if(!sorted.length)return;
+  ACTIVE_MAX=sorted[0].count; // largest selected = full size
+
+  var COLS=6;
+  var MAX_S=34, MIN_S=0.16; // 4x bigger max, 4x smaller min vs old [0.65,8.5]
+  var PAD=MAX_S*0.22; // gap proportional to max cube size
+  var sizes=sorted.map(function(d){return Math.max(MIN_S*0.5,solidS(d.count,MIN_S,MAX_S));});
+  var rows=Math.ceil(sorted.length/COLS);
+
+  // Column width = max item size in that column
+  var colW=[];
+  for(var ci=0;ci<COLS;ci++){
+    var mx=0;
+    for(var ri=0;ri<rows;ri++){var idx=ri*COLS+ci;if(idx<sizes.length)mx=Math.max(mx,sizes[idx]);}
+    colW.push(mx);
+  }
+  // Row depth = max item size in that row
+  var rowD=[];
+  for(var ri=0;ri<rows;ri++){
+    var mx=0;
+    for(var ci=0;ci<COLS;ci++){var idx=ri*COLS+ci;if(idx<sizes.length)mx=Math.max(mx,sizes[idx]);}
+    rowD.push(mx);
+  }
+  // Accumulate x positions per column, then center
+  var colX=[],xAcc=0;
+  for(var ci=0;ci<COLS;ci++){colX.push(xAcc+colW[ci]/2);xAcc+=colW[ci]+PAD;}
+  var totalW=xAcc-PAD;
+  colX=colX.map(function(x){return x-totalW/2;});
+  // Accumulate z positions per row, then center
+  var rowZ=[],zAcc=0;
+  for(var ri=0;ri<rows;ri++){rowZ.push(zAcc+rowD[ri]/2);zAcc+=rowD[ri]+PAD;}
+  var totalD=zAcc-PAD;
+  rowZ=rowZ.map(function(z){return z-totalD/2;});
+
+  addObj(new THREE.GridHelper(Math.max(totalW,totalD)+6,12,0x111128,0x080818));
+
+  sorted.forEach(function(d,i){
+    var col=i%COLS,row=Math.floor(i/COLS);
+    var x=colX[col],z=rowZ[row],s=sizes[i];
+    var geo=new THREE.BoxGeometry(s,s,s);
+    var mat=new THREE.MeshPhongMaterial({color:CC(d.cat),shininess:100,transparent:true,opacity:.52,emissive:0x000000,side:THREE.DoubleSide});
+    var mesh=new THREE.Mesh(geo,mat);mesh.position.set(x,0,z);
+    mesh.userData={tag:d.tag,count:d.count,spinY:(i%2?1:-1)*.004*(1+i*.025)};
+    addObj(mesh);clickObjs.push(mesh);
+    mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:CC(d.cat),transparent:true,opacity:.85})));
+    mesh.add(new THREE.Mesh(new THREE.BoxGeometry(s*.58,s*.58,s*.58),new THREE.MeshBasicMaterial({color:CC(d.cat),transparent:true,opacity:.18,depthWrite:false})));
+    // Label scales with cube size
+    var lsw=Math.max(3.0,s*1.3),lsh=Math.max(0.7,s*0.31);
+    var lbl=makeLabel(d.tag,CS(d.cat),lsw,lsh);lbl.position.set(x,s/2+lsh+0.4,z);addObj(lbl);
+  });
+  var span=Math.max(totalW,totalD);
+  camRadius=span*0.7+12;camTheta=.35;camPhi=1.0;target.set(0,0,0);updateCamera();
+}
+
+// VIEW 5: VOLUMETRIC DODECAHEDRA — variable spacing matching shape sizes
+function buildDodeca(){
+  clearScene();
+  var sorted=getActive().slice().sort(function(a,b){return b.count-a.count;});
+  if(!sorted.length)return;
+  ACTIVE_MAX=sorted[0].count;
+
+  var COLS=6;
+  var MAX_R=30, MIN_R=0.11; // 4x bigger max, 4x smaller min vs old [0.45,7.5]
+  var PAD=MAX_R*0.22;
+  var radii=sorted.map(function(d){return Math.max(MIN_R*0.5,solidS(d.count,MIN_R,MAX_R));});
+  var rows=Math.ceil(sorted.length/COLS);
+
+  // Column width = 2 * max radius in column
+  var colW=[];
+  for(var ci=0;ci<COLS;ci++){
+    var mx=0;
+    for(var ri=0;ri<rows;ri++){var idx=ri*COLS+ci;if(idx<radii.length)mx=Math.max(mx,radii[idx]);}
+    colW.push(mx*2);
+  }
+  // Row depth = 2 * max radius in row
+  var rowD=[];
+  for(var ri=0;ri<rows;ri++){
+    var mx=0;
+    for(var ci=0;ci<COLS;ci++){var idx=ri*COLS+ci;if(idx<radii.length)mx=Math.max(mx,radii[idx]);}
+    rowD.push(mx*2);
+  }
+  var colX=[],xAcc=0;
+  for(var ci=0;ci<COLS;ci++){colX.push(xAcc+colW[ci]/2);xAcc+=colW[ci]+PAD;}
+  var totalW=xAcc-PAD;
+  colX=colX.map(function(x){return x-totalW/2;});
+  var rowZ=[],zAcc=0;
+  for(var ri=0;ri<rows;ri++){rowZ.push(zAcc+rowD[ri]/2);zAcc+=rowD[ri]+PAD;}
+  var totalD=zAcc-PAD;
+  rowZ=rowZ.map(function(z){return z-totalD/2;});
+
+  addObj(new THREE.GridHelper(Math.max(totalW,totalD)+6,12,0x111128,0x080818));
+
+  sorted.forEach(function(d,i){
+    var col=i%COLS,row=Math.floor(i/COLS);
+    var x=colX[col],z=rowZ[row],r=radii[i];
+    var geo=new THREE.DodecahedronGeometry(r,0);
+    var mat=new THREE.MeshPhongMaterial({color:CC(d.cat),shininess:140,transparent:true,opacity:.55,emissive:0x000000,side:THREE.DoubleSide});
+    var mesh=new THREE.Mesh(geo,mat);mesh.position.set(x,0,z);
+    mesh.rotation.set(i*.31,i*.19,i*.07);
+    mesh.userData={tag:d.tag,count:d.count,spinY:(i%2?1:-1)*.005*(1+i*.03)};
+    addObj(mesh);clickObjs.push(mesh);
+    mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:CC(d.cat),transparent:true,opacity:.82})));
+    mesh.add(new THREE.Mesh(new THREE.DodecahedronGeometry(r*.55,0),new THREE.MeshBasicMaterial({color:CC(d.cat),transparent:true,opacity:.2,depthWrite:false})));
+    // Label scales with dodecahedron radius
+    var lsw=Math.max(2.8,r*1.5),lsh=Math.max(0.65,r*0.36);
+    var lbl=makeLabel(d.tag,CS(d.cat),lsw,lsh);lbl.position.set(x,r+lsh+0.3,z);addObj(lbl);
+  });
+  var span=Math.max(totalW,totalD);
+  camRadius=span*0.7+12;camTheta=.35;camPhi=1.0;target.set(0,0,0);updateCamera();
+}
+
+function showInfo(tag,count){
+  document.getElementById('infoTag').textContent=tag;
+  document.getElementById('infoCount').textContent=fmt(count)+' videos on TikTok';
+  document.getElementById('infoDesc').textContent=DESC[tag]||'No description available.';
+  document.getElementById('infoPanel').classList.add('visible');
+  selectedTag=tag;renderSidebar();
+}
+document.getElementById('closeInfoBtn').addEventListener('click',function(){
+  document.getElementById('infoPanel').classList.remove('visible');
+  selectedTag=null;renderSidebar();
+});
+
+var VIEWS={bars:buildBars,bubbles:buildBubbles,helix:buildHelix,volcubes:buildVolCubes,dodeca:buildDodeca};
+function rebuildScene(){(VIEWS[currentView]||buildBars)();}
+function setView(v){currentView=v;document.querySelectorAll('.view-btn').forEach(function(b){b.classList.toggle('active',b.dataset.view===v);});rebuildScene();}
+document.querySelectorAll('.view-btn').forEach(function(b){b.addEventListener('click',function(){setView(b.dataset.view);});});
+
+function renderSidebar(){
+  var d=DATA.slice();if(sortBySize)d.sort(function(a,b){return b.count-a.count;});
+  var list=document.getElementById('hashtagList');
+  list.innerHTML=d.map(function(item){return '<div class="hashtag-item'+(selectedTag===item.tag?' selected':'')+'" data-tag="'+item.tag+'"><input type="checkbox" '+(checked.has(item.tag)?'checked':'')+' data-tag="'+item.tag+'"><div class="color-dot" style="background:'+CS(item.cat)+'"></div><span class="tag-name">'+item.tag+'</span><span class="tag-count">'+fmt(item.count)+'</span></div>';}).join('');
+  list.querySelectorAll('.hashtag-item').forEach(function(el){
+    el.addEventListener('click',function(e){if(e.target.tagName==='INPUT')return;var it=DATA.find(function(x){return x.tag===el.dataset.tag;});if(it)showInfo(it.tag,it.count);});
+    el.querySelector('input').addEventListener('change',function(e){var tag=e.target.dataset.tag;if(e.target.checked)checked.add(tag);else checked.delete(tag);rebuildScene();});
+  });
+}
+document.getElementById('checkAllBtn').addEventListener('click',function(){DATA.forEach(function(d){checked.add(d.tag);});renderSidebar();rebuildScene();});
+document.getElementById('uncheckAllBtn').addEventListener('click',function(){checked.clear();renderSidebar();rebuildScene();});
+document.getElementById('sortBtn').addEventListener('click',function(){sortBySize=!sortBySize;document.getElementById('sortBtn').classList.toggle('active',sortBySize);renderSidebar();rebuildScene();});
+document.getElementById('logBtn').addEventListener('click',function(){logScale=!logScale;var b=document.getElementById('logBtn');b.classList.toggle('active',logScale);b.textContent=logScale?'LOG SCALE ●':'LINEAR SCALE ○';rebuildScene();});
+
+function renderLegend(){
+  var seen={},cats=[];DATA.forEach(function(d){if(!seen[d.cat]){seen[d.cat]=1;cats.push(d.cat);}});
+  document.getElementById('legend').innerHTML=cats.map(function(c){return '<div class="legend-item"><div class="legend-dot" style="background:'+CS(c)+'"></div><span>'+c+'</span></div>';}).join('');
+}
+
+function onResize(){var w=canvasArea.clientWidth,h=canvasArea.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+window.addEventListener('resize',onResize);
+
+var clock=new THREE.Clock();
+var _fwd=new THREE.Vector3(),_rt=new THREE.Vector3();
+function animate(){
+  requestAnimationFrame(animate);
+  var t=clock.getElapsedTime();
+  pinkPt.position.set(35*Math.cos(t*.4),18,35*Math.sin(t*.4));
+  if(keys.w||keys.s||keys.a||keys.d){
+    var speed=camRadius*.012;
+    _fwd.subVectors(target,camera.position).normalize();
+    _rt.crossVectors(_fwd,new THREE.Vector3(0,1,0)).normalize();
+    if(keys.w)target.y+=speed;
+    if(keys.s)target.y-=speed;
+    if(keys.a)target.addScaledVector(_rt,-speed);
+    if(keys.d)target.addScaledVector(_rt,speed);
+    updateCamera();
+  }
+  if(currentView==='helix'&&!isDragging){camTheta+=.004;updateCamera();}
+  if(currentView==='bubbles'){clickObjs.forEach(function(o){o.position.y+=Math.sin(t*.7+o.userData.count%13)*.004;});}
+  if(currentView==='volcubes'||currentView==='dodeca'){clickObjs.forEach(function(o){if(o.userData.spinY!==undefined)o.rotation.y+=o.userData.spinY;});}
+  renderer.render(scene,camera);
+}
+
+onResize();renderSidebar();renderLegend();setView('bars');animate();
+
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

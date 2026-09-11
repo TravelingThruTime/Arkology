@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Payment History — Arkology</title>
+<style>
+:root{--navy:#0a0e1a;--cream:#e8dfc8;--gold:#c9a84c;--gold-light:#e0c068;--muted:#8a8070;--border:rgba(201,168,76,.22);--green:#6fcf97;--red:#e07070}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--navy);color:var(--cream);font-family:'Georgia',serif;min-height:100vh;padding-bottom:60px}
+.header{padding:22px 28px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:flex-start}
+.header .title{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold-light)}
+.header .sub{font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.back{font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);text-decoration:none}
+.wrap{max-width:900px;margin:32px auto;padding:0 24px}
+.stat-row{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:28px}
+.stat-box{flex:1;min-width:160px;background:rgba(26,36,64,.6);border:1px solid var(--border);border-radius:3px;padding:16px;position:relative}
+.stat-box::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.stat-label{font-family:'Josefin Sans',sans-serif;font-size:.44rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.stat-value{font-family:'Playfair Display',serif;font-size:1.5rem;color:var(--gold-light)}
+.stat-value.owed{color:var(--red)}
+.section-title{font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:14px}
+table{width:100%;border-collapse:collapse;font-size:.82rem}
+thead th{font-family:'Josefin Sans',sans-serif;font-size:.44rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);padding:10px 12px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+thead th:last-child{text-align:center}
+tbody tr{border-bottom:1px solid rgba(201,168,76,.06);transition:background .15s}
+tbody tr:hover{background:rgba(201,168,76,.04)}
+tbody td{padding:10px 12px;color:var(--cream);vertical-align:middle}
+tbody td.project-tag{text-align:center}
+.yes-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:12px;font-size:.62rem;font-family:'Josefin Sans',sans-serif;letter-spacing:.08em;background:rgba(111,207,151,.1);border:1px solid rgba(111,207,151,.3);color:var(--green)}
+.no-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:12px;font-size:.62rem;font-family:'Josefin Sans',sans-serif;letter-spacing:.08em;background:rgba(100,100,100,.1);border:1px solid rgba(100,100,100,.2);color:var(--muted)}
+.tx-link{font-size:.72rem;color:var(--gold);text-decoration:none;border:1px solid rgba(201,168,76,.3);padding:3px 10px;border-radius:2px;font-family:'Josefin Sans',sans-serif;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.tx-link:hover{background:rgba(201,168,76,.08)}
+.no-tx{font-size:.72rem;color:var(--muted);font-style:italic}
+.empty{color:var(--muted);font-style:italic;padding:28px 0;text-align:center}
+.auth-form{max-width:400px;margin:60px auto;background:rgba(26,36,64,.7);border:1px solid var(--border);border-radius:4px;padding:28px}
+.auth-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:16px}
+input[type=number],input[type=password]{width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none;margin-bottom:12px}
+.btn-gold{padding:10px;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a;border:none;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.58rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;width:100%}
+.err{color:var(--red);font-size:.78rem;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="header">
+  <div>
+    <div class="title" id="page-title">Payment History</div>
+    <div class="sub" id="page-sub">Loading…</div>
+  </div>
+  <a class="back" href="javascript:history.back()">← Back</a>
+</div>
+
+<div class="wrap" id="main-wrap" style="display:none">
+  <div class="stat-row">
+    <div class="stat-box"><div class="stat-label">Current Taxes Owed</div><div class="stat-value owed" id="s-owed">—</div></div>
+    <div class="stat-box"><div class="stat-label">Monthly Tax Rate</div><div class="stat-value" id="s-monthly">—</div></div>
+    <div class="stat-box"><div class="stat-label">Yearly Tax Rate</div><div class="stat-value" id="s-yearly">—</div></div>
+    <div class="stat-box"><div class="stat-label">Top Tax Percentile</div><div class="stat-value" id="s-pct" style="color:var(--green)">—</div></div>
+    <div class="stat-box"><div class="stat-label">Total Payments Recorded</div><div class="stat-value" id="s-count">—</div></div>
+    <div class="stat-box"><div class="stat-label">Total Paid (All Time)</div><div class="stat-value" id="s-total">—</div></div>
+  </div>
+
+  <div class="section-title">Payment History</div>
+  <div id="table-wrap"><div class="empty">Loading…</div></div>
+</div>
+
+<div id="auth-wrap" class="auth-form" style="display:none">
+  <div class="auth-title">🔒 Private — Please Authenticate</div>
+  <label style="font-family:Josefin Sans,sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);display:block;margin-bottom:5px">Your Resident #</label>
+  <input type="number" id="auth-res" placeholder="e.g. 15">
+  <label style="font-family:Josefin Sans,sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);display:block;margin-bottom:5px">Password</label>
+  <input type="password" id="auth-pw" placeholder="Your portal password" onkeydown="if(event.key==='Enter')loadHistory()">
+  <button class="btn-gold" onclick="loadHistory()">View Payment History</button>
+  <div class="err" id="auth-err" style="display:none"></div>
+</div>
+
+<script>
+function esc(s){var d=document.createElement('div');d.textContent=String(s||'');return d.innerHTML;}
+function fmt(n){return '$'+Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+function fmtBch(n){return Number(n).toFixed(5)+' BCH';}
+function fmtDate(s){try{return new Date(s+' UTC').toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'});}catch(e){return s;}}
+
+var RES_ID = parseInt(window.location.pathname.split('/').pop());
+
+// Try session from sessionStorage (citizen portal)
+var sess = null;
+try { sess = JSON.parse(ArkSession.getItem('ark_portal_session')||'null'); } catch(e){}
+
+if (!RES_ID) {
+  document.getElementById('page-title').textContent = 'Invalid URL';
+} else if (sess && sess.resId) {
+  loadHistory(sess.resId, sess.password);
+} else {
+  document.getElementById('auth-wrap').style.display = '';
+}
+
+async function loadHistory(viewerId, viewerPw) {
+  if (!viewerId) {
+    viewerId = parseInt(document.getElementById('auth-res').value);
+    viewerPw = document.getElementById('auth-pw').value.trim();
+  }
+  var errEl = document.getElementById('auth-err');
+  if (errEl) errEl.style.display = 'none';
+  try {
+    var d = await fetch('/api/payment_history/' + RES_ID, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: viewerId, password: viewerPw})
+    }).then(function(r){return r.json();});
+    if (d.error) {
+      if (errEl) { errEl.textContent = d.error; errEl.style.display = ''; }
+      document.getElementById('auth-wrap').style.display = '';
+      return;
+    }
+    // Auth passed — show data
+    document.getElementById('auth-wrap').style.display = 'none';
+    document.getElementById('main-wrap').style.display = '';
+    document.getElementById('page-title').textContent = d.name || ('Res#'+RES_ID);
+    document.getElementById('page-sub').textContent = 'Resident #' + RES_ID + ' — Payment Record';
+    document.getElementById('s-owed').textContent    = fmt(d.taxes_owed);
+    document.getElementById('s-monthly').textContent = fmt(d.monthly_rate)+'/mo';
+    document.getElementById('s-yearly').textContent  = fmt(d.yearly_rate)+'/yr';
+    var pctEl = document.getElementById('s-pct');
+    if (d.percentile !== null && d.percentile !== undefined) {
+      pctEl.textContent = 'Top ' + (100 - d.percentile).toFixed(1) + '%';
+      // Top 10% = red (paying a lot), bottom 50% = green
+      pctEl.style.color = d.percentile >= 90 ? 'var(--red)' : d.percentile >= 50 ? 'var(--gold-light)' : 'var(--green)';
+    } else {
+      pctEl.textContent = '—';
+    }
+    document.getElementById('s-count').textContent   = (d.payments||[]).length;
+    var total = (d.payments||[]).reduce(function(s,p){return s+p.amount_usd;},0);
+    document.getElementById('s-total').textContent   = fmt(total);
+
+    var payments = d.payments || [];
+    if (!payments.length) {
+      document.getElementById('table-wrap').innerHTML = '<div class="empty">No payment records found.</div>';
+      return;
+    }
+
+    var rows = payments.map(function(p) {
+      var txLink = p.txhash
+        ? '<a class="tx-link" href="https://bchexplorer.cash/tx/'+esc(p.txhash)+'" target="_blank" rel="noopener">View on Chain</a>'
+        : '<span class="no-tx">No TX ID</span>';
+      var projBadge = p.is_project
+        ? '<span class="yes-badge">✓ Yes</span>'
+        : '<span class="no-badge">—</span>';
+      return '<tr>'
+        +'<td>'+fmtDate(p.paid_at)+'</td>'
+        +'<td style="color:var(--green);font-weight:600">'+fmt(p.amount_usd)+'</td>'
+        +'<td style="color:var(--muted)">'+fmtBch(p.amount_bch)+'</td>'
+        +'<td>'+txLink+'</td>'
+        +'<td class="project-tag">'+projBadge+'</td>'
+      +'</tr>';
+    }).join('');
+
+    document.getElementById('table-wrap').innerHTML =
+      '<table><thead><tr>'
+        +'<th>Date</th>'
+        +'<th>Amount (USD)</th>'
+        +'<th>Amount (BCH)</th>'
+        +'<th>Blockchain</th>'
+        +'<th style="text-align:center">Large Project</th>'
+      +'</tr></thead><tbody>'+rows+'</tbody></table>';
+  } catch(e) {
+    if (errEl) { errEl.textContent = 'Connection error.'; errEl.style.display = ''; }
+    document.getElementById('auth-wrap').style.display = '';
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Councils — Ark</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0a0e1a;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#e8dcc8;--muted:#7a8099;--border:rgba(201,168,76,.2)}
+body{background:var(--navy);color:var(--cream);font-family:'Spectral',serif;min-height:100vh}
+.page-header{background:linear-gradient(180deg,rgba(17,24,39,.98),rgba(10,14,26,.95));border-bottom:1px solid var(--border);padding:18px 24px;display:flex;align-items:center;gap:16px}
+.back-btn{padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Spectral',serif;font-size:.7rem;letter-spacing:.15em;text-transform:uppercase;cursor:pointer;text-decoration:none}
+.content{max-width:900px;margin:0 auto;padding:36px 16px}
+.intro{text-align:center;margin-bottom:40px}
+.intro p{font-size:.95rem;line-height:1.75;color:var(--muted);max-width:580px;margin:0 auto}
+.councils-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:620px){.councils-grid{grid-template-columns:1fr}}
+.council-card{border:1px solid var(--border);border-radius:4px;background:linear-gradient(160deg,rgba(26,36,64,.8),rgba(10,14,26,.9));padding:28px 24px;cursor:pointer;transition:border-color .2s,transform .15s;text-decoration:none;display:block}
+.council-card:hover{border-color:var(--gold);transform:translateY(-3px)}
+.council-icon{font-size:2.2rem;margin-bottom:12px}
+.council-name{font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--gold-light);margin-bottom:6px}
+.council-desc{font-size:.82rem;color:var(--muted);line-height:1.6}
+.council-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.council-tag{padding:3px 9px;border:1px solid rgba(201,168,76,.2);border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.46rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <a href="/citizen-portal" class="back-btn">← Portal</a>
+  <div>
+    <div style="font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold-light)">🏛️ The Councils</div>
+    <div style="font-size:.7rem;color:var(--muted);margin-top:2px;font-style:italic">Governing bodies of the Ark community</div>
+  </div>
+</div>
+
+<div class="content">
+  <div class="intro">
+    <p>The Ark is governed by four specialized councils, each responsible for a pillar of community life. Select a council below to view its members, projects, facilities, meetings, and records.</p>
+  </div>
+
+  <div class="councils-grid">
+
+    <a href="/artistic-projects" class="council-card">
+      <div class="council-icon">🎨</div>
+      <div class="council-name">Artistic Council</div>
+      <div class="council-desc">Oversees community arts, cultural projects, murals, performances, and the Ark's artistic identity. Awards artist points and manages the artist registry.</div>
+      <div class="council-tags">
+        <span class="council-tag">Projects</span>
+        <span class="council-tag">Artist Scores</span>
+        <span class="council-tag">Meetings</span>
+        <span class="council-tag">Audit</span>
+      </div>
+    </a>
+
+    <a href="/dev-projects" class="council-card">
+      <div class="council-icon">🏗️</div>
+      <div class="council-name">Development Council</div>
+      <div class="council-desc">Manages engineering, construction, infrastructure, and technology projects. Tracks contractor scores and oversees the physical growth of the Ark.</div>
+      <div class="council-tags">
+        <span class="council-tag">Projects</span>
+        <span class="council-tag">Dev Scores</span>
+        <span class="council-tag">Meetings</span>
+        <span class="council-tag">Audit</span>
+      </div>
+    </a>
+
+    <a href="/education-system" class="council-card">
+      <div class="council-icon">🎓</div>
+      <div class="council-name">Education Council</div>
+      <div class="council-desc">Governs the Ark's schools, curriculum standards, and educational programs. Manages school listings, ratings, and the council's weekly meetings.</div>
+      <div class="council-tags">
+        <span class="council-tag">Schools</span>
+        <span class="council-tag">Meetings</span>
+        <span class="council-tag">Ratings</span>
+        <span class="council-tag">Curriculum</span>
+      </div>
+    </a>
+
+    <a href="/health" class="council-card">
+      <div class="council-icon">🏥</div>
+      <div class="council-name">Health Council</div>
+      <div class="council-desc">Oversees Ark healthcare facilities — hospitals, clinics, and dental practices. Manages facility listings, patient ratings, pricing, and council meetings.</div>
+      <div class="council-tags">
+        <span class="council-tag">Hospitals</span>
+        <span class="council-tag">Clinics</span>
+        <span class="council-tag">Dentists</span>
+        <span class="council-tag">Meetings</span>
+      </div>
+    </a>
+
+
+  </div>
+</div>
+
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

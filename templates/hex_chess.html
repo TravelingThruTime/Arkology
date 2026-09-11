@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ark — Hex Chess</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Playfair+Display:wght@400;700;900&family=Josefin+Sans:wght@300;400;600&family=JetBrains+Mono:wght@400;600&family=Spectral:ital,wght@0,300;0,400;1,300&display=swap');
+:root{--navy:#0a0e1a;--navy-mid:#111827;--card:#12121a;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#f0e8d5;--muted:#6b7a9c;--border:rgba(201,168,76,.25);--green:#6fcf97;--red:#e07070}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--navy);color:var(--cream);font-family:'Spectral',serif;min-height:100vh}
+.bg-layer{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse 80% 60% at 15% 20%,rgba(201,168,76,.06),transparent 60%),radial-gradient(ellipse 60% 80% at 85% 80%,rgba(30,60,130,.25),transparent 60%),var(--navy)}
+.page{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px;width:100%}
+.hdr{padding:24px 0 18px;border-bottom:1px solid var(--border);margin-bottom:24px;display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.hdr-left{display:flex;align-items:center;gap:14px}
+.hdr-icon{font-size:2rem}
+.hdr-title{font-family:'Cinzel',serif;font-size:1.5rem;font-weight:900;background:linear-gradient(135deg,#e74c3c,#f1c40f,#1abc9c);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hdr-sub{font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+.hdr-home{font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-decoration:none;transition:color .2s}
+.hdr-home:hover{color:var(--gold-light)}
+
+/* LOBBY */
+.lobby{max-width:500px;margin:40px auto;text-align:center}
+.lobby-card{background:linear-gradient(160deg,rgba(26,36,64,.88),rgba(17,24,39,.94));border:1px solid var(--border);border-radius:6px;padding:32px 28px;position:relative;overflow:hidden}
+.lobby-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.lobby-title{font-family:'Cinzel',serif;font-size:1.3rem;color:var(--gold-light);margin-bottom:6px}
+.lobby-sub{font-size:.72rem;color:var(--muted);margin-bottom:20px}
+.player-slot{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid rgba(201,168,76,.1);border-radius:4px;background:rgba(10,14,26,.4);margin-bottom:8px;transition:all .3s}
+.player-slot.filled{border-color:rgba(111,207,151,.3);background:rgba(111,207,151,.04)}
+.player-slot.empty{opacity:.4}
+.slot-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.slot-name{font-family:'Cinzel',serif;font-size:.85rem;flex:1;text-align:left}
+.slot-detail{font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:right}
+.slot-rating{font-family:'Playfair Display',serif;font-size:.9rem;color:var(--gold-light)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.waiting-text{font-size:.78rem;color:var(--muted);font-style:italic;margin:18px 0;animation:pulse 2s ease-in-out infinite}
+.btn{padding:10px 22px;border:none;border-radius:3px;font-family:'Spectral',serif;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold-light));color:var(--navy);font-weight:700}
+.btn-gold:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.btn-ghost:hover{border-color:var(--gold-light);color:var(--gold-light)}
+.btn-danger{background:rgba(224,112,112,.15);border:1px solid rgba(224,112,112,.3);color:var(--red)}
+
+/* MY STATS */
+.my-stats{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:20px}
+.stat-pill{padding:6px 14px;border:1px solid var(--border);border-radius:2px;background:rgba(26,36,64,.5);font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.stat-pill strong{color:var(--gold-light);font-family:'Playfair Display',serif;font-size:.85rem;margin-left:6px}
+
+/* LEADERBOARD */
+.lb{margin-top:24px;text-align:left}
+.lb-title{font-family:'Cinzel',serif;font-size:.82rem;color:var(--gold);margin-bottom:10px;text-align:center;letter-spacing:.1em}
+.lb-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid rgba(201,168,76,.06);font-size:.75rem}
+.lb-row:nth-child(odd){background:rgba(26,36,64,.3)}
+.lb-rank{font-family:'Cinzel',serif;font-size:.7rem;color:var(--gold-light);width:24px;text-align:center}
+.lb-name{flex:1}
+.lb-rating{font-family:'Playfair Display',serif;color:var(--gold-light)}
+.lb-record{font-family:'Josefin Sans',sans-serif;font-size:.48rem;color:var(--muted);letter-spacing:.05em}
+
+/* GAME AREA */
+.game-wrap{display:none;width:100%}
+.game-layout{display:flex;gap:12px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+.side{width:190px;display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+.box{background:var(--card);border:1px solid rgba(201,168,76,.12);border-radius:6px;padding:10px 12px}
+.box h3{font-family:'Cinzel',serif;font-size:.58rem;letter-spacing:.08em;margin-bottom:6px;color:var(--muted);text-transform:uppercase}
+.turn-box{text-align:center}
+.turn-name{font-family:'Cinzel',serif;font-size:1rem;font-weight:700;transition:color .3s}
+.turn-lbl{font-size:.5rem;color:var(--muted);text-transform:uppercase;letter-spacing:.15em}
+.my-turn-flash{padding:6px;border-radius:3px;margin-top:6px;font-family:'Josefin Sans',sans-serif;font-size:.52rem;text-transform:uppercase;letter-spacing:.1em;text-align:center}
+@keyframes myTurnPulse{0%,100%{background:rgba(111,207,151,.15);border-color:rgba(111,207,151,.4)}50%{background:rgba(111,207,151,.06);border-color:rgba(111,207,151,.15)}}
+.my-turn-flash.active{color:var(--green);border:1px solid rgba(111,207,151,.3);animation:myTurnPulse 1.5s ease-in-out infinite}
+.my-turn-flash.waiting{color:var(--muted);border:1px solid rgba(201,168,76,.1);background:rgba(10,14,26,.3)}
+.pr{display:flex;align-items:center;gap:7px;padding:5px 6px;border-radius:4px;transition:background .2s;margin-bottom:2px}
+.pr.on{background:rgba(255,255,255,.05)}
+.pr.dead{opacity:.25;text-decoration:line-through}
+.dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.pr-info{flex:1}
+.pr-name{font-size:.7rem}
+.pr-detail{font-family:'Josefin Sans',sans-serif;font-size:.42rem;color:var(--muted);letter-spacing:.06em}
+.cap{margin-bottom:4px}
+.cap .cl{font-size:.5rem;color:var(--muted);margin-bottom:1px}
+.cap .cp{font-size:.95rem;line-height:1.4;word-break:break-all}
+canvas{display:block;cursor:pointer;border-radius:6px}
+.log{max-height:180px;overflow-y:auto;font-size:.55rem;color:var(--muted);line-height:1.7}
+.log::-webkit-scrollbar{width:3px}
+.log::-webkit-scrollbar-thumb{background:rgba(201,168,76,.2);border-radius:2px}
+.game-btns{display:flex;gap:6px;flex-wrap:wrap}
+.game-btns .btn{flex:1;min-width:0;font-size:.55rem;padding:7px 6px}
+
+@media(max-width:850px){
+  .game-layout{flex-direction:column;align-items:center}
+  .side{width:100%;max-width:400px;flex-direction:row;flex-wrap:wrap}
+  .side .box{flex:1;min-width:130px}
+}
+
+/* Promo overlay */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:100;justify-content:center;align-items:center}
+.overlay.show{display:flex}
+.mdl{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:24px;max-width:320px;text-align:center}
+.mdl h2{font-family:'Cinzel',serif;font-size:1.2rem;margin-bottom:6px;color:var(--gold-light)}
+.mdl p{font-size:.7rem;color:var(--muted);margin-bottom:14px}
+.pgrid{display:flex;gap:7px;justify-content:center;margin-bottom:10px}
+.pbtn{width:50px;height:50px;font-size:1.6rem;display:flex;align-items:center;justify-content:center;border:2px solid rgba(201,168,76,.2);border-radius:6px;background:rgba(26,36,64,.6);cursor:pointer;transition:all .12s}
+.pbtn:hover{border-color:var(--gold-light);background:rgba(26,36,64,.9);transform:scale(1.1)}
+
+/* Rules overlay */
+.rules{text-align:left;font-size:.68rem;color:var(--muted);line-height:1.8}
+.rules strong{color:var(--cream)}
+.rules .ri{margin-bottom:4px}
+</style>
+</head>
+<body>
+<div class="bg-layer"></div>
+<div class="page">
+<div class="wrap">
+  <header class="hdr">
+    <div class="hdr-left">
+      <div class="hdr-icon">♟️</div>
+      <div>
+        <div class="hdr-title">Hex Chess</div>
+        <div class="hdr-sub">Three-Player Hexagonal Battle</div>
+      </div>
+    </div>
+    <a href="/citizen-portal" class="hdr-home">← Citizen Portal</a>
+  </header>
+
+  <!-- LOBBY VIEW -->
+  <div id="lobby-view">
+    <div class="lobby">
+      <div id="my-stats-bar" class="my-stats"></div>
+      <div class="lobby-card">
+        <div class="lobby-title">Matchmaking Lobby</div>
+        <div class="lobby-sub">3 players needed to start a game</div>
+        <div id="slot0" class="player-slot empty">
+          <div class="slot-dot" style="background:#c0392b"></div>
+          <div class="slot-name">Waiting…</div>
+          <div><div class="slot-detail">Red</div><div class="slot-rating">—</div></div>
+        </div>
+        <div id="slot1" class="player-slot empty">
+          <div class="slot-dot" style="background:#c49b1a"></div>
+          <div class="slot-name">Waiting…</div>
+          <div><div class="slot-detail">Gold</div><div class="slot-rating">—</div></div>
+        </div>
+        <div id="slot2" class="player-slot empty">
+          <div class="slot-dot" style="background:#0e8c72"></div>
+          <div class="slot-name">Waiting…</div>
+          <div><div class="slot-detail">Teal</div><div class="slot-rating">—</div></div>
+        </div>
+        <div id="lobby-waiting" class="waiting-text" style="display:none">Searching for opponents…</div>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:18px">
+          <button class="btn btn-gold" id="btn-join" onclick="joinLobby()">Join Queue</button>
+          <button class="btn btn-danger" id="btn-leave" onclick="leaveLobby()" style="display:none">Leave Queue</button>
+        </div>
+      </div>
+      <!-- Leaderboard -->
+      <div class="lb" id="lb-section">
+        <div class="lb-title">Leaderboard</div>
+        <div id="lb-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME VIEW -->
+  <div class="game-wrap" id="game-view">
+    <div class="game-layout">
+      <div class="side">
+        <div class="box turn-box">
+          <div class="turn-lbl">Current Turn</div>
+          <div class="turn-name" id="tName">—</div>
+          <div class="my-turn-flash waiting" id="myTurnInd">Opponent's turn</div>
+        </div>
+        <div class="box"><h3>Players</h3><div id="pInfo"></div></div>
+        <div class="box"><h3>Captured</h3><div id="capDiv"></div></div>
+        <div class="game-btns">
+          <button class="btn btn-ghost" id="bRules" onclick="document.getElementById('rulesOv').classList.add('show')">Rules</button>
+          <button class="btn btn-danger" id="bResign" onclick="doResign()">Resign</button>
+          <button class="btn btn-ghost" id="bBackLobby" onclick="backToLobby()" style="display:none">Back to Lobby</button>
+        </div>
+      </div>
+      <div><canvas id="C"></canvas></div>
+      <div class="side">
+        <div class="box"><h3>Game Log</h3><div class="log" id="logDiv"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- Promo overlay -->
+<div class="overlay" id="promoOv">
+  <div class="mdl">
+    <h2 id="pT">Promote Pawn</h2>
+    <p id="pS">Choose a piece</p>
+    <div class="pgrid" id="pG"></div>
+  </div>
+</div>
+
+<!-- Win overlay -->
+<div class="overlay" id="winOv">
+  <div class="mdl">
+    <h2 id="winTitle">—</h2>
+    <p id="winSub">—</p>
+    <div id="winRating" style="margin-bottom:14px"></div>
+    <button class="btn btn-gold" onclick="backToLobby()">Back to Lobby</button>
+  </div>
+</div>
+
+<!-- Rules overlay -->
+<div class="overlay" id="rulesOv" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="mdl" style="max-width:420px;max-height:80vh;overflow-y:auto">
+    <h2 style="margin-bottom:12px;color:var(--gold-light)">Movement Rules</h2>
+    <div class="rules">
+      <div class="ri"><strong>♜ Rook</strong> — Slides along the 6 edge-sharing hex directions. Unlimited range.</div>
+      <div class="ri"><strong>♝ Bishop</strong> — Slides diagonally through hex vertices. Unlimited range.</div>
+      <div class="ri"><strong>♛ Queen</strong> — Combines Rook + Bishop. All 12 directions.</div>
+      <div class="ri"><strong>♚ King</strong> — Moves 1 step in any of the 12 directions.</div>
+      <div class="ri"><strong>♞ Knight</strong> — L-shaped jumps to 12 possible hexes. Leaps over pieces.</div>
+      <div class="ri"><strong>♟ Pawn</strong> — Moves 1 hex forward (2 on first move). Captures on 2 forward-adjacent directions. Promotes at the far edge.</div>
+      <div class="ri" style="margin-top:8px"><strong>Eliminate</strong> — Capture a King to eliminate that player.</div>
+      <div class="ri"><strong>Victory</strong> — Last player standing wins!</div>
+    </div>
+    <button class="btn btn-ghost" style="margin-top:14px;width:100%" onclick="document.getElementById('rulesOv').classList.remove('show')">Close</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  AUTH & GLOBALS
+// ═══════════════════════════════════════════════════════════
+var _sess = null;
+try { _sess = JSON.parse(ArkSession.getItem('ark_portal_session')); } catch(e){}
+var _urlP = new URLSearchParams(window.location.search);
+var RES_ID = _sess ? String(_sess.resId) : _urlP.get('resId');
+var PW = _sess ? _sess.password : _urlP.get('pw');
+var MY_NAME = '';
+var MY_RATING = 1000;
+var GAME_ID = null;
+var MY_IDX = -1;
+var POLL_TIMER = null;
+var LOBBY_TIMER = null;
+var IN_LOBBY = false;
+var GAME_ACTIVE = false;
+
+// ═══════════════════════════════════════════════════════════
+//  CHESS CONFIG (same as original)
+// ═══════════════════════════════════════════════════════════
+var RAD = 5;
+var PL = [
+  {name:'Red',col:'#c0392b',hi:'#e74c3c',pc:'#ff6b6b'},
+  {name:'Gold',col:'#c49b1a',hi:'#f1c40f',pc:'#ffe066'},
+  {name:'Teal',col:'#0e8c72',hi:'#1abc9c',pc:'#5ce0be'}
+];
+var SYM = {K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'};
+var TILES = ['#171720','#1c1c28','#222230'];
+var OD = [{q:1,r:-1},{q:1,r:0},{q:0,r:1},{q:-1,r:1},{q:-1,r:0},{q:0,r:-1}];
+var DD = [{q:2,r:-1},{q:1,r:1},{q:-1,r:2},{q:-2,r:1},{q:-1,r:-1},{q:1,r:-2}];
+var KN = [{q:1,r:-3},{q:2,r:-3},{q:3,r:-2},{q:3,r:-1},{q:2,r:1},{q:1,r:2},{q:-1,r:3},{q:-2,r:3},{q:-3,r:2},{q:-3,r:1},{q:-2,r:-1},{q:-1,r:-2}];
+var PCFG = [
+  {fwd:{q:1,r:-1},cap:[{q:1,r:0},{q:0,r:-1}],promo:function(q,r){return q>=3}},
+  {fwd:{q:0,r:1},cap:[{q:-1,r:1},{q:1,r:0}],promo:function(q,r){return r>=3}},
+  {fwd:{q:-1,r:0},cap:[{q:0,r:-1},{q:-1,r:1}],promo:function(q,r){return q<=-3}}
+];
+
+function hk(q,r){return q+','+r}
+function ok(q,r){var s=-q-r;return Math.max(Math.abs(q),Math.abs(r),Math.abs(s))<=RAD}
+function tc(q,r){return(((q%3)+6+(r%3))%3)}
+
+// ═══════════════════════════════════════════════════════════
+//  GAME STATE (synced from server)
+// ═══════════════════════════════════════════════════════════
+var board={}, turn=0, sel=null, mvs=[], caps=[[],[],[]], dead=[false,false,false];
+var gameOver=false, promo=null, mnum=0, last=null;
+var PLAYERS=[]; // [{res_id, name, rating}]
+var LOG_LINES=[];
+
+// ═══════════════════════════════════════════════════════════
+//  MOVEMENT (client-side for UI highlighting)
+// ═══════════════════════════════════════════════════════════
+function getMoves(q,r){
+  var c=board[hk(q,r)];if(!c)return[];var m=[];
+  switch(c.piece){
+    case'R':slide(q,r,c.player,OD,m);break;case'B':slide(q,r,c.player,DD,m);break;
+    case'Q':slide(q,r,c.player,OD,m);slide(q,r,c.player,DD,m);break;
+    case'K':step(q,r,c.player,OD.concat(DD),m);break;case'N':step(q,r,c.player,KN,m);break;
+    case'P':pawnMv(q,r,c,m);break;
+  }return m;
+}
+function slide(q,r,pl,dirs,m){for(var di=0;di<dirs.length;di++){var d=dirs[di];var nq=q,nr=r;for(var i=0;i<11;i++){nq+=d.q;nr+=d.r;if(!ok(nq,nr))break;var o=board[hk(nq,nr)];if(!o)m.push({q:nq,r:nr,cap:false});else{if(o.player!==pl)m.push({q:nq,r:nr,cap:true});break;}}}}
+function step(q,r,pl,dirs,m){for(var di=0;di<dirs.length;di++){var d=dirs[di];var nq=q+d.q,nr=r+d.r;if(!ok(nq,nr))continue;var o=board[hk(nq,nr)];if(!o)m.push({q:nq,r:nr,cap:false});else if(o.player!==pl)m.push({q:nq,r:nr,cap:true});}}
+function pawnMv(q,r,cell,m){var cfg=PCFG[cell.player];var fq=q+cfg.fwd.q,fr=r+cfg.fwd.r;if(ok(fq,fr)&&!board[hk(fq,fr)]){m.push({q:fq,r:fr,cap:false});if(!cell.moved){var f2q=fq+cfg.fwd.q,f2r=fr+cfg.fwd.r;if(ok(f2q,f2r)&&!board[hk(f2q,f2r)])m.push({q:f2q,r:f2r,cap:false});}}for(var ci=0;ci<cfg.cap.length;ci++){var cd=cfg.cap[ci];var cq=q+cd.q,cr=r+cd.r;if(!ok(cq,cr))continue;var o=board[hk(cq,cr)];if(o&&o.player!==cell.player)m.push({q:cq,r:cr,cap:true});}}
+
+// ═══════════════════════════════════════════════════════════
+//  RENDERING
+// ═══════════════════════════════════════════════════════════
+var cvs,ctx,HS,OX,OY;
+function initCanvas(){cvs=document.getElementById('C');ctx=cvs.getContext('2d');resize()}
+function resize(){var maxW=Math.min(window.innerWidth-220,580);var sz=Math.max(320,maxW);cvs.width=sz;cvs.height=sz;HS=sz/(RAD*4.3);OX=sz/2;OY=sz/2}
+function h2p(q,r){return{x:HS*(Math.sqrt(3)*q+Math.sqrt(3)/2*r)+OX,y:HS*(1.5*r)+OY}}
+function p2h(px,py){var x=px-OX,y=py-OY;var q=(Math.sqrt(3)/3*x-y/3)/HS;var r=(2/3*y)/HS;var rq=Math.round(q),rr=Math.round(r),rs=Math.round(-q-r);var dq=Math.abs(rq-q),dr=Math.abs(rr-r),ds=Math.abs(rs-(-q-r));if(dq>dr&&dq>ds)rq=-rr-rs;else if(dr>ds)rr=-rq-rs;return{q:rq,r:rr}}
+function hexPath(cx,cy,sz){ctx.beginPath();for(var i=0;i<6;i++){var a=Math.PI/3*i-Math.PI/6;var hx=cx+sz*Math.cos(a),hy=cy+sz*Math.sin(a);i===0?ctx.moveTo(hx,hy):ctx.lineTo(hx,hy)}ctx.closePath()}
+
+function render(){
+  if(!ctx)return;ctx.clearRect(0,0,cvs.width,cvs.height);
+  var mset=new Map();for(var mi=0;mi<mvs.length;mi++)mset.set(hk(mvs[mi].q,mvs[mi].r),mvs[mi].cap);
+  for(var q=-RAD;q<=RAD;q++){for(var r=-RAD;r<=RAD;r++){if(!ok(q,r))continue;
+    var pos=h2p(q,r);var k=hk(q,r);var fill=TILES[tc(q,r)];var stroke='#282834';var lw=0.6;
+    if(last&&((last.fq===q&&last.fr===r)||(last.tq===q&&last.tr===r)))fill='rgba(241,196,15,0.1)';
+    if(sel&&sel.q===q&&sel.r===r){fill='rgba(241,196,15,0.28)';stroke='#f1c40f';lw=2}
+    if(mset.has(k)){var isCap=mset.get(k);fill=isCap?'rgba(231,76,60,0.3)':'rgba(46,204,113,0.2)';stroke=isCap?'#c0392b':'#27ae60';lw=1.4}
+    hexPath(pos.x,pos.y,HS*0.93);ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();
+    if(mset.has(k)&&!board[k]){ctx.beginPath();ctx.arc(pos.x,pos.y,HS*0.15,0,Math.PI*2);ctx.fillStyle='rgba(46,204,113,0.5)';ctx.fill()}
+    if(mset.has(k)&&mset.get(k)&&board[k]){ctx.beginPath();ctx.arc(pos.x,pos.y,HS*0.76,0,Math.PI*2);ctx.strokeStyle='rgba(231,76,60,0.6)';ctx.lineWidth=2.5;ctx.stroke()}
+    var cell=board[k];if(cell){var pl=PL[cell.player];ctx.save();ctx.font=''+(HS*1.05)+'px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='rgba(0,0,0,0.5)';ctx.fillText(SYM[cell.piece],pos.x+1,pos.y+1.5);ctx.fillStyle=pl.pc;ctx.fillText(SYM[cell.piece],pos.x,pos.y);ctx.restore()}
+  }}
+}
+
+// ═══════════════════════════════════════════════════════════
+//  INPUT
+// ═══════════════════════════════════════════════════════════
+function setupInput(){
+  cvs.addEventListener('click',function(e){
+    if(gameOver||promo)return;
+    if(turn!==MY_IDX)return; // not my turn
+    if(dead[MY_IDX])return;
+    var rect=cvs.getBoundingClientRect();
+    var px=(e.clientX-rect.left)*(cvs.width/rect.width);
+    var py=(e.clientY-rect.top)*(cvs.height/rect.height);
+    var h=p2h(px,py);if(!ok(h.q,h.r))return;
+    var mv=null;for(var i=0;i<mvs.length;i++){if(mvs[i].q===h.q&&mvs[i].r===h.r){mv=mvs[i];break;}}
+    if(mv&&sel){sendMove(sel.q,sel.r,h.q,h.r);return;}
+    var cell=board[hk(h.q,h.r)];
+    if(cell&&cell.player===turn){sel={q:h.q,r:h.r};mvs=getMoves(h.q,h.r)}else{sel=null;mvs=[]}
+    render();
+  });
+  cvs.addEventListener('mousemove',function(e){
+    var rect=cvs.getBoundingClientRect();
+    var px=(e.clientX-rect.left)*(cvs.width/rect.width);
+    var py=(e.clientY-rect.top)*(cvs.height/rect.height);
+    var h=p2h(px,py);if(!ok(h.q,h.r)){cvs.style.cursor='default';return;}
+    var cell=board[hk(h.q,h.r)];var isM=false;for(var i=0;i<mvs.length;i++){if(mvs[i].q===h.q&&mvs[i].r===h.r){isM=true;break;}}
+    cvs.style.cursor=(turn===MY_IDX&&(cell&&cell.player===turn)||isM)?'pointer':'default';
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  INIT & LOBBY
+// ═══════════════════════════════════════════════════════════
+async function initPage(){
+  if(!RES_ID||!PW){alert('Please access Hex Chess from the Citizen Portal.');return;}
+  try{
+    var r=await fetch('/api/chess/ensure-rating',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:parseInt(RES_ID),password:PW})});
+    var d=await r.json();
+    if(d.error){alert(d.error);return;}
+    MY_NAME=d.name;MY_RATING=d.rating;
+    renderMyStats(d);
+    renderLeaderboard(d.leaderboard||[]);
+    // Check if already in an active game (e.g. page refresh)
+    var r2=await fetch('/api/chess/lobby-status',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:parseInt(RES_ID),password:PW})});
+    var d2=await r2.json();
+    if(d2.status==='game_started'){
+      GAME_ID=d2.gameId;startGameView();return;
+    }
+  }catch(e){alert('Connection error.');}
+}
+
+function renderMyStats(d){
+  document.getElementById('my-stats-bar').innerHTML=
+    '<div class="stat-pill">Rating<strong>'+d.rating+'</strong></div>'+
+    '<div class="stat-pill">W<strong style="color:var(--green)">'+d.wins+'</strong></div>'+
+    '<div class="stat-pill">L<strong style="color:var(--red)">'+d.losses+'</strong></div>'+
+    '<div class="stat-pill">Games<strong>'+d.gamesPlayed+'</strong></div>';
+}
+
+function renderLeaderboard(lb){
+  if(!lb.length){document.getElementById('lb-list').innerHTML='<div style="text-align:center;color:var(--muted);font-size:.72rem;padding:10px">No games played yet</div>';return;}
+  var h='';
+  for(var i=0;i<lb.length;i++){
+    h+='<div class="lb-row"><div class="lb-rank">'+(i+1)+'</div><div class="lb-name">'+esc(lb[i].res_name)+' <span style="color:var(--muted);font-size:.6rem">Res#'+lb[i].res_id+'</span></div><div style="text-align:right"><div class="lb-rating">'+lb[i].rating+'</div><div class="lb-record">'+lb[i].wins+'W '+lb[i].losses+'L</div></div></div>';
+  }
+  document.getElementById('lb-list').innerHTML=h;
+}
+
+async function joinLobby(){
+  try{
+    var r=await fetch('/api/chess/join-lobby',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:parseInt(RES_ID),password:PW})});
+    var d=await r.json();
+    if(d.error){alert(d.error);return;}
+    if(d.status==='in_game'||d.status==='game_started'){
+      GAME_ID=d.gameId;startGameView();return;
+    }
+    IN_LOBBY=true;
+    document.getElementById('btn-join').style.display='none';
+    document.getElementById('btn-leave').style.display='';
+    document.getElementById('lobby-waiting').style.display='';
+    updateLobbySlots(d.lobby||[]);
+    startLobbyPoll();
+  }catch(e){alert('Connection error.');}
+}
+
+async function leaveLobby(){
+  IN_LOBBY=false;
+  if(LOBBY_TIMER)clearInterval(LOBBY_TIMER);
+  try{await fetch('/api/chess/leave-lobby',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({residentId:parseInt(RES_ID),password:PW})})}catch(e){}
+  document.getElementById('btn-join').style.display='';
+  document.getElementById('btn-leave').style.display='none';
+  document.getElementById('lobby-waiting').style.display='none';
+  updateLobbySlots([]);
+}
+
+function startLobbyPoll(){
+  if(LOBBY_TIMER)clearInterval(LOBBY_TIMER);
+  LOBBY_TIMER=setInterval(async function(){
+    if(!IN_LOBBY)return;
+    try{
+      var r=await fetch('/api/chess/lobby-status',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({residentId:parseInt(RES_ID),password:PW})});
+      var d=await r.json();
+      if(d.status==='game_started'){
+        IN_LOBBY=false;clearInterval(LOBBY_TIMER);
+        GAME_ID=d.gameId;startGameView();return;
+      }
+      updateLobbySlots(d.lobby||[]);
+    }catch(e){}
+  },2000);
+}
+
+var SLOT_COLORS=['#c0392b','#c49b1a','#0e8c72'];
+var SLOT_NAMES=['Red','Gold','Teal'];
+function updateLobbySlots(lobby){
+  for(var i=0;i<3;i++){
+    var el=document.getElementById('slot'+i);
+    if(i<lobby.length){
+      var p=lobby[i];
+      el.className='player-slot filled';
+      el.innerHTML='<div class="slot-dot" style="background:'+SLOT_COLORS[i]+'"></div>'+
+        '<div class="slot-name">'+esc(p.name)+' <span style="font-size:.65rem;color:var(--muted)">Res#'+p.res_id+'</span></div>'+
+        '<div><div class="slot-detail">'+SLOT_NAMES[i]+'</div><div class="slot-rating">'+p.rating+'</div></div>';
+    }else{
+      el.className='player-slot empty';
+      el.innerHTML='<div class="slot-dot" style="background:'+SLOT_COLORS[i]+'"></div>'+
+        '<div class="slot-name">Waiting…</div>'+
+        '<div><div class="slot-detail">'+SLOT_NAMES[i]+'</div><div class="slot-rating">—</div></div>';
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  GAME VIEW
+// ═══════════════════════════════════════════════════════════
+function startGameView(){
+  document.getElementById('lobby-view').style.display='none';
+  document.getElementById('game-view').style.display='';
+  document.getElementById('bResign').style.display='';
+  document.getElementById('bBackLobby').style.display='none';
+  document.getElementById('winOv').classList.remove('show');
+  document.getElementById('promoOv').classList.remove('show');
+  GAME_ACTIVE=true;
+  // Delay canvas init slightly to ensure DOM is rendered
+  setTimeout(function(){
+    initCanvas();setupInput();
+    window.addEventListener('resize',function(){if(cvs){resize();render()}});
+    // Initial poll — retry if it fails
+    pollGameState().then(function(){
+      render();
+    }).catch(function(){
+      setTimeout(function(){pollGameState()},1000);
+    });
+    startGamePoll();
+  },100);
+}
+
+function startGamePoll(){
+  if(POLL_TIMER)clearInterval(POLL_TIMER);
+  POLL_TIMER=setInterval(function(){if(GAME_ACTIVE)pollGameState()},2000);
+}
+
+async function pollGameState(){
+  try{
+    var r=await fetch('/api/chess/game-state',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:parseInt(RES_ID),password:PW,gameId:GAME_ID})});
+    var d=await r.json();
+    if(d.error){console.error('Game state error:',d.error);return;}
+    MY_IDX=d.myIndex;
+    PLAYERS=d.players;
+    board=d.board||{};turn=d.turn;caps=d.caps||[[],[],[]];dead=d.dead||[false,false,false];
+    gameOver=d.gameOver;mnum=d.moveNum;last=d.last;
+    LOG_LINES=d.log||[];
+    if(d.promo&&d.promo.player===MY_IDX){promo=d.promo;showPromo(d.promo.player)}
+    else{promo=null}
+    sel=null;mvs=[];
+    updateUI();
+    if(cvs&&ctx){resize();render();}
+    if(gameOver){
+      GAME_ACTIVE=false;if(POLL_TIMER)clearInterval(POLL_TIMER);
+      showWin(d.winner);
+    }
+  }catch(e){console.error('Poll error:',e)}
+}
+
+async function sendMove(fq,fr,tq,tr){
+  sel=null;mvs=[];
+  try{
+    var r=await fetch('/api/chess/move',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:parseInt(RES_ID),password:PW,gameId:GAME_ID,fq:fq,fr:fr,tq:tq,tr:tr})});
+    var d=await r.json();
+    if(d.error){alert(d.error);return}
+    if(d.needsPromo){pollGameState();return}
+    pollGameState();
+  }catch(e){alert('Connection error')}
+}
+
+async function doPromote(type){
+  try{
+    var r=await fetch('/api/chess/promote',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:parseInt(RES_ID),password:PW,gameId:GAME_ID,pieceType:type})});
+    var d=await r.json();
+    if(d.error){alert(d.error);return}
+    document.getElementById('promoOv').classList.remove('show');
+    promo=null;pollGameState();
+  }catch(e){alert('Connection error')}
+}
+
+async function doResign(){
+  if(!confirm('Are you sure you want to resign?'))return;
+  try{
+    var r=await fetch('/api/chess/resign',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:parseInt(RES_ID),password:PW,gameId:GAME_ID})});
+    var d=await r.json();
+    if(d.error){alert(d.error);return}
+    pollGameState();
+  }catch(e){alert('Connection error')}
+}
+
+function backToLobby(){
+  GAME_ACTIVE=false;GAME_ID=null;
+  if(POLL_TIMER)clearInterval(POLL_TIMER);
+  document.getElementById('game-view').style.display='none';
+  document.getElementById('lobby-view').style.display='';
+  document.getElementById('winOv').classList.remove('show');
+  document.getElementById('promoOv').classList.remove('show');
+  // Refresh stats
+  initPage();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  UI
+// ═══════════════════════════════════════════════════════════
+function updateUI(){
+  var tn=document.getElementById('tName');
+  if(PLAYERS.length>turn){
+    tn.textContent=PLAYERS[turn].name.split(' ')[0];
+  }else{
+    tn.textContent=PL[turn].name;
+  }
+  tn.style.color=PL[turn].pc;
+  // My turn indicator
+  var ind=document.getElementById('myTurnInd');
+  if(!gameOver&&turn===MY_IDX&&!dead[MY_IDX]){
+    ind.className='my-turn-flash active';ind.textContent='Your turn!';
+  }else if(gameOver){
+    ind.className='my-turn-flash waiting';ind.textContent='Game Over';
+  }else{
+    ind.className='my-turn-flash waiting';ind.textContent="Opponent's turn";
+  }
+  // Players
+  var pi=document.getElementById('pInfo');pi.innerHTML='';
+  for(var i=0;i<3;i++){
+    var d=document.createElement('div');
+    d.className='pr'+(i===turn?' on':'')+(dead[i]?' dead':'');
+    var pname=PLAYERS[i]?PLAYERS[i].name:'Player '+(i+1);
+    var pres=PLAYERS[i]?PLAYERS[i].res_id:'?';
+    var prat=PLAYERS[i]?PLAYERS[i].rating:1000;
+    var isMe=i===MY_IDX;
+    d.innerHTML='<div class="dot" style="background:'+PL[i].col+'"></div><div class="pr-info"><div class="pr-name" style="color:'+(isMe?PL[i].pc:'var(--cream)')+'">'+esc(pname)+(dead[i]?' ✗':'')+(isMe?' (You)':'')+'</div><div class="pr-detail">Res#'+pres+' · Rating: '+prat+'</div></div>';
+    pi.appendChild(d);
+  }
+  // Captured
+  var cd=document.getElementById('capDiv');cd.innerHTML='';
+  for(var i=0;i<3;i++){
+    if(!caps[i]||!caps[i].length)continue;
+    var s=document.createElement('div');s.className='cap';
+    var pname=PLAYERS[i]?PLAYERS[i].name.split(' ')[0]:PL[i].name;
+    var pieces='';for(var j=0;j<caps[i].length;j++){var c=caps[i][j];pieces+='<span style="color:'+PL[c.player].pc+'">'+SYM[c.piece]+'</span> ';}
+    s.innerHTML='<div class="cl" style="color:'+PL[i].col+'">'+esc(pname)+' took:</div><div class="cp">'+pieces+'</div>';
+    cd.appendChild(s);
+  }
+  // Log
+  var el=document.getElementById('logDiv');el.innerHTML='';
+  for(var i=0;i<LOG_LINES.length;i++){
+    var ld=document.createElement('div');ld.textContent=LOG_LINES[i];el.appendChild(ld);
+  }
+  el.scrollTop=el.scrollHeight;
+}
+
+function showPromo(pl){
+  document.getElementById('pT').textContent='Promote Pawn';
+  document.getElementById('pS').textContent='Choose a piece';
+  var g=document.getElementById('pG');g.innerHTML='';
+  ['Q','R','B','N'].forEach(function(t){
+    var b=document.createElement('div');b.className='pbtn';b.textContent=SYM[t];b.style.color=PL[pl].pc;
+    b.onclick=function(){doPromote(t)};g.appendChild(b);
+  });
+  document.getElementById('promoOv').classList.add('show');
+}
+
+function showWin(winner){
+  document.getElementById('bResign').style.display='none';
+  document.getElementById('bBackLobby').style.display='';
+  if(winner===null||winner===undefined)return;
+  var wname=PLAYERS[winner]?PLAYERS[winner].name:PL[winner].name;
+  document.getElementById('winTitle').textContent=esc(wname)+' Wins!';
+  document.getElementById('winTitle').style.color=PL[winner].pc;
+  if(winner===MY_IDX){
+    document.getElementById('winSub').textContent='Congratulations! Your rating has been updated.';
+    document.getElementById('winSub').style.color='var(--green)';
+  }else{
+    document.getElementById('winSub').textContent='Better luck next time. Your rating has been updated.';
+    document.getElementById('winSub').style.color='var(--muted)';
+  }
+  document.getElementById('winOv').classList.add('show');
+}
+
+function esc(s){if(!s)return'';var d=document.createElement('div');d.textContent=String(s);return d.innerHTML}
+
+// Init
+initPage();
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

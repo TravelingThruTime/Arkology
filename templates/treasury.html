@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ark — Treasury</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Josefin+Sans:wght@300;400;600&family=Spectral:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0a0e1a;--navy-mid:#111827;--navy-light:#1a2440;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#f0e8d5;--muted:#6b7a9c;--border:rgba(201,168,76,.25);--green:#6fcf97;--red:#e07070;--bch:#8dc351}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{min-height:100vh;background:var(--navy);color:var(--cream)}
+body{font-family:'Spectral',serif;padding:0 0 60px}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+.hdr{padding:32px 0 24px;border-bottom:1px solid var(--border);margin-bottom:28px;display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.hdr-left{display:flex;align-items:center;gap:16px}
+.hdr-hex{font-size:2.2rem;line-height:1}
+.hdr-title{font-family:'Playfair Display',serif;font-size:1.6rem;font-weight:900;color:var(--gold-light);letter-spacing:.04em;line-height:1}
+.hdr-sub{font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin-top:5px}
+.hdr-home{font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-decoration:none;transition:color .2s}
+.hdr-home:hover{color:var(--gold-light)}
+
+.section-label{font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin:6px 0 14px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.section{margin-bottom:36px}
+
+/* Treasury balance hero */
+.vault{background:linear-gradient(155deg,rgba(40,58,32,.55),rgba(17,24,39,.95));border:1px solid rgba(141,195,81,.35);border-radius:6px;padding:26px 24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px;position:relative;overflow:hidden}
+.vault::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--bch),transparent)}
+.vault-main{min-width:220px}
+.vault-usd{font-family:'Playfair Display',serif;font-size:2.4rem;font-weight:900;color:var(--cream);line-height:1.05}
+.vault-bch{font-family:'Josefin Sans',sans-serif;font-size:.9rem;color:var(--bch);letter-spacing:.05em;margin-top:6px}
+.vault-side{text-align:right;font-size:.72rem;color:var(--muted);line-height:1.7}
+.vault-side a{color:var(--muted);text-decoration:none;border-bottom:1px dotted var(--muted)}
+.vault-side a:hover{color:var(--gold-light);border-color:var(--gold-light)}
+.vault-rate{color:var(--gold-light);font-family:'Playfair Display',serif}
+.vault-note{font-size:.68rem;color:var(--muted);font-style:italic;margin-top:12px}
+.vault-warn{color:var(--red);font-style:italic}
+
+/* Stat grid (reused from budget page) */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat-card{background:linear-gradient(160deg,rgba(26,36,64,.88),rgba(17,24,39,.94));border:1px solid var(--border);border-radius:4px;padding:16px 15px;position:relative;overflow:hidden}
+.stat-card::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.6}
+.stat-card.accent{border-color:rgba(201,168,76,.5)}
+.stat-label{font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.stat-val{font-family:'Playfair Display',serif;font-size:1.35rem;color:var(--gold-light);font-weight:700}
+.stat-sub{font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+
+/* Trend chart */
+.chart-card{background:linear-gradient(160deg,rgba(26,36,64,.88),rgba(17,24,39,.94));border:1px solid var(--border);border-radius:4px;padding:20px 18px}
+.chart-legend{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:12px;font-size:.68rem;color:var(--muted)}
+.chart-legend span{display:inline-flex;align-items:center;gap:6px}
+.legend-dot{width:10px;height:10px;border-radius:2px;display:inline-block}
+#trend-svg{width:100%;height:auto;display:block}
+.trend-empty{color:var(--muted);font-style:italic;text-align:center;padding:30px}
+
+/* Breakdown columns */
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:600px){.cols{grid-template-columns:1fr}}
+.col-card{background:linear-gradient(160deg,rgba(26,36,64,.88),rgba(17,24,39,.94));border:1px solid var(--border);border-radius:4px;padding:22px 18px;position:relative;overflow:hidden}
+.col-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.col-title{font-family:'Playfair Display',serif;font-size:1rem;margin-bottom:14px}
+.col-title.green{color:var(--green)}
+.col-title.red{color:var(--red)}
+.row-item{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.03);font-size:.78rem;transition:background .15s}
+.row-item:hover{background:rgba(201,168,76,.04)}
+.row-rank{font-family:'Josefin Sans',sans-serif;font-size:.58rem;color:var(--muted);min-width:24px}
+.row-name{flex:1;color:var(--cream);margin:0 8px}
+.row-amount.green{color:var(--green);font-family:'Playfair Display',serif;font-weight:700}
+.row-amount.red{color:var(--red);font-family:'Playfair Display',serif;font-weight:700}
+.loading{text-align:center;padding:40px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div class="hdr-left">
+      <div class="hdr-hex">🏦</div>
+      <div>
+        <div class="hdr-title">Treasury</div>
+        <div class="hdr-sub">Ark Community · Reserves &amp; Monthly Budget</div>
+      </div>
+    </div>
+    <a href="/citizen-portal" class="hdr-home">← Citizen Portal</a>
+  </header>
+
+  <!-- ── Live treasury balances (three funds) ──────────────────────────── -->
+  <div class="section">
+    <div class="section-label">Community Reserves</div>
+    <div id="funds-wrap"><div class="vault-note">Checking balances…</div></div>
+    <div class="vault-note" id="funds-note"></div>
+  </div>
+
+  <!-- ── Monthly trend ─────────────────────────────────────────────────── -->
+  <div class="section">
+    <div class="section-label">Monthly Budget · Last 24 Months</div>
+    <div class="chart-card">
+      <div class="chart-legend">
+        <span><span class="legend-dot" style="background:var(--gold-light)"></span>Total spending (USD)</span>
+        <span><span class="legend-dot" style="background:var(--green)"></span>Per capita (USD)</span>
+      </div>
+      <div id="trend-wrap"><div class="loading" id="trend-loading">Loading history…</div></div>
+    </div>
+  </div>
+
+  <!-- ── Last month's budget ───────────────────────────────────────────── -->
+  <div class="section">
+    <div class="section-label">Last Month's Budget</div>
+    <div id="budget-loading" class="loading">Loading budget data…</div>
+    <div id="budget-content" style="display:none">
+      <div class="stats" id="stats-row" style="margin-bottom:20px"></div>
+      <div class="cols">
+        <div class="col-card">
+          <div class="col-title green">Top 50 Benefit Receivers</div>
+          <div id="receivers-list"></div>
+        </div>
+        <div class="col-card">
+          <div class="col-title red">Top 50 Taxpayers</div>
+          <div id="taxpayers-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var fmtUsd = function(n){ return '$' + Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); };
+var fmtUsd0 = function(n){ return '$' + Math.round(n).toLocaleString('en-US'); };
+
+/* ── Live treasury balances (three funds) ──────────────────────────────── */
+function fundLabel(s){ var d=document.createElement('div'); d.textContent=String(s||''); return d.innerHTML; }
+async function loadBalance() {
+  var wrap = document.getElementById('funds-wrap');
+  var note = document.getElementById('funds-note');
+  try {
+    var d = await fetch('/api/treasury/balance').then(function(r){ return r.json(); });
+    var funds = d.funds || [];
+    var html = '';
+    funds.forEach(function(f){
+      html += '<div class="vault" style="margin-bottom:14px">';
+      html += '<div class="vault-main">';
+      html += '<div style="font-family:\'Josefin Sans\',sans-serif;font-size:.55rem;letter-spacing:.18em;text-transform:uppercase;color:var(--bch);margin-bottom:8px">'+fundLabel(f.label)+'</div>';
+      if (!f.configured) {
+        var noneMsg = (f.key === 'public_projects')
+          ? 'No project wallets set yet — projects display here once they have a BCH address.'
+          : 'No wallet address set for this fund.';
+        html += '<div class="vault-usd" style="font-size:1.4rem;color:var(--muted)">Not yet configured</div>';
+        html += '<div class="vault-bch" style="color:var(--muted)">'+noneMsg+'</div>';
+        html += '</div><div class="vault-side"></div></div>';
+        return;
+      }
+      if (f.available) {
+        html += '<div class="vault-usd">'+fmtUsd(f.balanceUsd)+'</div>';
+        html += '<div class="vault-bch">'+f.balanceBch.toLocaleString('en-US',{maximumFractionDigits:8})+' BCH</div>';
+      } else {
+        html += '<div class="vault-usd" style="font-size:1.4rem">Unavailable</div>';
+        html += '<div class="vault-bch"><span class="vault-warn">Explorer unreachable — try again shortly.</span></div>';
+      }
+      html += '</div>';
+      if (f.key === 'public_projects') {
+        // Summed across each project's own wallet — no single address to link.
+        var wc = f.walletCount||0;
+        html += '<div class="vault-side">Sum of '+wc+' project wallet'+(wc===1?'':'s')+
+          (f.available && f.walletsFetched<wc ? '<br><span class="vault-warn">'+(wc-f.walletsFetched)+' unreachable</span>' : '')+'</div>';
+      } else {
+        html += '<div class="vault-side">Bitcoin Cash wallet<br>'+
+          '<a href="https://blockchair.com/bitcoin-cash/address/'+encodeURIComponent(String(f.address).replace('bitcoincash:',''))+'" target="_blank" rel="noopener">View on explorer ↗</a></div>';
+      }
+      html += '</div>';
+    });
+    // Combined total across configured+available funds
+    var anyAvail = funds.some(function(f){ return f.available; });
+    if (anyAvail) {
+      html += '<div class="vault" style="border-color:rgba(201,168,76,.5);background:linear-gradient(155deg,rgba(201,168,76,.12),rgba(17,24,39,.95))">';
+      html += '<div class="vault-main"><div style="font-family:\'Josefin Sans\',sans-serif;font-size:.55rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-light);margin-bottom:8px">Total Reserves</div>';
+      html += '<div class="vault-usd">'+fmtUsd(d.totalUsd)+'</div>';
+      html += '<div class="vault-bch" style="color:var(--gold-light)">'+d.totalBch.toLocaleString('en-US',{maximumFractionDigits:8})+' BCH</div></div>';
+      html += '<div class="vault-side">1 BCH = <span class="vault-rate">'+fmtUsd(d.bchRate)+'</span></div></div>';
+    }
+    wrap.innerHTML = html;
+    note.textContent = 'On-chain balances, refreshed periodically. Live BCH/USD rate from CoinGecko.';
+  } catch(e) {
+    wrap.innerHTML = '<div class="vault-note"><span class="vault-warn">Could not load treasury balances.</span></div>';
+  }
+}
+
+/* ── Monthly trend (inline SVG, no external chart lib) ──────────────────── */
+async function loadTrend() {
+  try {
+    var d = await fetch('/api/budget-history').then(function(r){ return r.json(); });
+    var rows = (d.history || []).slice().reverse(); // oldest → newest for a left-to-right timeline
+    var wrap = document.getElementById('trend-wrap');
+    if (!rows.length) { wrap.innerHTML = '<div class="trend-empty">No budget history recorded yet.</div>'; return; }
+    wrap.innerHTML = renderTrend(rows);
+  } catch(e) {
+    document.getElementById('trend-wrap').innerHTML = '<div class="trend-empty">Failed to load history.</div>';
+  }
+}
+
+function renderTrend(rows) {
+  var W = 900, H = 300, padL = 60, padR = 20, padT = 16, padB = 46;
+  var iw = W - padL - padR, ih = H - padT - padB;
+  var totals = rows.map(function(r){ return r.total_usd || 0; });
+  var pcs    = rows.map(function(r){ return r.per_capita || 0; });
+  var maxTot = Math.max.apply(null, totals.concat([1]));
+  var maxPc  = Math.max.apply(null, pcs.concat([1]));
+  var n = rows.length;
+  var x = function(i){ return padL + (n === 1 ? iw/2 : iw * i/(n-1)); };
+  var yT = function(v){ return padT + ih - ih*(v/maxTot); };
+  var yP = function(v){ return padT + ih - ih*(v/maxPc); };
+
+  var svg = '<svg id="trend-svg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">';
+  // horizontal gridlines + left axis labels (total USD)
+  for (var g=0; g<=4; g++){
+    var gy = padT + ih*g/4;
+    var gv = maxTot*(1 - g/4);
+    svg += '<line x1="'+padL+'" y1="'+gy+'" x2="'+(W-padR)+'" y2="'+gy+'" stroke="rgba(201,168,76,.10)" stroke-width="1"/>';
+    svg += '<text x="'+(padL-8)+'" y="'+(gy+4)+'" text-anchor="end" font-family="Josefin Sans,sans-serif" font-size="10" fill="#6b7a9c">'+fmtUsd0(gv)+'</text>';
+  }
+  // total spending — gold area + line
+  var lineT = '', area = '';
+  rows.forEach(function(r,i){ var px=x(i), py=yT(totals[i]); lineT += (i?' L':'M')+px+' '+py; });
+  area = 'M'+x(0)+' '+(padT+ih)+' L'+lineT.slice(1)+' L'+x(n-1)+' '+(padT+ih)+' Z';
+  svg += '<path d="'+area+'" fill="rgba(201,168,76,.10)"/>';
+  svg += '<path d="'+lineT+'" fill="none" stroke="#e2c87a" stroke-width="2.5"/>';
+  // per capita — green line
+  var lineP = '';
+  rows.forEach(function(r,i){ lineP += (i?' L':'M')+x(i)+' '+yP(pcs[i]); });
+  svg += '<path d="'+lineP+'" fill="none" stroke="#6fcf97" stroke-width="2" stroke-dasharray="1 0"/>';
+  // points
+  rows.forEach(function(r,i){
+    svg += '<circle cx="'+x(i)+'" cy="'+yT(totals[i])+'" r="2.5" fill="#e2c87a"><title>'+esc(r.label)+': '+fmtUsd(totals[i])+' total</title></circle>';
+    svg += '<circle cx="'+x(i)+'" cy="'+yP(pcs[i])+'" r="2.5" fill="#6fcf97"><title>'+esc(r.label)+': '+fmtUsd(pcs[i])+' per capita</title></circle>';
+  });
+  // x labels — thin them out so they don't collide
+  var step = Math.ceil(n/8);
+  rows.forEach(function(r,i){
+    if (i % step !== 0 && i !== n-1) return;
+    svg += '<text x="'+x(i)+'" y="'+(H-padB+18)+'" text-anchor="middle" font-family="Josefin Sans,sans-serif" font-size="9" fill="#6b7a9c" transform="rotate(0 '+x(i)+' '+(H-padB+18)+')">'+esc(r.label||'')+'</text>';
+  });
+  svg += '</svg>';
+  return svg;
+}
+
+/* ── Last month's budget ───────────────────────────────────────────────── */
+async function loadBudget() {
+  try {
+    var d = await fetch('/api/last-month-budget').then(function(r){ return r.json(); });
+    document.getElementById('budget-loading').style.display = 'none';
+    document.getElementById('budget-content').style.display = '';
+    document.getElementById('stats-row').innerHTML =
+      card('Active UBI Recipients', (d.ubiCount||0)+' residents', fmtUsd(d.ubiTotal)+'/mo') +
+      card('Charity Market', fmtUsd(d.charityTotal), 'monthly budget') +
+      card('Gov Employee Salaries', fmtUsd(d.salaryTotal), (d.salaryCount||0)+' employees') +
+      card('Large Public Projects', fmtUsd(d.projectTotal), 'this month') +
+      card('Grand Total', fmtUsd(d.grandTotal), 'all spending', true) +
+      card('Per Capita', fmtUsd(d.grandPerCapita), 'per '+(d.activeCount||0)+' residents') +
+      card('Budget Multiplier', (d.multiplier||0).toFixed(2)+'%', '');
+    document.getElementById('receivers-list').innerHTML = (d.receivers||[]).map(function(r,i){
+      return '<div class="row-item"><span class="row-rank">#'+(i+1)+'</span><span class="row-name">Res#'+r.resId+' '+esc(r.name)+'</span><span class="row-amount green">+'+fmtUsd(r.amount)+'</span></div>';
+    }).join('') || emptyRow('No benefit receivers this month.');
+    document.getElementById('taxpayers-list').innerHTML = (d.taxpayers||[]).map(function(r,i){
+      return '<div class="row-item"><span class="row-rank">#'+(i+1)+'</span><span class="row-name">Res#'+r.resId+' '+esc(r.name)+'</span><span class="row-amount red">-'+fmtUsd(r.amount)+'</span></div>';
+    }).join('') || emptyRow('No taxpayers this month.');
+  } catch(e) {
+    document.getElementById('budget-loading').textContent = 'Failed to load budget data.';
+  }
+}
+
+function card(label, val, sub, accent) {
+  return '<div class="stat-card'+(accent?' accent':'')+'"><div class="stat-label">'+label+'</div>'+
+         '<div class="stat-val">'+val+'</div>'+(sub?'<div class="stat-sub">'+sub+'</div>':'')+'</div>';
+}
+function emptyRow(msg){ return '<div style="color:var(--muted);text-align:center;padding:16px;font-style:italic">'+msg+'</div>'; }
+function esc(s){ if(!s) return ''; var d=document.createElement('div'); d.textContent=String(s); return d.innerHTML; }
+
+loadBalance();
+loadTrend();
+loadBudget();
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){ fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){}); }, 30000);
+</script>
+</body>
+</html>

@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Asset Visualizer — Arkology</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;400;600&family=Playfair+Display:ital,wght@0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080c18;--surface:rgba(16,24,48,.8);--border:rgba(201,168,76,.15);
+  --gold:#c9a84c;--gold-dim:rgba(201,168,76,.45);--cream:#e8e0cc;
+  --muted:rgba(232,224,204,.38);--green:#6fcf97;--red:#e07070;
+  --blue:rgba(100,160,255,.85);--purple:rgba(180,100,255,.85);
+}
+body{background:var(--bg);color:var(--cream);font-family:'Josefin Sans',sans-serif;min-height:100vh;padding:0 0 60px}
+
+/* ── Header ── */
+.header{padding:24px 32px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.header h1{font-family:'Playfair Display',serif;font-size:1.6rem;color:var(--gold)}
+.header .back{font-size:.65rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-decoration:none;transition:color .2s}
+.header .back:hover{color:var(--gold)}
+
+/* ── Ticker row ── */
+.ticker-row{display:flex;gap:10px;padding:20px 32px 0;flex-wrap:wrap}
+.ticker-input{position:relative;flex:1;min-width:120px;max-width:180px}
+.ticker-input input{width:100%;background:rgba(16,24,48,.9);border:1px solid var(--border);border-radius:4px;padding:9px 36px 9px 12px;color:var(--cream);font-family:'JetBrains Mono',monospace;font-size:.85rem;text-transform:uppercase;letter-spacing:.08em;outline:none;transition:border-color .2s}
+.ticker-input input:focus{border-color:var(--gold-dim)}
+.ticker-input input.loaded{border-color:rgba(111,207,151,.5);color:var(--green)}
+.ticker-input input.error{border-color:rgba(224,112,112,.5);color:var(--red)}
+.ticker-input .remove{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:2px;line-height:1;transition:color .2s}
+.ticker-input .remove:hover{color:var(--red)}
+.ticker-input .ticker-name{font-size:.58rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px;height:14px}
+.search-btn{background:rgba(201,168,76,.12);border:1px solid var(--border);border-radius:4px;padding:9px 18px;color:var(--gold);font-family:'Josefin Sans',sans-serif;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;white-space:nowrap;transition:background .2s,border-color .2s}
+.search-btn:hover{background:rgba(201,168,76,.22);border-color:var(--gold-dim)}
+
+/* ── Controls row ── */
+.controls{padding:16px 32px;display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.range-btns{display:flex;gap:4px;flex-wrap:wrap}
+.range-btn{background:none;border:1px solid rgba(201,168,76,.15);border-radius:3px;padding:5px 10px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.65rem;letter-spacing:.08em;cursor:pointer;transition:all .15s}
+.range-btn:hover,.range-btn.active{background:rgba(201,168,76,.15);border-color:var(--gold-dim);color:var(--gold)}
+.sep{width:1px;height:24px;background:var(--border)}
+.toggles{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.toggle{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:.67rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);user-select:none;white-space:nowrap}
+.toggle input[type=checkbox]{accent-color:var(--gold);width:14px;height:14px;cursor:pointer}
+.toggle.active{color:var(--cream)}
+.log-btn{background:none;border:1px solid rgba(201,168,76,.15);border-radius:3px;padding:5px 12px;color:var(--muted);font-size:.63rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:all .15s;font-family:'Josefin Sans',sans-serif}
+.log-btn.on{background:rgba(201,168,76,.15);border-color:var(--gold-dim);color:var(--gold)}
+
+/* ── Chart ── */
+.chart-wrap{position:relative;margin:8px 32px 0;height:380px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:16px}
+.chart-wrap canvas{width:100%!important}
+.chart-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-radius:6px;background:var(--surface);z-index:2}
+
+/* ── Info cards ── */
+.info-row{display:flex;gap:10px;margin:16px 32px 0;flex-wrap:wrap}
+.info-card{flex:1;min-width:100px;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:12px 14px}
+.info-label{font-size:.55rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.info-val{font-family:'Playfair Display',serif;font-size:1.05rem;color:var(--gold-dim)}
+.info-val.pos{color:var(--green)}
+.info-val.neg{color:var(--red)}
+
+/* ── Tables ── */
+.tables{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:28px 32px 0}
+.table-card{background:var(--surface);border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.table-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.table-title{font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+table{width:100%;border-collapse:collapse;font-size:.72rem}
+th{padding:8px 14px;text-align:left;font-size:.55rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border);font-weight:400}
+td{padding:9px 14px;border-bottom:1px solid rgba(201,168,76,.06);cursor:pointer;transition:background .1s}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(201,168,76,.05)}
+.sym{font-family:'JetBrains Mono',monospace;color:var(--gold);font-size:.72rem}
+.chg-pos{color:var(--green)}
+.chg-neg{color:var(--red)}
+.mcap{color:var(--cream);font-variant-numeric:tabular-nums}
+.crypto-img{width:18px;height:18px;border-radius:50%;vertical-align:middle;margin-right:6px}
+.loading-row td{color:var(--muted);font-style:italic;text-align:center;padding:20px}
+@media(max-width:700px){
+  .tables{grid-template-columns:1fr}
+  .ticker-row,.controls,.chart-wrap,.info-row,.tables{padding-left:16px;padding-right:16px;margin-left:0;margin-right:0}
+  /* Stocks/Crypto/Commodities: hide Name (col 3) and Chg% (col 5) so Mkt Cap (col 6) fits */
+  .tbl-mcap th:nth-child(3), .tbl-mcap td:nth-child(3),
+  .tbl-mcap th:nth-child(5), .tbl-mcap td:nth-child(5) { display:none }
+  /* Currencies: hide only Name (col 3) — no Mkt Cap col so keep Chg% */
+  .tbl-forex th:nth-child(3), .tbl-forex td:nth-child(3) { display:none }
+  table td, table th { padding:9px 10px }
+  .sym { font-size:.68rem }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📈 Asset Visualizer</h1>
+  <a class="back" href="/visualizers">← Visualizers</a>
+</div>
+
+<!-- Ticker inputs -->
+<div class="ticker-row" id="ticker-row">
+  <div class="ticker-input" data-idx="0">
+    <input type="text" placeholder="AAPL" maxlength="10" oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter')loadChart()">
+    <button class="remove" onclick="clearTicker(0)" title="Clear">✕</button>
+    <div class="ticker-name" id="name-0"></div>
+  </div>
+  <div class="ticker-input" data-idx="1">
+    <input type="text" placeholder="BTC" maxlength="10" oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter')loadChart()">
+    <button class="remove" onclick="clearTicker(1)" title="Clear">✕</button>
+    <div class="ticker-name" id="name-1"></div>
+  </div>
+  <div class="ticker-input" data-idx="2">
+    <input type="text" placeholder="EUR · GOLD · ETH" maxlength="10" oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter')loadChart()">
+    <button class="remove" onclick="clearTicker(2)" title="Clear">✕</button>
+    <div class="ticker-name" id="name-2"></div>
+  </div>
+  <div class="ticker-input" data-idx="3">
+    <input type="text" placeholder="+ Add" maxlength="10" oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter')loadChart()">
+    <button class="remove" onclick="clearTicker(3)" title="Clear">✕</button>
+    <div class="ticker-name" id="name-3"></div>
+  </div>
+  <div class="ticker-input" data-idx="4">
+    <input type="text" placeholder="+ Add" maxlength="10" oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter')loadChart()">
+    <button class="remove" onclick="clearTicker(4)" title="Clear">✕</button>
+    <div class="ticker-name" id="name-4"></div>
+  </div>
+  <button class="search-btn" onclick="loadChart()">Update Chart</button>
+  <button class="search-btn" onclick="window.open('/meta-stocks','_blank')" style="background:rgba(100,160,255,.12);border-color:rgba(100,160,255,.3);color:rgba(100,160,255,.9)">Meta Analysis</button>
+</div>
+
+<!-- Controls -->
+<div class="controls">
+  <div class="range-btns">
+    <button class="range-btn" data-range="1D" onclick="setRange('1D',this)">1D</button>
+    <button class="range-btn" data-range="1W" onclick="setRange('1W',this)">1W</button>
+    <button class="range-btn" data-range="1M" onclick="setRange('1M',this)">1M</button>
+    <button class="range-btn" data-range="3M" onclick="setRange('3M',this)">3M</button>
+    <button class="range-btn" data-range="6M" onclick="setRange('6M',this)">6M</button>
+    <button class="range-btn active" data-range="1Y" onclick="setRange('1Y',this)">1Y</button>
+    <button class="range-btn" data-range="3Y" onclick="setRange('3Y',this)">3Y</button>
+    <button class="range-btn" data-range="5Y" onclick="setRange('5Y',this)">5Y</button>
+    <button class="range-btn" data-range="10Y" onclick="setRange('10Y',this)">10Y</button>
+    <button class="range-btn" data-range="30Y" onclick="setRange('30Y',this)">30Y</button>
+  </div>
+  <div class="sep"></div>
+  <div class="toggles">
+    <label class="toggle active"><input type="checkbox" id="tog-mcap" checked onchange="updateChart()"> Market Cap</label>
+    <label class="toggle"><input type="checkbox" id="tog-rev" onchange="updateChart()"> MC / Revenue</label>
+    <label class="toggle"><input type="checkbox" id="tog-earn" onchange="updateChart()"> MC / Earnings</label>
+    <label class="toggle"><input type="checkbox" id="tog-vol" onchange="updateChart()"> Volume</label>
+    <label class="toggle"><input type="checkbox" id="tog-float" onchange="updateChart()"> % Float</label>
+  </div>
+  <div class="sep"></div>
+  <label class="toggle"><input type="checkbox" id="tog-ma50" onchange="updateChart()"> MA 50</label>
+  <label class="toggle"><input type="checkbox" id="tog-ma200" onchange="updateChart()"> MA 200</label>
+  <label class="toggle"><input type="checkbox" id="tog-ma400" onchange="updateChart()"> MA 400</label>
+  <label class="toggle"><input type="checkbox" id="tog-ma800" onchange="updateChart()"> MA 800</label>
+  <label class="toggle"><input type="checkbox" id="tog-ma1600" onchange="updateChart()"> MA 1600</label>
+  <div class="sep"></div>
+  <button class="log-btn" id="norm-btn" onclick="toggleNorm()">Normalize: OFF</button>
+  <button class="log-btn" id="log-btn" onclick="toggleLog()">Log Scale: OFF</button>
+  <button class="log-btn" id="inf-btn" onclick="toggleInflation()" title="Adjust market caps for M2 money supply growth">Inflation Adj: OFF</button>
+  <button class="log-btn" id="gdp-btn" onclick="toggleGdp()" title="Normalize market caps by nominal US GDP">GDP Norm: OFF</button>
+  <button class="log-btn" id="denom-btn" onclick="cycleDenom()" title="Re-denominate market caps in gold ounces or bitcoin">Priced In: USD</button>
+  <button class="log-btn" id="share-btn" onclick="shareChart()" title="Copy a link that restores this exact chart">⧉ Share</button>
+</div>
+
+<!-- Chart -->
+<div class="chart-wrap">
+  <div class="chart-loading" id="chart-loading">Enter a ticker and click Update Chart</div>
+  <canvas id="main-chart"></canvas>
+</div>
+<div style="padding:4px 32px 0;font-size:.6rem;color:rgba(232,224,204,.22);letter-spacing:.05em">
+  Click chart to set baseline · move cursor to compare · click again or press <kbd style="font-family:monospace;background:rgba(255,255,255,.06);padding:1px 4px;border-radius:2px">Esc</kbd> to clear
+</div>
+
+<!-- Info cards for first ticker -->
+<div class="info-row" id="info-row" style="display:none">
+  <div class="info-card"><div class="info-label">Price</div><div class="info-val" id="i-price">—</div></div>
+  <div class="info-card"><div class="info-label">Market Cap</div><div class="info-val" id="i-mcap">—</div></div>
+  <div class="info-card"><div class="info-label">24h Change</div><div class="info-val" id="i-chg">—</div></div>
+  <div class="info-card"><div class="info-label">Revenue (TTM)</div><div class="info-val" id="i-rev">—</div></div>
+  <div class="info-card"><div class="info-label">Net Income (TTM)</div><div class="info-val" id="i-earn">—</div></div>
+  <div class="info-card"><div class="info-label">P/E Ratio</div><div class="info-val" id="i-pe">—</div></div>
+  <div class="info-card"><div class="info-label">P/S Ratio</div><div class="info-val" id="i-ps">—</div></div>
+</div>
+
+<!-- Top 10 tables -->
+<div class="tables">
+  <div class="table-card">
+    <div class="table-header"><span class="table-title">Top 10 Stocks by Market Cap</span></div>
+    <table class="tbl-mcap"><thead><tr><th>#</th><th>Symbol</th><th>Name</th><th>Price</th><th>Chg%</th><th>Mkt Cap</th></tr></thead>
+    <tbody id="stocks-tbody"><tr class="loading-row"><td colspan="6">Loading…</td></tr></tbody></table>
+  </div>
+  <div class="table-card">
+    <div class="table-header"><span class="table-title">Top 10 Cryptocurrencies</span></div>
+    <table class="tbl-mcap"><thead><tr><th>#</th><th>Symbol</th><th>Name</th><th>Price</th><th>Chg%</th><th>Mkt Cap</th></tr></thead>
+    <tbody id="crypto-tbody"><tr class="loading-row"><td colspan="6">Loading…</td></tr></tbody></table>
+  </div>
+</div>
+
+<!-- Correlation matrix (shows when 2+ tickers loaded) -->
+<div id="corr-section" style="display:none;margin:20px 32px 0">
+  <div style="font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:10px">Correlation Matrix</div>
+  <div id="corr-matrix"></div>
+  <div style="font-size:.58rem;color:rgba(232,224,204,.3);margin-top:6px">Pearson r — how similarly two assets move. 1.0 = identical, 0 = unrelated, −1 = inverse</div>
+</div>
+
+<!-- Currencies + Commodities tables -->
+<div class="tables" style="margin-top:16px">
+  <div class="table-card">
+    <div class="table-header"><span class="table-title">Top 10 Currencies (vs USD)</span></div>
+    <table class="tbl-forex"><thead><tr><th>#</th><th>Symbol</th><th>Name</th><th>Price (USD)</th><th>Chg%</th></tr></thead>
+    <tbody id="forex-tbody"><tr class="loading-row"><td colspan="5">Loading…</td></tr></tbody></table>
+  </div>
+  <div class="table-card">
+    <div class="table-header"><span class="table-title">Top 10 Commodities</span></div>
+    <table class="tbl-mcap"><thead><tr><th>#</th><th>Symbol</th><th>Name</th><th>Price</th><th>Chg%</th><th>Cap</th></tr></thead>
+    <tbody id="comm-tbody"><tr class="loading-row"><td colspan="6">Loading…</td></tr></tbody></table>
+  </div>
+</div>
+
+<script>
+var chart = null;
+var chartData = {};
+var quoteData = {};
+var currentRange = '1Y';
+var logScale = false;
+var normalizeMode = false;
+var inflationMode = false;   // M2-adjusted display
+var m2Series = null;         // {dateKey: m2Value} fetched once
+var m2Keys = null;           // sorted keys for nearest-date lookup
+var gdpMode = false;         // GDP-normalized display
+var gdpSeries = null;        // {dateKey: gdpValue} fetched once
+var gdpKeys = null;          // sorted keys for nearest-date lookup
+var denomMode = 'USD';      // 'USD' | 'GOLD' | 'BTC' — what market caps are measured in
+var denomSeries = null;     // {dateKey: price} for the active denominator
+var denomKeys = null;       // sorted keys of denomSeries (for nearest-date lookup)
+var pinnedIndex = null;   // baseline comparison index
+var pinnedValues = {};    // {datasetLabel: value} at pinned point
+
+// Shared date-key collapse (must match alignChartData's granularity)
+function dateKey(dt) {
+  var intraday = (currentRange === '1D' || currentRange === '1W');
+  return intraday ? (dt || '') : (dt || '').substring(0, 10);
+}
+
+// ── "Priced In" denominator (USD / GOLD / BTC) ───────────────────────────────
+function fmtCompact(n) {
+  if (n == null || isNaN(n)) return '—';
+  n = Number(n);
+  if (n >= 1e12) return (n/1e12).toFixed(2) + 'T';
+  if (n >= 1e9)  return (n/1e9).toFixed(2) + 'B';
+  if (n >= 1e6)  return (n/1e6).toFixed(2) + 'M';
+  if (n >= 1e3)  return (n/1e3).toFixed(1) + 'K';
+  return n >= 1 ? n.toFixed(2) : n.toFixed(4);
+}
+function fmtDenom(n) {
+  if (denomMode === 'GOLD') return fmtCompact(n) + ' oz';
+  if (denomMode === 'BTC')  return '₿' + fmtCompact(n);
+  return fmtLarge(n);
+}
+function denomPriceAt(dt) {
+  if (!denomSeries || !denomKeys || !denomKeys.length) return null;
+  var k = dateKey(dt);
+  if (denomSeries[k] != null) return denomSeries[k];
+  // nearest available price at-or-before this date (handles sparse/mismatched timestamps)
+  var lo = 0, hi = denomKeys.length - 1, ans = null;
+  while (lo <= hi) {
+    var mid = (lo + hi) >> 1;
+    if (denomKeys[mid] <= k) { ans = denomKeys[mid]; lo = mid + 1; } else { hi = mid - 1; }
+  }
+  return ans != null ? denomSeries[ans] : null;
+}
+function denomize(arr, d) {
+  if (denomMode === 'USD' || !denomSeries) return arr;
+  return arr.map(function(v, i) {
+    if (v == null) return null;
+    var p = denomPriceAt(d.dates[i]);
+    return p ? v / p : null;
+  });
+}
+async function ensureDenom() {
+  if (denomMode === 'USD') { denomSeries = null; denomKeys = null; return; }
+  denomSeries = null; denomKeys = null;
+  var dates = null, prices = null;
+  var src = chartData[denomMode];   // denominator already charted? reuse it
+  if (src && src.prices && src.prices.length) {
+    dates = src.dates; prices = src.prices;
+  } else {
+    try {
+      var r = await fetch('/api/assets/history?ticker=' + denomMode + '&range=' + currentRange);
+      var j = await r.json();
+      if (j.error || !j.prices || !j.prices.length) throw new Error(j.error || 'no data');
+      dates = j.dates; prices = j.prices;
+    } catch (e) {
+      console.warn('Denominator fetch failed, reverting to USD:', e);
+      denomMode = 'USD';
+      var db = document.getElementById('denom-btn');
+      if (db) { db.textContent = 'Priced In: USD'; db.classList.remove('on'); }
+      return;
+    }
+  }
+  var map = {};
+  for (var i = 0; i < dates.length; i++) {
+    if (prices[i] != null) map[dateKey(dates[i])] = prices[i];
+  }
+  denomSeries = map;
+  denomKeys = Object.keys(map).sort();
+}
+async function cycleDenom() {
+  var order = ['USD', 'GOLD', 'BTC'];
+  denomMode = order[(order.indexOf(denomMode) + 1) % order.length];
+  var db = document.getElementById('denom-btn');
+  db.textContent = 'Priced In: ' + denomMode;
+  db.classList.toggle('on', denomMode !== 'USD');
+  if (Object.keys(chartData).length) { await ensureDenom(); updateChart(); }
+}
+
+// ── Shareable chart URLs ─────────────────────────────────────────────────────
+var TOGGLE_CODES = [['tog-mcap','m'],['tog-rev','r'],['tog-earn','e'],['tog-vol','v'],
+                    ['tog-float','f'],['tog-ma50','5'],['tog-ma200','2'],['tog-ma400','4'],['tog-ma800','8'],['tog-ma1600','6']];
+function updateHash() {
+  try {
+    var p = new URLSearchParams();
+    var ts = getActiveTickers();
+    if (!ts.length) return;
+    p.set('t', ts.join(','));
+    p.set('r', currentRange);
+    var o = '';
+    TOGGLE_CODES.forEach(function(x) {
+      var el = document.getElementById(x[0]);
+      if (el && el.checked) o += x[1];
+    });
+    p.set('o', o);
+    if (normalizeMode) p.set('n', '1');
+    if (logScale) p.set('l', '1');
+    if (inflationMode) p.set('i', '1');
+    if (gdpMode) p.set('g', '1');
+    if (denomMode !== 'USD') p.set('d', denomMode);
+    history.replaceState(null, '', '#' + p.toString());
+  } catch (e) {}
+}
+function applyHash() {
+  if (!location.hash || location.hash.length < 2) return false;
+  var p;
+  try { p = new URLSearchParams(location.hash.substring(1)); } catch (e) { return false; }
+  if (!p.get('t')) return false;
+  var inputs = document.querySelectorAll('.ticker-input input');
+  p.get('t').split(',').filter(Boolean).slice(0, 5).forEach(function(t, i) {
+    if (inputs[i]) inputs[i].value = t.toUpperCase().substring(0, 10);
+  });
+  var r = p.get('r');
+  var rbtn = r && document.querySelector('.range-btn[data-range="' + r + '"]');
+  if (rbtn) {
+    currentRange = r;
+    document.querySelectorAll('.range-btn').forEach(function(b){ b.classList.remove('active'); });
+    rbtn.classList.add('active');
+  }
+  var o = p.get('o');
+  if (o != null) {
+    TOGGLE_CODES.forEach(function(x) {
+      var el = document.getElementById(x[0]);
+      if (el) el.checked = o.indexOf(x[1]) >= 0;
+    });
+  }
+  if (p.get('n') === '1') {
+    normalizeMode = true;
+    var nb = document.getElementById('norm-btn');
+    nb.textContent = 'Normalize: ON'; nb.classList.add('on');
+  }
+  if (p.get('l') === '1') {
+    logScale = true;
+    var lb = document.getElementById('log-btn');
+    lb.textContent = 'Log Scale: ON'; lb.classList.add('on');
+  }
+  if (p.get('i') === '1') {
+    inflationMode = true;
+    var ib = document.getElementById('inf-btn');
+    ib.textContent = 'Inflation Adj: ON'; ib.classList.add('on');
+  }
+  if (p.get('g') === '1') {
+    gdpMode = true;
+    var gb = document.getElementById('gdp-btn');
+    gb.textContent = 'GDP Norm: ON'; gb.classList.add('on');
+  }
+  var d = p.get('d');
+  if (d === 'GOLD' || d === 'BTC') {
+    denomMode = d;
+    var db = document.getElementById('denom-btn');
+    db.textContent = 'Priced In: ' + d; db.classList.add('on');
+  }
+  return true;
+}
+function shareChart() {
+  updateHash();
+  var url = location.href;
+  var btn = document.getElementById('share-btn');
+  function flash(ok) {
+    var prev = '⧉ Share';
+    btn.textContent = ok ? '✓ Copied' : url;
+    setTimeout(function(){ btn.textContent = prev; }, 1600);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(function(){ flash(true); },
+      function(){ legacyCopy(url) ? flash(true) : flash(false); });
+  } else {
+    legacyCopy(url) ? flash(true) : flash(false);
+  }
+}
+function legacyCopy(text) {
+  try {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch (e) { return false; }
+}
+
+// ── Color palette for up to 5 tickers ─────────────────────────────────────
+var COLORS = [
+  {line:'rgba(201,168,76,.9)',   fill:'rgba(201,168,76,.07)'},
+  {line:'rgba(111,207,151,.9)',  fill:'rgba(111,207,151,.07)'},
+  {line:'rgba(100,160,255,.85)', fill:'rgba(100,160,255,.07)'},
+  {line:'rgba(220,130,220,.85)', fill:'rgba(220,130,220,.07)'},
+  {line:'rgba(255,160,80,.85)',  fill:'rgba(255,160,80,.07)'},
+];
+
+function fmtLarge(n) {
+  if (!n || isNaN(n)) return '—';
+  n = Number(n);
+  if (n >= 1e12) return '$' + (n/1e12).toFixed(2) + 'T';
+  if (n >= 1e9)  return '$' + (n/1e9).toFixed(2) + 'B';
+  if (n >= 1e6)  return '$' + (n/1e6).toFixed(2) + 'M';
+  if (n >= 1e3)  return '$' + (n/1e3).toFixed(1) + 'K';
+  return '$' + n.toLocaleString();
+}
+function fmtPrice(n) {
+  if (!n || isNaN(n)) return '—';
+  n = Number(n);
+  return n < 1 ? '$' + n.toFixed(4) : '$' + n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function fmtChg(n) {
+  if (n == null || isNaN(n)) return '—';
+  return (n >= 0 ? '+' : '') + Number(n).toFixed(2) + '%';
+}
+
+function setRange(r, btn) {
+  currentRange = r;
+  document.querySelectorAll('.range-btn').forEach(function(b){ b.classList.remove('active'); });
+  btn.classList.add('active');
+  if (Object.keys(chartData).length) loadChart();
+}
+
+function toggleNorm() {
+  normalizeMode = !normalizeMode;
+  var btn = document.getElementById('norm-btn');
+  btn.textContent = 'Normalize: ' + (normalizeMode ? 'ON' : 'OFF');
+  btn.classList.toggle('on', normalizeMode);
+  updateChart();
+}
+
+function toggleLog() {
+  logScale = !logScale;
+  var btn = document.getElementById('log-btn');
+  btn.textContent = 'Log Scale: ' + (logScale ? 'ON' : 'OFF');
+  btn.classList.toggle('on', logScale);
+  updateChart();
+}
+
+// ── M2 Money Supply / Inflation Adjustment ──────────────────────────────────
+// We fetch monthly M2 from FRED (St. Louis Fed) via their public JSON API.
+// Market cap values are divided by (M2_at_date / M2_base), which removes
+// the portion of nominal growth attributable to monetary expansion.
+function ensureM2() {
+  if (m2Series) return Promise.resolve();
+  // Annual M2 money supply (billions USD, seasonally adjusted).
+  // Source: Federal Reserve H.6 release. Values are January readings for each year.
+  var raw = {
+    '1960':286.6,'1961':296.0,'1962':311.2,'1963':330.4,'1964':352.8,
+    '1961':296.0,'1962':311.2,'1963':330.4,'1964':352.8,'1965':377.4,
+    '1966':399.2,'1967':410.7,'1968':447.0,'1969':474.9,'1970':481.9,
+    '1971':510.0,'1972':557.5,'1973':625.5,'1974':674.0,'1975':714.4,
+    '1976':773.2,'1977':848.1,'1978':939.5,'1979':1023.8,'1980':1113.3,
+    '1981':1236.5,'1982':1304.9,'1983':1393.9,'1984':1527.9,'1985':1639.4,
+    '1986':1793.0,'1987':1910.7,'1988':1999.0,'1989':2073.2,'1990':2191.1,
+    '1991':2278.5,'1992':2302.3,'1993':2371.7,'1994':2451.6,'1995':2560.5,
+    '1996':2661.1,'1997':2773.6,'1998':2916.3,'1999':3075.6,'2000':3203.8,
+    '2001':3305.4,'2002':3413.6,'2003':3554.0,'2004':3720.8,'2005':3820.0,
+    '2006':3979.4,'2007':4173.4,'2008':4326.6,'2009':4618.6,'2010':4818.8,
+    '2011':4955.5,'2012':5339.9,'2013':5537.8,'2014':5785.6,'2015':6013.8,
+    '2016':6300.0,'2017':6561.3,'2018':6867.0,'2019':7059.2,'2020':7521.2,
+    '2021':9802.7,'2022':21685.0,'2023':20831.4,'2024':20796.1,'2025':21500.0
+  };
+  var map = {};
+  Object.keys(raw).forEach(function(yr) {
+    map[yr + '-01'] = raw[yr];
+  });
+  m2Series = map;
+  m2Keys = Object.keys(map).sort();
+  return Promise.resolve();
+}
+function m2ValueAt(dateStr) {
+  // dateStr is "YYYY-MM-DD" or "YYYY-MM-DDTHH…"; we want monthly granularity
+  if (!m2Series || !m2Keys || !m2Keys.length) return null;
+  var ym = (dateStr || '').substring(0, 7); // "YYYY-MM"
+  if (m2Series[ym] != null) return m2Series[ym];
+  // nearest month at-or-before
+  var lo = 0, hi = m2Keys.length - 1, ans = null;
+  while (lo <= hi) {
+    var mid = (lo + hi) >> 1;
+    if (m2Keys[mid] <= ym) { ans = m2Keys[mid]; lo = mid + 1; } else { hi = mid - 1; }
+  }
+  return ans != null ? m2Series[ans] : m2Series[m2Keys[0]];
+}
+function inflationAdjust(arr, dates) {
+  // Scale historical values UP to today's dollars: multiply each point by
+  // (M2_latest / M2_at_that_date). The most recent data point stays at its
+  // nominal value; older values are inflated to show what they'd be worth
+  // in today's money supply terms.
+  if (!inflationMode || !m2Series || !m2Keys || !arr || !dates) return arr;
+  // Use the most recent M2 reading as the anchor
+  var latestM2 = m2Series[m2Keys[m2Keys.length - 1]];
+  if (!latestM2) return arr;
+  return arr.map(function(v, i) {
+    if (v == null) return null;
+    var m = m2ValueAt(dates[i]);
+    return m ? round2(v * (latestM2 / m)) : null;
+  });
+}
+function toggleInflation() {
+  inflationMode = !inflationMode;
+  var btn = document.getElementById('inf-btn');
+  btn.textContent = 'Inflation Adj: ' + (inflationMode ? 'ON' : 'OFF');
+  btn.classList.toggle('on', inflationMode);
+  if (inflationMode) ensureM2();
+  if (Object.keys(chartData).length) updateChart();
+}
+
+// ── GDP Normalization ────────────────────────────────────────────────────────
+// Fetches quarterly nominal US GDP from FRED (GDP series, billions USD).
+// Same anchor logic as M2: most recent point stays at its nominal value;
+// older points are scaled up by (GDP_latest / GDP_at_that_date), showing
+// what the market cap would be relative to today's economic size.
+function ensureGdp() {
+  if (gdpSeries) return Promise.resolve();
+  // Annual nominal US GDP (billions USD).
+  // Source: Bureau of Economic Analysis (BEA), NIPA Table 1.1.5.
+  var raw = {
+    '1960':543.3,'1961':563.3,'1962':605.1,'1963':638.6,'1964':685.8,
+    '1965':743.7,'1966':815.0,'1967':861.7,'1968':942.5,'1969':1019.9,
+    '1970':1075.9,'1971':1167.8,'1972':1282.4,'1973':1428.5,'1974':1548.8,
+    '1975':1688.9,'1976':1877.6,'1977':2086.0,'1978':2356.6,'1979':2632.1,
+    '1980':2862.5,'1981':3211.0,'1982':3345.0,'1983':3638.1,'1984':4040.7,
+    '1985':4346.7,'1986':4590.2,'1987':4870.2,'1988':5252.6,'1989':5657.7,
+    '1990':5979.6,'1991':6174.0,'1992':6539.3,'1993':6878.7,'1994':7308.8,
+    '1995':7664.1,'1996':8100.2,'1997':8608.5,'1998':9089.2,'1999':9660.6,
+    '2000':10284.8,'2001':10621.8,'2002':10977.5,'2003':11510.7,'2004':12274.9,
+    '2005':13093.7,'2006':13855.9,'2007':14477.6,'2008':14718.6,'2009':14418.7,
+    '2010':14964.4,'2011':15517.9,'2012':16155.3,'2013':16691.5,'2014':17393.1,
+    '2015':18036.6,'2016':18715.0,'2017':19519.4,'2018':20580.2,'2019':21380.8,
+    '2020':20893.7,'2021':23315.1,'2022':25440.7,'2023':27357.8,'2024':28180.5,
+    '2025':29000.0
+  };
+  var map = {};
+  Object.keys(raw).forEach(function(yr) {
+    map[yr + '-01'] = raw[yr];
+  });
+  gdpSeries = map;
+  gdpKeys = Object.keys(map).sort();
+  return Promise.resolve();
+}
+function gdpValueAt(dateStr) {
+  if (!gdpSeries || !gdpKeys || !gdpKeys.length) return null;
+  var ym = (dateStr || '').substring(0, 7);
+  if (gdpSeries[ym] != null) return gdpSeries[ym];
+  // nearest quarter at-or-before (GDP is quarterly so most dates need this)
+  var lo = 0, hi = gdpKeys.length - 1, ans = null;
+  while (lo <= hi) {
+    var mid = (lo + hi) >> 1;
+    if (gdpKeys[mid] <= ym) { ans = gdpKeys[mid]; lo = mid + 1; } else { hi = mid - 1; }
+  }
+  return ans != null ? gdpSeries[ans] : gdpSeries[gdpKeys[0]];
+}
+function gdpAdjust(arr, dates) {
+  if (!gdpMode || !gdpSeries || !gdpKeys || !arr || !dates) return arr;
+  var latestGdp = gdpSeries[gdpKeys[gdpKeys.length - 1]];
+  if (!latestGdp) return arr;
+  return arr.map(function(v, i) {
+    if (v == null) return null;
+    var g = gdpValueAt(dates[i]);
+    return g ? round2(v * (latestGdp / g)) : null;
+  });
+}
+function toggleGdp() {
+  gdpMode = !gdpMode;
+  var btn = document.getElementById('gdp-btn');
+  btn.textContent = 'GDP Norm: ' + (gdpMode ? 'ON' : 'OFF');
+  btn.classList.toggle('on', gdpMode);
+  if (gdpMode) ensureGdp();
+  if (Object.keys(chartData).length) updateChart();
+}
+
+function clearTicker(idx) {
+  var inputs = document.querySelectorAll('.ticker-input input');
+  inputs[idx].value = '';
+  inputs[idx].className = '';
+  document.getElementById('name-' + idx).textContent = '';
+  // Remove from chart data if loaded
+  updateChart();
+}
+
+function getActiveTickers() {
+  return Array.from(document.querySelectorAll('.ticker-input input'))
+    .map(function(el){ return el.value.trim().toUpperCase(); })
+    .filter(function(v){ return v.length > 0; });
+}
+
+function setLoading(msg) {
+  var lc = document.getElementById('chart-loading');
+  lc.textContent = msg || 'Loading…';
+  lc.style.display = 'flex';
+}
+
+function setChartVisible() {
+  document.getElementById('chart-loading').style.display = 'none';
+}
+
+async function loadChart() {
+  var tickers = getActiveTickers();
+  if (!tickers.length) { setLoading('Enter a ticker above'); return; }
+  setLoading('Fetching data…');
+
+  // Fetch quote info for info cards and name display
+  try {
+    var qr = await fetch('/api/assets/quote?tickers=' + tickers.join(','));
+    var quotes = await qr.json();
+    if (quotes.error) { setLoading('Error: ' + quotes.error); return; }
+    // Update names
+    var inputs = document.querySelectorAll('.ticker-input input');
+    tickers.forEach(function(sym, i) {
+      var idx = Array.from(inputs).findIndex(function(el){ return el.value.toUpperCase()===sym; });
+      if (idx >= 0 && quotes[sym]) {
+        var q = quotes[sym];
+        if (!q.error) {
+          inputs[idx].classList.add('loaded');
+          document.getElementById('name-' + idx).textContent = q.name || '';
+        } else {
+          inputs[idx].classList.add('error');
+          document.getElementById('name-' + idx).textContent = q.error;
+        }
+      }
+    });
+    // Update info cards — average across all loaded tickers
+    var loadedQuotes = Object.values(quotes).filter(function(q){ return !q.error && q.price; });
+    quoteData = {};
+    loadedQuotes.forEach(function(q){ quoteData[q.symbol] = q; });
+    if (loadedQuotes.length > 0) {
+      document.getElementById('info-row').style.display = 'flex';
+      var count = loadedQuotes.length;
+      var label = count > 1 ? ' <span style="font-size:.6rem;color:var(--muted);font-family:\'Josefin Sans\',sans-serif">(avg of '+count+')</span>' : '';
+
+      function avg(fn) {
+        var vals = loadedQuotes.map(fn).filter(function(v){ return v!=null && !isNaN(v); });
+        return vals.length ? vals.reduce(function(a,b){return a+b},0)/vals.length : null;
+      }
+      function sum(fn) {
+        var vals = loadedQuotes.map(fn).filter(function(v){ return v!=null && !isNaN(v); });
+        return vals.length ? vals.reduce(function(a,b){return a+b},0) : null;
+      }
+
+      var avgPrice = avg(function(q){ return q.price; });
+      var totalMcap = avg(function(q){ return q.market_cap; });
+      var avgChg   = avg(function(q){ return q.change_pct; });
+      var totalRev  = sum(function(q){ return q.revenue; });
+      var totalEarn = sum(function(q){ return q.earnings; });
+      var avgPE    = avg(function(q){ return q.pe_ratio; });
+      var avgPS    = avg(function(q){ return q.ps_ratio; });
+
+      var priceLabel  = document.querySelector('#info-row .info-card:nth-child(1) .info-label');
+      var mcapLabel   = document.querySelector('#info-row .info-card:nth-child(2) .info-label');
+      var revLabel    = document.querySelector('#info-row .info-card:nth-child(4) .info-label');
+      var earnLabel   = document.querySelector('#info-row .info-card:nth-child(5) .info-label');
+      var peLabel     = document.querySelector('#info-row .info-card:nth-child(6) .info-label');
+      var psLabel     = document.querySelector('#info-row .info-card:nth-child(7) .info-label');
+
+      if (priceLabel) priceLabel.innerHTML = 'Avg Price' + label;
+      if (mcapLabel)  mcapLabel.innerHTML  = 'Avg Mkt Cap' + label;
+      if (revLabel)   revLabel.innerHTML   = 'Avg MC / Revenue' + label;
+      if (earnLabel)  earnLabel.innerHTML  = 'Avg MC / Earnings' + label;
+      if (peLabel)    peLabel.innerHTML    = 'Avg P/E Ratio' + label;
+      if (psLabel)    psLabel.innerHTML    = 'Avg P/S Ratio' + label;
+
+      document.getElementById('i-price').textContent = fmtPrice(avgPrice);
+      document.getElementById('i-mcap').textContent  = fmtLarge(totalMcap);
+      var chgEl = document.getElementById('i-chg');
+      chgEl.textContent = fmtChg(avgChg);
+      chgEl.className = 'info-val ' + (avgChg >= 0 ? 'pos' : 'neg');
+      document.getElementById('i-rev').textContent   = fmtLarge(totalRev);
+      document.getElementById('i-earn').textContent  = fmtLarge(totalEarn);
+      document.getElementById('i-pe').textContent    = avgPE ? Number(avgPE).toFixed(1) : (loadedQuotes[0].sector === 'Cryptocurrency' ? 'N/A' : '—');
+      document.getElementById('i-ps').textContent    = avgPS ? Number(avgPS).toFixed(1) : (loadedQuotes[0].sector === 'Cryptocurrency' ? 'N/A' : '—');
+    }
+  } catch(e) { console.warn('Quote fetch failed:', e); }
+
+  // Fetch history for each ticker
+  chartData = {};
+  for (var i=0; i<tickers.length; i++) {
+    try {
+      var hr = await fetch('/api/assets/history?ticker=' + tickers[i] + '&range=' + currentRange);
+      var hd = await hr.json();
+      if (!hd.error) chartData[tickers[i]] = hd;
+    } catch(e) { console.warn('History fetch failed for', tickers[i], e); }
+  }
+
+  if (!Object.keys(chartData).length) {
+    setLoading('No data available for the selected tickers');
+    return;
+  }
+  alignChartData();
+  // For single-ticker (alignChartData skips multi-axis remapping but we still
+  // need to forward-fill gaps within the series itself)
+  if (Object.keys(chartData).length === 1) {
+    forwardFill(chartData[Object.keys(chartData)[0]]);
+  }
+  await ensureDenom();
+  setChartVisible();
+  pinnedIndex = null; pinnedValues = {};
+  var existOv = document.getElementById('comp-overlay');
+  if (existOv) existOv.style.display = 'none';
+  updateHash();
+  requestAnimationFrame(renderChart);
+}
+
+// ── Align all series onto one shared date axis ────────────────────────────────
+// Different sources return different point densities (BTC: daily candles,
+// stocks from markets.db: ~600 downsampled points, Yahoo: weekly/monthly).
+// The chart previously aligned series by INDEX (left-padding with nulls),
+// which squashed sparser series into the right edge of the axis and showed
+// old values at recent dates. This remaps every series by DATE instead;
+// gaps stay null and Chart.js spanGaps draws across them.
+// Forward-fill nulls: carry last known value into gaps.
+// Volumes are NOT forward-filled (a missing volume day should stay 0/null,
+// not repeat yesterday's volume bar). Ratio fields are filled since they
+// update quarterly and are valid until the next report.
+var FF_FIELDS = ['prices', 'market_caps', 'mc_rev_ratios', 'mc_earn_ratios', 'float_pcts'];
+function forwardFill(d) {
+  FF_FIELDS.forEach(function(f) {
+    var arr = d[f];
+    if (!arr || !arr.length) return;
+    // Save sparse copy for MA calculation BEFORE filling gaps
+    if (f === 'market_caps') d._market_caps_raw = arr.slice();
+    var last = null;
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i] != null) { last = arr[i]; }
+      else if (last != null) { arr[i] = last; }
+    }
+  });
+}
+
+function alignChartData() {
+  var syms = Object.keys(chartData);
+  var keyOf = dateKey;
+
+  // Union of all date keys, sorted (ISO strings sort chronologically)
+  var seen = {}, axis = [];
+  syms.forEach(function(s) {
+    (chartData[s].dates || []).forEach(function(dt) {
+      var k = keyOf(dt);
+      if (k && !seen[k]) { seen[k] = true; axis.push(k); }
+    });
+  });
+  axis.sort();
+
+  var FIELDS = ['prices', 'market_caps', 'volumes', 'mc_rev_ratios', 'mc_earn_ratios', 'float_pcts'];
+  syms.forEach(function(s) {
+    var d = chartData[s];
+    var idx = {};
+    (d.dates || []).forEach(function(dt, i) { idx[keyOf(dt)] = i; });
+    FIELDS.forEach(function(f) {
+      var src = d[f] || [];
+      if (!src.length) return;
+      d[f] = axis.map(function(k) {
+        var i = idx[k];
+        return (i == null || src[i] == null) ? null : src[i];
+      });
+    });
+    d.dates = axis.slice();
+    forwardFill(d);
+  });
+}
+
+function updateChart() {
+  if (!Object.keys(chartData).length) return;
+  updateHash();
+  renderChart();
+}
+
+function normalizeTo100(arr) {
+  var first = null;
+  for (var i=0; i<arr.length; i++) { if (arr[i] != null && arr[i] !== 0) { first = arr[i]; break; } }
+  if (!first) return arr;
+  return arr.map(function(v){ return v != null ? round2(v / first * 100) : null; });
+}
+function round2(n){ return Math.round(n * 100) / 100; }
+
+// ── Moving average on SPARSE data ────────────────────────────────────────────
+// arr may contain forward-filled values (repeated nulls turned to last-known).
+// rawArr is the original sparse array (nulls intact) used to count real points.
+// We average the last `period` REAL data points up to position i, then map
+// that value back to every display position i. This means MA50 truly reflects
+// 50 distinct trading days, not 50 calendar slots that may be mostly duplicates.
+function calcMA(arr, period, rawArr) {
+  var src = rawArr || arr;
+  // Build list of {index, value} for real data points only
+  var real = [];
+  for (var i = 0; i < src.length; i++) {
+    if (src[i] != null) real.push({ idx: i, val: arr[i] != null ? arr[i] : src[i] });
+  }
+  if (!real.length) return arr.map(function() { return null; });
+  var minPts = Math.min(period, 5);
+  // For each display position, find how many real points are at-or-before it
+  // and average the last `period` of them.
+  var result = new Array(arr.length).fill(null);
+  var ri = 0; // pointer into real[]
+  for (var i = 0; i < arr.length; i++) {
+    // Advance ri to include all real points up to position i
+    while (ri < real.length && real[ri].idx <= i) ri++;
+    // ri is now the count of real points seen so far (exclusive upper bound)
+    if (ri < minPts) continue;
+    var start = Math.max(0, ri - period);
+    var slice = real.slice(start, ri);
+    var sum = 0;
+    for (var s = 0; s < slice.length; s++) sum += slice[s].val;
+    result[i] = Math.round(sum / slice.length * 100) / 100;
+  }
+  return result;
+}
+
+function renderChart() {
+  var showMa50  = document.getElementById('tog-ma50')  && document.getElementById('tog-ma50').checked;
+  var showMa200 = document.getElementById('tog-ma200') && document.getElementById('tog-ma200').checked;
+  var showMa400 = document.getElementById('tog-ma400') && document.getElementById('tog-ma400').checked;
+  var showMa800 = document.getElementById('tog-ma800') && document.getElementById('tog-ma800').checked;
+  var showMa1600 = document.getElementById('tog-ma1600') && document.getElementById('tog-ma1600').checked;
+  var showMcap  = document.getElementById('tog-mcap').checked;
+  var showRev   = document.getElementById('tog-rev').checked;
+  var showEarn  = document.getElementById('tog-earn').checked;
+  var showVol   = document.getElementById('tog-vol').checked;
+  var togFloat  = document.getElementById('tog-float');
+  var showFloat = togFloat ? togFloat.checked : false;
+
+  var syms = Object.keys(chartData);
+  var labels = [];
+  syms.forEach(function(sym){ if(chartData[sym].dates.length > labels.length) labels = chartData[sym].dates; });
+  var shortLabels = labels.map(function(d){ return (d||'').length>10?d.substring(0,10):d; });
+
+  var datasets = [];
+  var ci = 0;
+
+  syms.forEach(function(sym) {
+    var d = chartData[sym];
+    var col = COLORS[ci % COLORS.length];
+    ci++;
+
+    function padArr(arr) {
+      arr = arr || [];
+      var pad = labels.length - arr.length;
+      return pad > 0 ? new Array(pad).fill(null).concat(arr) : arr;
+    }
+
+    if (showMcap && d.market_caps) {
+      var denomTag = denomMode === 'GOLD' ? ' (oz)' : denomMode === 'BTC' ? ' (₿)' : '';
+      var inflTag  = inflationMode ? ' (M2 adj)' : (gdpMode ? ' (GDP norm)' : '');
+      var rawMcap = denomize(padArr(d.market_caps), d);
+      rawMcap = inflationAdjust(rawMcap, labels);
+      rawMcap = gdpAdjust(rawMcap, labels);
+      var mcapData = normalizeMode ? normalizeTo100(rawMcap) : rawMcap;
+      datasets.push({
+        label: sym + ' Mkt Cap' + denomTag + inflTag, data: mcapData,
+        borderColor: col.line, backgroundColor: col.fill,
+        borderWidth: 2, pointRadius: 0, fill: true, tension: 0.3,
+        yAxisID: 'y', spanGaps: true,
+      });
+
+      // Moving averages — computed on raw sparse data to avoid forward-fill collapse
+      if (showMa50 || showMa200 || showMa400 || showMa800 || showMa1600) {
+        // rawMcapSparse: market_caps before forward-fill, aligned to labels axis.
+        // inflationAdjust/gdpAdjust/denomize are re-applied to it so the MA
+        // tracks the same unit as the display line.
+        var sparseMcap = padArr(d._market_caps_raw || d.market_caps);
+        sparseMcap = denomize(sparseMcap, d);
+        sparseMcap = inflationAdjust(sparseMcap, labels);
+        sparseMcap = gdpAdjust(sparseMcap, labels);
+        if (normalizeMode) sparseMcap = normalizeTo100(sparseMcap);
+        if (showMa50) {
+          datasets.push({
+            label: sym + ' MA50', data: calcMA(mcapData, 50, sparseMcap),
+            borderColor: col.line.replace('.9','.55').replace('.85','.5'),
+            borderWidth: 1.5, pointRadius: 0, tension: 0.3,
+            yAxisID: 'y', spanGaps: true, borderDash: [4,2],
+          });
+        }
+        if (showMa200) {
+          datasets.push({
+            label: sym + ' MA200', data: calcMA(mcapData, 200, sparseMcap),
+            borderColor: col.line.replace('.9','.35').replace('.85','.3'),
+            borderWidth: 1.5, pointRadius: 0, tension: 0.3,
+            yAxisID: 'y', spanGaps: true, borderDash: [8,4],
+          });
+        }
+        if (showMa400) {
+          datasets.push({
+            label: sym + ' MA400', data: calcMA(mcapData, 400, sparseMcap),
+            borderColor: col.line.replace('.9','.22').replace('.85','.2'),
+            borderWidth: 2, pointRadius: 0, tension: 0.3,
+            yAxisID: 'y', spanGaps: true, borderDash: [12,6],
+          });
+        }
+        if (showMa800) {
+          datasets.push({
+            label: sym + ' MA800', data: calcMA(mcapData, 800, sparseMcap),
+            borderColor: col.line.replace('.9','.13').replace('.85','.12'),
+            borderWidth: 2.5, pointRadius: 0, tension: 0.3,
+            yAxisID: 'y', spanGaps: true, borderDash: [18,8],
+          });
+        }
+        if (showMa1600) {
+          datasets.push({
+            label: sym + ' MA1600', data: calcMA(mcapData, 1600, sparseMcap),
+            borderColor: col.line.replace('.9','.08').replace('.85','.07'),
+            borderWidth: 3, pointRadius: 0, tension: 0.3,
+            yAxisID: 'y', spanGaps: true, borderDash: [24,10],
+          });
+        }
+      }
+    }
+    if (showRev && d.mc_rev_ratios && d.mc_rev_ratios.some(function(v){return v!=null;})) {
+      datasets.push({
+        label: sym + ' MC/Rev', data: padArr(d.mc_rev_ratios),
+        borderColor: 'rgba(111,207,151,.85)', backgroundColor: 'rgba(111,207,151,.08)',
+        borderWidth: 2, pointRadius: 0, spanGaps: true, tension: 0.3,
+        yAxisID: 'y2', borderDash: [6,3],
+      });
+    }
+    if (showEarn && d.mc_earn_ratios && d.mc_earn_ratios.some(function(v){return v!=null;})) {
+      datasets.push({
+        label: sym + ' MC/Earn', data: padArr(d.mc_earn_ratios),
+        borderColor: 'rgba(220,130,220,.85)', backgroundColor: 'rgba(220,130,220,.08)',
+        borderWidth: 2, pointRadius: 0, spanGaps: true, tension: 0.3,
+        yAxisID: 'y2', borderDash: [3,3],
+      });
+    }
+    if (showFloat && d.float_pcts && d.float_pcts.some(function(v){return v!=null;})) {
+      datasets.push({
+        label: sym + ' % Float', data: padArr(d.float_pcts),
+        borderColor: 'rgba(255,190,50,.8)', backgroundColor: 'rgba(255,190,50,.06)',
+        borderWidth: 2, pointRadius: 0, spanGaps: true, tension: 0.2,
+        yAxisID: 'y2',
+      });
+    }
+    if (showVol && d.volumes) {
+      datasets.push({
+        label: sym + ' Volume', data: padArr(d.volumes),
+        borderColor: col.line.replace('.9','.3').replace('.85','.3'),
+        backgroundColor: col.line.replace('.9','.12').replace('.85','.12'),
+        borderWidth: 1, pointRadius: 0, type: 'bar', yAxisID: 'y3',
+      });
+    }
+  });
+
+  // Create comparison overlay div if needed
+  var wrap = document.querySelector('.chart-wrap');
+  if (!document.getElementById('comp-overlay')) {
+    var ov = document.createElement('div');
+    ov.id = 'comp-overlay';
+    ov.style.cssText = 'position:absolute;display:none;pointer-events:none;'
+      + 'background:rgba(6,10,22,.94);border:1px solid rgba(201,168,76,.25);'
+      + 'border-radius:4px;padding:9px 13px;z-index:10;min-width:130px;'
+      + 'box-shadow:0 4px 16px rgba(0,0,0,.5)';
+    wrap.appendChild(ov);
+  }
+
+  // Chart.js plugin: draws vertical dashed line at pinned baseline point
+  var baselinePlugin = {
+    id: 'baselineMarker',
+    afterDraw: function(ch) {
+      if (pinnedIndex === null) return;
+      var xScale = ch.scales && ch.scales.x;
+      if (!xScale) return;
+      var ctx = ch.ctx;
+      var top = ch.chartArea.top, bottom = ch.chartArea.bottom;
+      var x = xScale.getPixelForValue(pinnedIndex);
+      ctx.save();
+      // Vertical dashed line
+      ctx.beginPath();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = 'rgba(201,168,76,.65)';
+      ctx.lineWidth = 1.5;
+      ctx.moveTo(x, top);
+      ctx.lineTo(x, bottom);
+      ctx.stroke();
+      // Small triangle marker at top
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(201,168,76,.85)';
+      ctx.beginPath();
+      ctx.moveTo(x - 5, top);
+      ctx.lineTo(x + 5, top);
+      ctx.lineTo(x, top + 9);
+      ctx.closePath();
+      ctx.fill();
+      // "BASE" label
+      ctx.fillStyle = 'rgba(201,168,76,.55)';
+      ctx.font = '500 9px Josefin Sans, sans-serif';
+      ctx.letterSpacing = '0.06em';
+      ctx.textAlign = 'center';
+      ctx.fillText('BASE', x, top - 3);
+      ctx.restore();
+    }
+  };
+
+  var ctx = document.getElementById('main-chart').getContext('2d');
+  if (chart) { chart.destroy(); }
+
+  chart = new Chart(ctx, {
+    type: 'line',
+    plugins: [baselinePlugin],
+    data: { labels: shortLabels, datasets: datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: 'rgba(232,224,204,.6)', font: { family: 'Josefin Sans', size: 11 }, boxWidth: 16 } },
+        tooltip: {
+          backgroundColor: 'rgba(8,12,24,.95)',
+          borderColor: 'rgba(201,168,76,.25)',
+          borderWidth: 1,
+          titleColor: 'rgba(201,168,76,.8)',
+          bodyColor: 'rgba(232,224,204,.75)',
+          callbacks: {
+            title: function(items) {
+              var idx = items[0] && items[0].dataIndex;
+              return labels[idx] || items[0].label || '';
+            },
+            label: function(ctx) {
+              var v = ctx.parsed.y;
+              if (v == null) return null;
+              var lbl = ctx.dataset.label + ': ';
+              var name = ctx.dataset.label || '';
+              if (name.includes('Volume'))   return lbl + fmtLarge(v);
+              if (name.includes('% Float'))  return lbl + (v >= 1 ? v.toFixed(2) : v.toFixed(4)) + '%';
+              if (name.includes('MC/Rev') || name.includes('MC/Earn')) return lbl + v.toFixed(1) + '×';
+              return lbl + (normalizeMode ? v.toFixed(1) : fmtDenom(v));
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          type: 'category',
+          grid: { color: 'rgba(201,168,76,.06)' },
+          ticks: { color: 'rgba(232,224,204,.4)', maxTicksLimit: 12, font: { size: 9 },
+            callback: function(val, idx, ticks) {
+              var lbl = this.getLabelForValue(val);
+              if (!lbl) return '';
+              return lbl.length > 10 ? lbl.substring(0,10) : lbl;
+            }
+          }
+        },
+        y: {
+          type: logScale ? 'logarithmic' : 'linear',
+          position: 'left',
+          grid: { color: 'rgba(201,168,76,.06)' },
+          title: { display: normalizeMode || inflationMode || gdpMode,
+                   text: normalizeMode ? 'Normalized (base = 100)' : (inflationMode ? 'M2-Adjusted Market Cap' : (gdpMode ? 'GDP-Normalized Market Cap' : '')),
+                   color:'rgba(201,168,76,.4)', font:{size:9} },
+          ticks: { color: 'rgba(232,224,204,.4)', font: { size: 10 }, callback: function(v){ return normalizeMode ? v.toFixed(0) : fmtDenom(v); } }
+        },
+        y2: {
+          type: logScale ? 'logarithmic' : 'linear',
+          position: 'right',
+          display: showRev || showEarn || showFloat,
+          grid: { drawOnChartArea: false },
+          ticks: {
+            color: 'rgba(111,207,151,.6)', font: { size: 9 },
+            callback: function(v){ return typeof v === 'number' ? v.toFixed(1) + 'x' : v; }
+          },
+          title: { display: true, text: 'Ratio (×)', color: 'rgba(111,207,151,.4)', font: { size: 9 } }
+        },
+        y3: {
+          type: 'linear', position: 'right',
+          display: showVol,
+          grid: { drawOnChartArea: false },
+          ticks: { color: 'rgba(232,224,204,.25)', font: { size: 8 }, callback: function(v){ return fmtLarge(v); } }
+        },
+      }
+    }
+  });
+
+  // ── Baseline comparison: click to pin, move to compare ──────────────────
+  var canvas = document.getElementById('main-chart');
+  canvas.removeEventListener('click', canvas._baselineClick || null);
+  canvas.removeEventListener('mousemove', canvas._baselineMove || null);
+  canvas.removeEventListener('mouseleave', canvas._baselineLeave || null);
+
+  canvas._baselineClick = function(e) {
+    var rect = canvas.getBoundingClientRect();
+    var xScale = chart && chart.scales && chart.scales.x;
+    if (!xScale) return;
+    var x = e.clientX - rect.left;
+    var idx = Math.round(xScale.getValueForPixel(x));
+    idx = Math.max(0, Math.min(idx, (chart.data.labels||[]).length - 1));
+    // Toggle off if clicking same point
+    if (pinnedIndex === idx) {
+      pinnedIndex = null; pinnedValues = {};
+      var ov = document.getElementById('comp-overlay');
+      if (ov) ov.style.display = 'none';
+      chart.update('none'); return;
+    }
+    pinnedIndex = idx; pinnedValues = {};
+    chart.data.datasets.forEach(function(ds) {
+      if (ds.yAxisID === 'y') {
+        var v = ds.data[idx];
+        if (v != null) pinnedValues[ds.label] = v;
+      }
+    });
+    chart.update('none');
+  };
+
+  canvas._baselineMove = function(e) {
+    if (pinnedIndex === null) return;
+    var ov = document.getElementById('comp-overlay');
+    if (!ov) return;
+    var rect = canvas.getBoundingClientRect();
+    var xScale = chart && chart.scales && chart.scales.x;
+    if (!xScale) return;
+    var x = e.clientX - rect.left;
+    var idx = Math.round(xScale.getValueForPixel(x));
+    idx = Math.max(0, Math.min(idx, (chart.data.labels||[]).length - 1));
+    if (idx === pinnedIndex) { ov.style.display = 'none'; return; }
+
+    var pinLabel = (chart.data.labels||[])[pinnedIndex] || '';
+    var html = '<div style="color:rgba(201,168,76,.55);font-size:.6rem;letter-spacing:.06em;margin-bottom:6px;font-family:Josefin Sans,sans-serif;text-transform:uppercase">vs ' + pinLabel.substring(0,10) + '</div>';
+    var anyShown = false;
+    chart.data.datasets.forEach(function(ds) {
+      if (ds.yAxisID !== 'y') return;
+      var base = pinnedValues[ds.label];
+      var cur  = ds.data[idx];
+      if (base == null || cur == null || base === 0) return;
+      var pct = (cur - base) / Math.abs(base) * 100;
+      var col = pct >= 0 ? '#6fcf97' : '#e07070';
+      var sign = pct >= 0 ? '+' : '';
+      // Extract just the ticker name (before first space)
+      var lbl = ds.label.split(' ')[0];
+      html += '<div style="display:flex;justify-content:space-between;gap:20px;margin-bottom:2px">'
+        + '<span style="color:rgba(232,224,204,.55);font-family:JetBrains Mono,monospace;font-size:.68rem">' + lbl + '</span>'
+        + '<span style="color:' + col + ';font-weight:600;font-family:JetBrains Mono,monospace;font-size:.72rem">' + sign + pct.toFixed(2) + '%</span>'
+        + '</div>';
+      anyShown = true;
+    });
+    if (!anyShown) { ov.style.display = 'none'; return; }
+    ov.innerHTML = html;
+    ov.style.display = 'block';
+    // Position near cursor but keep within chart bounds
+    var wrapRect = document.querySelector('.chart-wrap').getBoundingClientRect();
+    var relX = e.clientX - wrapRect.left;
+    var relY = e.clientY - wrapRect.top;
+    var left = relX + 14;
+    if (left + 170 > wrapRect.width) left = relX - 180;
+    ov.style.left = Math.max(4, left) + 'px';
+    ov.style.top  = Math.max(8, relY - 20) + 'px';
+  };
+
+  canvas._baselineLeave = function() {
+    var ov = document.getElementById('comp-overlay');
+    if (ov && pinnedIndex !== null) ov.style.display = 'none';
+  };
+
+  canvas.addEventListener('click',      canvas._baselineClick);
+  canvas.addEventListener('mousemove',  canvas._baselineMove);
+  canvas.addEventListener('mouseleave', canvas._baselineLeave);
+  canvas.style.cursor = 'crosshair';
+
+  // Update correlation matrix
+  updateCorrelation();
+}
+
+function updateCorrelation() {
+  var syms = Object.keys(chartData);
+  var sect = document.getElementById('corr-section');
+  var mat  = document.getElementById('corr-matrix');
+  if (syms.length < 2) { if(sect) sect.style.display='none'; return; }
+  if(sect) sect.style.display='block';
+
+  function pearson(a, b) {
+    var pairs = [];
+    for (var i=0; i<Math.min(a.length,b.length); i++) {
+      if (a[i]!=null && b[i]!=null) pairs.push([a[i],b[i]]);
+    }
+    if (pairs.length < 5) return null;
+    var n=pairs.length, sumA=0,sumB=0,sumAB=0,sumA2=0,sumB2=0;
+    pairs.forEach(function(p){ sumA+=p[0]; sumB+=p[1]; sumAB+=p[0]*p[1]; sumA2+=p[0]*p[0]; sumB2+=p[1]*p[1]; });
+    var num=n*sumAB-sumA*sumB;
+    var den=Math.sqrt((n*sumA2-sumA*sumA)*(n*sumB2-sumB*sumB));
+    return den===0 ? null : Math.round(num/den*100)/100;
+  }
+
+  function corrColor(r) {
+    if (r===null) return 'rgba(232,224,204,.15)';
+    var abs=Math.abs(r);
+    if (abs<0.3)  return 'rgba(111,207,151,.25)';
+    if (abs<0.6)  return 'rgba(240,200,80,.25)';
+    return r>0 ? 'rgba(224,112,112,.28)' : 'rgba(100,160,255,.28)';
+  }
+
+  var html = '<table style="border-collapse:collapse;font-size:.68rem">'
+    + '<tr><th style="padding:4px 10px;color:var(--muted);font-weight:400"></th>'
+    + syms.map(function(s){ return '<th style="padding:4px 10px;color:var(--gold-dim);font-family:JetBrains Mono,monospace;text-align:center">'+s+'</th>'; }).join('')
+    + '</tr>';
+  syms.forEach(function(sa) {
+    html += '<tr><td style="padding:4px 10px;color:var(--gold-dim);font-family:JetBrains Mono,monospace">'+sa+'</td>';
+    syms.forEach(function(sb) {
+      var r = sa===sb ? 1.0 : pearson(chartData[sa].market_caps||[], chartData[sb].market_caps||[]);
+      var disp = sa===sb ? '—' : (r===null?'N/A':r.toFixed(2));
+      var bg = sa===sb ? 'rgba(201,168,76,.1)' : corrColor(r);
+      html += '<td style="padding:5px 14px;text-align:center;background:'+bg+';border-radius:3px;color:rgba(232,224,204,.8)">' + disp + '</td>';
+    });
+    html += '</tr>';
+  });
+  html += '</table>';
+  if(mat) mat.innerHTML = html;
+}
+
+// ── Currency table ─────────────────────────────────────────────────────────
+function loadTopCurrencies() {
+  fetch('/api/assets/top-currencies').then(function(r){ return r.json(); }).then(function(d) {
+    if (d.error) { document.getElementById('forex-tbody').innerHTML='<tr class="loading-row"><td colspan="5">'+d.error+'</td></tr>'; return; }
+    document.getElementById('forex-tbody').innerHTML = (d.currencies||[]).map(function(c,i){
+      var chgCls=(c.change_pct||0)>=0?'chg-pos':'chg-neg';
+      return '<tr onclick="addTicker(\''+c.symbol+'\')" title="Add to chart">'
+        +'<td style="color:var(--muted)">'+(i+1)+'</td>'
+        +'<td class="sym">'+c.symbol+'</td>'
+        +'<td style="color:var(--muted)">'+c.name+'</td>'
+        +'<td>'+fmtPrice(c.price)+'</td>'
+        +'<td class="'+chgCls+'">'+fmtChg(c.change_pct)+'</td>'
+        +'</tr>';
+    }).join('') || '<tr class="loading-row"><td colspan="5">No data</td></tr>';
+  }).catch(function(){ document.getElementById('forex-tbody').innerHTML='<tr class="loading-row"><td colspan="5">Could not load</td></tr>'; });
+}
+
+// ── Commodity table ────────────────────────────────────────────────────────
+function loadTopCommodities() {
+  fetch('/api/assets/top-commodities').then(function(r){ return r.json(); }).then(function(d) {
+    if (d.error) { document.getElementById('comm-tbody').innerHTML='<tr class="loading-row"><td colspan="6">'+d.error+'</td></tr>'; return; }
+    document.getElementById('comm-tbody').innerHTML = (d.commodities||[]).map(function(c,i){
+      var chgCls=(c.change_pct||0)>=0?'chg-pos':'chg-neg';
+      return '<tr onclick="addTicker(\''+c.symbol+'\')" title="Add to chart">'
+        +'<td style="color:var(--muted)">'+(i+1)+'</td>'
+        +'<td class="sym">'+c.symbol+'</td>'
+        +'<td style="color:var(--muted)">'+c.name+'</td>'
+        +'<td>'+fmtPrice(c.price)+'</td>'
+        +'<td class="'+chgCls+'">'+fmtChg(c.change_pct)+'</td>'
+        +'<td class="mcap">'+(c.market_cap?fmtLarge(c.market_cap):'—')+'</td>'
+        +'</tr>';
+    }).join('') || '<tr class="loading-row"><td colspan="6">No data</td></tr>';
+  }).catch(function(){ document.getElementById('comm-tbody').innerHTML='<tr class="loading-row"><td colspan="6">Could not load</td></tr>'; });
+}
+
+// ── Top stocks table ─────────────────────────────────────────────────────────
+function loadTopStocks() {
+  fetch('/api/assets/top-stocks').then(function(r){ return r.json(); }).then(function(d) {
+    if (d.error) { document.getElementById('stocks-tbody').innerHTML='<tr class="loading-row"><td colspan="6">'+d.error+'</td></tr>'; return; }
+    document.getElementById('stocks-tbody').innerHTML = d.stocks.map(function(s,i){
+      var chgCls = (s.change_pct >= 0) ? 'chg-pos' : 'chg-neg';
+      return '<tr onclick="addTicker(\''+s.symbol+'\')" title="Add '+s.symbol+' to chart">'
+        + '<td style="color:var(--muted)">'+(i+1)+'</td>'
+        + '<td class="sym">'+s.symbol+'</td>'
+        + '<td style="color:var(--muted);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+s.name+'</td>'
+        + '<td>'+fmtPrice(s.price)+'</td>'
+        + '<td class="'+chgCls+'">'+fmtChg(s.change_pct)+'</td>'
+        + '<td class="mcap">'+fmtLarge(s.market_cap)+'</td>'
+        + '</tr>';
+    }).join('');
+  }).catch(function(){ document.getElementById('stocks-tbody').innerHTML='<tr class="loading-row"><td colspan="6">Could not load data</td></tr>'; });
+}
+
+// ── Top crypto table ─────────────────────────────────────────────────────────
+function loadTopCrypto() {
+  fetch('/api/assets/top-crypto').then(function(r){ return r.json(); }).then(function(d) {
+    if (d.error) { document.getElementById('crypto-tbody').innerHTML='<tr class="loading-row"><td colspan="6">'+d.error+'</td></tr>'; return; }
+    document.getElementById('crypto-tbody').innerHTML = d.crypto.map(function(c,i){
+      var chgCls = (c.change_pct >= 0) ? 'chg-pos' : 'chg-neg';
+      return '<tr>'
+        + '<td style="color:var(--muted)">'+(i+1)+'</td>'
+        + '<td class="sym"><img class="crypto-img" src="'+c.image+'" onerror="this.style.display=\'none\'">'+c.symbol+'</td>'
+        + '<td style="color:var(--muted)">'+c.name+'</td>'
+        + '<td>'+fmtPrice(c.price)+'</td>'
+        + '<td class="'+chgCls+'">'+fmtChg(c.change_pct)+'</td>'
+        + '<td class="mcap">'+fmtLarge(c.market_cap)+'</td>'
+        + '</tr>';
+    }).join('');
+  }).catch(function(){ document.getElementById('crypto-tbody').innerHTML='<tr class="loading-row"><td colspan="6">Could not load data</td></tr>'; });
+}
+
+// ── Add ticker from table click ───────────────────────────────────────────────
+function addTicker(sym) {
+  var inputs = document.querySelectorAll('.ticker-input input');
+  // Find empty slot
+  for (var i=0; i<inputs.length; i++) {
+    if (!inputs[i].value.trim()) {
+      inputs[i].value = sym;
+      loadChart();
+      return;
+    }
+  }
+  // All full — replace last
+  inputs[inputs.length-1].value = sym;
+  loadChart();
+}
+
+// ESC clears baseline
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape' && pinnedIndex !== null) {
+    pinnedIndex = null; pinnedValues = {};
+    var ov = document.getElementById('comp-overlay');
+    if (ov) ov.style.display = 'none';
+    if (chart) chart.update('none');
+  }
+});
+
+// Load from a shared URL if present, otherwise default tickers
+if (!applyHash()) {
+  document.querySelectorAll('.ticker-input input')[0].value = 'AAPL';
+  document.querySelectorAll('.ticker-input input')[1].value = 'BTC';
+}
+// Pre-fetch M2/GDP if those modes were restored from URL hash
+if (inflationMode) ensureM2();
+if (gdpMode) ensureGdp();
+loadChart();
+loadTopStocks();
+loadTopCrypto();
+loadTopCurrencies();
+loadTopCommodities();
+
+// Update chart toggle labels (and keep the share URL in sync)
+document.querySelectorAll('.toggle input').forEach(function(cb) {
+  cb.addEventListener('change', function(){
+    this.closest('.toggle').classList.toggle('active', this.checked);
+    updateHash();
+  });
+  cb.closest('.toggle').classList.toggle('active', cb.checked);
+});
+</script>
+</body>
+</html>

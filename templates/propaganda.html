@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>Arkology Propaganda</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+
+/* Full-screen container that clips everything */
+#app{position:fixed;inset:0;overflow:hidden;background:#000}
+
+/* Each slide occupies exactly 100vh */
+#reel{position:absolute;inset:0;transition:none}
+.slide{position:absolute;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#000}
+
+/* The video itself — 9:16 pillarboxed */
+.slide video{
+  height:100%;
+  width:auto;
+  max-width:100%;
+  object-fit:contain;
+  display:block;
+  background:#000;
+}
+@media(orientation:portrait){
+  .slide video{width:100%;height:auto;max-height:100%;object-fit:contain}
+}
+
+/* Overlay UI */
+.ui-layer{position:fixed;inset:0;pointer-events:none;z-index:100}
+
+/* Top bar */
+.top-bar{
+  position:absolute;top:0;left:0;right:0;
+  padding:env(safe-area-inset-top,14px) 16px 14px;
+  padding-top:max(env(safe-area-inset-top),14px);
+  display:flex;align-items:center;justify-content:space-between;
+  background:linear-gradient(180deg,rgba(0,0,0,.65) 0%,transparent 100%);
+  pointer-events:all;
+}
+
+.top-btn{
+  display:flex;align-items:center;gap:7px;
+  padding:9px 16px;
+  border:none;border-radius:50px;
+  background:rgba(255,255,255,.15);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  color:#fff;font-size:.78rem;font-weight:600;letter-spacing:.03em;
+  cursor:pointer;transition:background .15s;
+  white-space:nowrap;
+}
+.top-btn:hover{background:rgba(255,255,255,.25)}
+.top-btn:active{background:rgba(255,255,255,.35);transform:scale(.96)}
+
+/* Bottom hint */
+.bottom-hint{
+  position:absolute;bottom:max(env(safe-area-inset-bottom),20px);
+  left:50%;transform:translateX(-50%);
+  color:rgba(255,255,255,.55);font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  animation:fadeHint 4s ease forwards;
+  pointer-events:none;
+}
+.hint-arrow{font-size:1.2rem;animation:bounce 1.2s ease-in-out infinite}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes fadeHint{0%,60%{opacity:1}100%{opacity:0}}
+
+/* Video counter */
+.video-counter{
+  position:absolute;top:50%;right:14px;transform:translateY(-50%);
+  color:rgba(255,255,255,.5);font-size:.65rem;letter-spacing:.08em;
+  writing-mode:vertical-rl;text-orientation:mixed;
+  pointer-events:none;
+}
+
+/* Progress dots — side rail */
+.progress-rail{
+  position:absolute;top:50%;right:6px;transform:translateY(-50%);
+  display:flex;flex-direction:column;gap:3px;
+  pointer-events:none;
+}
+.prog-dot{width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.25);transition:background .2s}
+.prog-dot.active{background:#fff;height:14px;border-radius:2px}
+
+/* Transition animation */
+.slide{transition:opacity .25s ease}
+.slide.hidden{opacity:0}
+
+/* Share toast */
+#share-toast{
+  position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(30px);
+  background:rgba(255,255,255,.18);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid rgba(255,255,255,.25);border-radius:50px;
+  padding:10px 22px;color:#fff;font-size:.78rem;font-weight:600;
+  opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:200;
+  white-space:nowrap;
+}
+#share-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Empty state */
+#empty-state{
+  position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
+  background:#000;color:rgba(255,255,255,.7);text-align:center;padding:30px;gap:16px;
+}
+#empty-state h2{font-size:1.4rem;font-weight:600}
+#empty-state p{font-size:.85rem;color:rgba(255,255,255,.45);max-width:280px;line-height:1.6}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="reel"></div>
+
+  <!-- UI overlay -->
+  <div class="ui-layer">
+    <div class="top-bar">
+      <!-- Share -->
+      <button class="top-btn" id="share-btn" onclick="shareVideo()">
+        <span>⤴</span><span>Share</span>
+      </button>
+      <!-- Back -->
+      <button class="top-btn" onclick="window.location.href='/'">
+        <span>←</span><span>Arkology.org</span>
+      </button>
+    </div>
+
+    <div class="progress-rail" id="progress-rail"></div>
+
+    <!-- Swipe hint (auto-fades) -->
+    <div class="bottom-hint" id="swipe-hint">
+      <div class="hint-arrow">↑</div>
+      <div>Swipe up for next</div>
+    </div>
+  </div>
+</div>
+
+<!-- Share toast -->
+<div id="share-toast">Link copied to clipboard ✓</div>
+
+<!-- Empty state -->
+<div id="empty-state">
+  <div style="font-size:3rem">📺</div>
+  <h2>No Videos Yet</h2>
+  <p>Add MP4 files to the <code style="background:rgba(255,255,255,.1);padding:2px 8px;border-radius:4px">Bulk Data/Propaganda/</code> folder on the server to get started.</p>
+  <button onclick="window.location.href='/'" class="top-btn" style="margin-top:8px">← Back to Arkology</button>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+var VIDEOS = [];
+var ORDER  = [];     // shuffled indices into VIDEOS
+var POS    = 0;      // current position in ORDER
+var CURRENT_ID = null;
+var TRANSITIONING = false;
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+async function init() {
+  try {
+    var d = await fetch('/api/prop/list').then(function(r){ return r.json(); });
+    VIDEOS = d.videos || [];
+  } catch(e) {}
+
+  if (!VIDEOS.length) {
+    document.getElementById('empty-state').style.display = 'flex';
+    return;
+  }
+
+  // Check if opening a specific video ID from URL (/prop/123)
+  var pathParts = location.pathname.split('/').filter(Boolean);
+  var startId = null;
+  if (pathParts.length >= 2 && pathParts[0] === 'prop') {
+    var n = parseInt(pathParts[1]);
+    if (!isNaN(n) && n >= 1 && n <= VIDEOS.length) startId = n;
+  }
+
+  // Build shuffled order
+  ORDER = shuffle(VIDEOS.map(function(_,i){ return i; }));
+
+  // If start video specified, put it first in the order
+  if (startId !== null) {
+    var idx = startId - 1;
+    ORDER = ORDER.filter(function(i){ return i !== idx; });
+    ORDER.unshift(idx);
+  }
+
+  buildProgressRail();
+  loadVideo(0, true);
+  bindEvents();
+}
+
+function shuffle(arr) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+// ── Progress dots (max 20 shown) ──────────────────────────────────────────────
+var MAX_DOTS = 20;
+function buildProgressRail() {
+  var rail = document.getElementById('progress-rail');
+  rail.innerHTML = '';
+  var count = Math.min(VIDEOS.length, MAX_DOTS);
+  for (var i = 0; i < count; i++) {
+    var dot = document.createElement('div');
+    dot.className = 'prog-dot';
+    dot.id = 'dot-' + i;
+    rail.appendChild(dot);
+  }
+  updateDots();
+}
+
+function updateDots() {
+  var count = Math.min(VIDEOS.length, MAX_DOTS);
+  var dotPos = POS % MAX_DOTS;
+  for (var i = 0; i < count; i++) {
+    var el = document.getElementById('dot-' + i);
+    if (el) el.classList.toggle('active', i === dotPos);
+  }
+}
+
+// ── Video loading ─────────────────────────────────────────────────────────────
+function loadVideo(pos, immediate) {
+  POS = ((pos % VIDEOS.length) + VIDEOS.length) % VIDEOS.length;
+  var vidIdx  = ORDER[POS];
+  var video   = VIDEOS[vidIdx];
+  CURRENT_ID  = video.id;
+
+  // Update URL without reload
+  history.replaceState(null, '', '/prop/' + CURRENT_ID);
+
+  // Build slide
+  var reel = document.getElementById('reel');
+  reel.innerHTML = '';
+
+  var slide = document.createElement('div');
+  slide.className = 'slide';
+
+  var vid = document.createElement('video');
+  vid.src = '/api/prop/video/' + CURRENT_ID;
+  vid.autoplay = true;
+  vid.muted = false;
+  vid.playsInline = true;
+  vid.loop = false;
+  vid.preload = 'auto';
+  vid.setAttribute('playsinline', '');
+  vid.addEventListener('ended', function() { advance(1); });
+  vid.addEventListener('error', function() { advance(1); });
+
+  slide.appendChild(vid);
+  reel.appendChild(slide);
+
+  // Attempt autoplay (may need user gesture on first load)
+  vid.play().catch(function() {
+    // Add tap-to-play overlay
+    var tapMsg = document.createElement('div');
+    tapMsg.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;cursor:pointer;';
+    tapMsg.innerHTML = '<div style="background:rgba(0,0,0,.5);border-radius:50%;width:64px;height:64px;display:flex;align-items:center;justify-content:center;font-size:1.8rem">▶</div>';
+    tapMsg.onclick = function() { vid.play(); tapMsg.remove(); };
+    slide.appendChild(tapMsg);
+  });
+
+  updateDots();
+  TRANSITIONING = false;
+}
+
+function advance(dir) {
+  if (TRANSITIONING) return;
+  TRANSITIONING = true;
+  var nextPos = POS + dir;
+  // Wrap around
+  if (nextPos < 0) nextPos = VIDEOS.length - 1;
+  if (nextPos >= VIDEOS.length) nextPos = 0;
+  loadVideo(nextPos, false);
+}
+
+// ── Input binding ─────────────────────────────────────────────────────────────
+var touchStartY = 0;
+var touchStartX = 0;
+
+function bindEvents() {
+  var el = document.getElementById('app');
+
+  // Touch — swipe up = next, swipe down = prev
+  el.addEventListener('touchstart', function(e) {
+    touchStartY = e.touches[0].clientY;
+    touchStartX = e.touches[0].clientX;
+  }, { passive: true });
+
+  el.addEventListener('touchend', function(e) {
+    var dy = touchStartY - e.changedTouches[0].clientY;
+    var dx = Math.abs(touchStartX - e.changedTouches[0].clientX);
+    if (Math.abs(dy) < 40 || dx > Math.abs(dy)) return; // too small or horizontal
+    if (dy > 0) advance(1);   // swipe up → next
+    else        advance(-1);  // swipe down → prev
+  }, { passive: true });
+
+  // Mouse wheel — scroll up = next, scroll down = prev
+  var wheelCooldown = false;
+  el.addEventListener('wheel', function(e) {
+    e.preventDefault();
+    if (wheelCooldown) return;
+    wheelCooldown = true;
+    if (e.deltaY > 0) advance(1);
+    else              advance(-1);
+    setTimeout(function(){ wheelCooldown = false; }, 700);
+  }, { passive: false });
+
+  // Keyboard arrow keys
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') advance(1);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') advance(-1);
+  });
+}
+
+// ── Share ─────────────────────────────────────────────────────────────────────
+function shareVideo() {
+  var url = 'https://www.arkology.org/prop/' + CURRENT_ID;
+  var toast = document.getElementById('share-toast');
+  function showToast(){ toast.classList.add('show'); setTimeout(function(){ toast.classList.remove('show'); }, 2200); }
+  function copyFallback(){
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = url; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;width:1px;height:1px';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+    } catch(e) {}
+    showToast();
+  }
+  try {
+    navigator.clipboard.writeText(url).then(showToast).catch(copyFallback);
+  } catch(e) { copyFallback(); }
+}
+
+// Hide swipe hint after first interaction
+var hintHidden = false;
+function hideHint() {
+  if (hintHidden) return;
+  hintHidden = true;
+  var h = document.getElementById('swipe-hint');
+  if (h) h.style.display = 'none';
+}
+document.addEventListener('touchstart', hideHint, { passive: true, once: true });
+document.addEventListener('wheel', hideHint, { passive: true, once: true });
+document.addEventListener('keydown', hideHint, { once: true });
+
+init();
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

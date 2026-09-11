@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ark — Budget History</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Josefin+Sans:wght@300;400;600&family=Spectral:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0a0e1a;--navy-mid:#111827;--navy-light:#1a2440;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#f0e8d5;--muted:#6b7a9c;--border:rgba(201,168,76,.25);--green:#6fcf97}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{min-height:100vh;background:var(--navy);color:var(--cream)}
+body{font-family:'Spectral',serif;padding:0 0 60px}
+.bg-hex{position:fixed;inset:0;z-index:0;opacity:.03;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='104'%3E%3Cpolygon points='60,2 112,30 112,74 60,102 8,74 8,30' fill='none' stroke='%23c9a84c' stroke-width='1'/%3E%3C/svg%3E");background-size:120px 104px;pointer-events:none}
+.bg-glow{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse 70% 50% at 20% 10%,rgba(201,168,76,.05),transparent 60%),radial-gradient(ellipse 50% 70% at 80% 90%,rgba(30,60,130,.2),transparent 60%);pointer-events:none}
+.wrap{position:relative;z-index:1;max-width:860px;margin:0 auto;padding:0 20px}
+
+/* Header */
+.hdr{padding:32px 0 24px;border-bottom:1px solid var(--border);margin-bottom:36px;display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.hdr-left{display:flex;align-items:center;gap:16px}
+.hdr-hex{font-size:2.4rem;line-height:1}
+.hdr-text{}
+.hdr-title{font-family:'Playfair Display',serif;font-size:1.8rem;font-weight:900;color:var(--gold-light);letter-spacing:.04em;line-height:1}
+.hdr-sub{font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin-top:5px}
+.hdr-home{font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-decoration:none;transition:color .2s}
+.hdr-home:hover{color:var(--gold-light)}
+
+/* Stats row */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:36px}
+.stat-card{background:linear-gradient(160deg,rgba(26,36,64,.88),rgba(17,24,39,.94));border:1px solid var(--border);border-radius:4px;padding:18px 16px;position:relative;overflow:hidden}
+.stat-card::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.6}
+.stat-label{font-family:'Josefin Sans',sans-serif;font-size:.54rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.stat-val{font-family:'Playfair Display',serif;font-size:1.5rem;color:var(--gold-light);font-weight:700}
+.stat-sub{font-size:.68rem;color:var(--muted);font-style:italic;margin-top:3px}
+
+/* Chart */
+.chart-card{background:linear-gradient(160deg,rgba(26,36,64,.88),rgba(17,24,39,.94));border:1px solid var(--border);border-radius:4px;padding:28px 24px;margin-bottom:28px;position:relative;overflow:hidden}
+.chart-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.chart-title{font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light);margin-bottom:4px}
+.chart-sub{font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:20px}
+#bh-chart{width:100%;height:240px;display:block}
+
+/* Table */
+.table-card{background:linear-gradient(160deg,rgba(26,36,64,.88),rgba(17,24,39,.94));border:1px solid var(--border);border-radius:4px;padding:28px 24px;position:relative;overflow:hidden}
+.table-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.table-title{font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light);margin-bottom:20px}
+table{width:100%;border-collapse:collapse;font-family:'Josefin Sans',sans-serif;font-size:.78rem}
+thead tr{border-bottom:1px solid rgba(201,168,76,.35)}
+th{padding:8px 12px;text-align:right;color:var(--gold);font-weight:600;letter-spacing:.12em;font-size:.6rem;text-transform:uppercase}
+th:first-child{text-align:left}
+td{padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.04);transition:background .15s}
+td:first-child{text-align:left;color:var(--cream)}
+td:not(:first-child){text-align:right}
+tr:hover td{background:rgba(201,168,76,.04)}
+tr.current-month td{background:rgba(201,168,76,.06)}
+tr.current-month td:first-child::after{content:' ◀';color:var(--gold);font-size:.7em}
+.mult-val{color:var(--green);font-weight:600}
+.muted-val{color:var(--muted)}
+.cream-val{color:var(--cream)}
+
+/* Loading */
+.loading{text-align:center;padding:60px;color:var(--muted);font-style:italic;font-size:.9rem}
+.error{text-align:center;padding:60px;color:#e07070;font-style:italic}
+
+/* Orn */
+.orn{text-align:center;margin:28px 0;font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.3em;text-transform:uppercase;color:rgba(201,168,76,.3)}
+</style>
+</head>
+<body>
+<div class="bg-hex"></div>
+<div class="bg-glow"></div>
+<div class="wrap">
+  <header class="hdr">
+    <div class="hdr-left">
+      <div class="hdr-hex">⬡</div>
+      <div class="hdr-text">
+        <div class="hdr-title">Budget History</div>
+        <div class="hdr-sub">Ark Community · Balancing Multiplier Record</div>
+      </div>
+    </div>
+    <a href="/" class="hdr-home">← Registry</a>
+  </header>
+
+  <div id="page-loading" class="loading">Loading budget data…</div>
+  <div id="page-content" style="display:none">
+    <div class="stats" id="stats-row"></div>
+    <div class="chart-card">
+      <div class="chart-title">Balancing Multiplier Over Time</div>
+      <div class="chart-sub">Monthly · Each dot is one budget cycle</div>
+      <canvas id="bh-chart"></canvas>
+    </div>
+    <div class="table-card">
+      <div class="table-title">Full History</div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th>Multiplier</th>
+              <th>Total Budget</th>
+              <th>Citizens</th>
+              <th>Per Capita</th>
+            </tr>
+          </thead>
+          <tbody id="bh-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div id="page-error" class="error" style="display:none"></div>
+</div>
+
+<script>
+async function loadData() {
+  try {
+    const d = await fetch('/api/budget-history').then(r => r.json());
+    const rows = (d.rows || []);
+    document.getElementById('page-loading').style.display = 'none';
+    if (!rows.length) {
+      document.getElementById('page-error').textContent = 'No budget history on record yet. Run CHECK_BCH_BALANCE to start logging.';
+      document.getElementById('page-error').style.display = 'block';
+      return;
+    }
+    document.getElementById('page-content').style.display = '';
+    buildStats(rows);
+    buildTable(rows);
+    // Defer chart draw until layout is complete (fixes LAN/remote width=0 bug)
+    setTimeout(function(){ buildChart(rows); }, 80);
+  } catch(e) {
+    document.getElementById('page-loading').style.display = 'none';
+    document.getElementById('page-error').textContent = 'Failed to load budget data.';
+    document.getElementById('page-error').style.display = 'block';
+  }
+}
+
+function fmt2(n) { return '$' + Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+function buildStats(rows) {
+  // Multiplier is stored directly as 0-1 (e.g. 0.75 = 75%)
+  rows.forEach(function(r){ r._mult = Math.min(1, Math.max(0, r.multiplier)); });
+  const latest = rows[rows.length - 1];
+  const oldest = rows[0];
+  const avgMult = rows.reduce((s,r) => s + r._mult, 0) / rows.length;
+  const maxMult = Math.max(...rows.map(r => r._mult));
+  const minMult = Math.min(...rows.map(r => r._mult));
+  const trend = rows.length > 1 ? latest._mult - rows[rows.length - 2]._mult : 0;
+
+  document.getElementById('stats-row').innerHTML = `
+    <div class="stat-card">
+      <div class="stat-label">Current Multiplier</div>
+      <div class="stat-val">${latest._mult.toFixed(4)}</div>
+      <div class="stat-sub">${latest.label} · ${trend >= 0 ? '▲' : '▼'} ${Math.abs(trend).toFixed(4)} vs prior</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Average Multiplier</div>
+      <div class="stat-val">${avgMult.toFixed(4)}</div>
+      <div class="stat-sub">Over ${rows.length} months</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Range</div>
+      <div class="stat-val">${minMult.toFixed(3)}–${maxMult.toFixed(3)}</div>
+      <div class="stat-sub">Low → High</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Current Budget</div>
+      <div class="stat-val" style="font-size:1.1rem">${fmt2(latest.totalBudget)}</div>
+      <div class="stat-sub">${latest.citizens} citizens · ${fmt2(latest.perCapita)}/capita</div>
+    </div>
+  `;
+}
+
+function buildChart(rows) {
+  const canvas = document.getElementById('bh-chart');
+  const dpr = window.devicePixelRatio || 1;
+  // Force layout before reading width (fixes LAN/iframe rendering)
+  const W = (canvas.parentElement && canvas.parentElement.offsetWidth > 50)
+               ? canvas.parentElement.offsetWidth - 48 : 780;
+  const H = 240;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const PAD = {top: 20, right: 30, bottom: 50, left: 60};
+  const cW = W - PAD.left - PAD.right;
+  const cH = H - PAD.top - PAD.bottom;
+  const vals = rows.map(r => r._mult);
+  const maxV = Math.max(...vals) * 1.12 || 0.1;
+  const today = new Date();
+
+  function xp(i) { return PAD.left + (i / Math.max(rows.length - 1, 1)) * cW; }
+  function yp(v) { return PAD.top + cH - (v / maxV) * cH; }
+
+  // Grid lines
+  for (let i = 0; i <= 4; i++) {
+    const y = PAD.top + (cH / 4) * i;
+    const v = maxV - (maxV / 4) * i;
+    ctx.strokeStyle = 'rgba(201,168,76,.08)'; ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(PAD.left, y); ctx.lineTo(PAD.left + cW, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#6b7a9c'; ctx.font = `${10 * dpr / dpr}px 'Josefin Sans',sans-serif`;
+    ctx.textAlign = 'right';
+    ctx.fillText(v.toFixed(4), PAD.left - 8, y + 4);
+  }
+
+  // X labels - show every Nth
+  const step = Math.max(1, Math.ceil(rows.length / 10));
+  ctx.fillStyle = '#6b7a9c'; ctx.textAlign = 'center'; ctx.font = '10px sans-serif';
+  rows.forEach((r, i) => {
+    if (i % step === 0 || i === rows.length - 1) {
+      ctx.fillText(String(r.label || '').slice(0, 8), xp(i), PAD.top + cH + 22);
+      ctx.strokeStyle = 'rgba(201,168,76,.06)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(xp(i), PAD.top); ctx.lineTo(xp(i), PAD.top + cH); ctx.stroke();
+    }
+  });
+
+  // Gradient fill under line
+  if (rows.length > 1) {
+    const grad = ctx.createLinearGradient(0, PAD.top, 0, PAD.top + cH);
+    grad.addColorStop(0, 'rgba(111,207,151,.25)');
+    grad.addColorStop(1, 'rgba(111,207,151,.01)');
+    ctx.beginPath();
+    ctx.moveTo(xp(0), yp(vals[0]));
+    rows.forEach((r, i) => ctx.lineTo(xp(i), yp(vals[i])));
+    ctx.lineTo(xp(rows.length - 1), PAD.top + cH);
+    ctx.lineTo(xp(0), PAD.top + cH);
+    ctx.closePath();
+    ctx.fillStyle = grad; ctx.fill();
+  }
+
+  // Main line
+  if (rows.length > 1) {
+    ctx.beginPath(); ctx.strokeStyle = '#6fcf97'; ctx.lineWidth = 2.5; ctx.setLineDash([]);
+    rows.forEach((r, i) => i === 0 ? ctx.moveTo(xp(i), yp(vals[i])) : ctx.lineTo(xp(i), yp(vals[i])));
+    ctx.stroke();
+  }
+
+  // Dots
+  rows.forEach((r, i) => {
+    const isNow = r.year === today.getFullYear() && r.month === (today.getMonth() + 1);
+    ctx.beginPath();
+    ctx.arc(xp(i), yp(vals[i]), isNow ? 6 : 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = isNow ? '#c9a84c' : '#6fcf97';
+    ctx.fill();
+    if (isNow) {
+      ctx.strokeStyle = '#e2c87a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(xp(i), yp(vals[i]), 9, 0, Math.PI * 2); ctx.stroke();
+    }
+  });
+
+  // Y-axis label
+  ctx.save();
+  ctx.translate(14, PAD.top + cH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = '#6b7a9c'; ctx.textAlign = 'center'; ctx.font = '9px sans-serif';
+  ctx.fillText('MULTIPLIER', 0, 0);
+  ctx.restore();
+}
+
+function buildTable(rows) {
+  const today = new Date();
+  document.getElementById('bh-tbody').innerHTML = [...rows].reverse().map(r => {
+    const isNow = r.year === today.getFullYear() && r.month === (today.getMonth() + 1);
+    return `<tr class="${isNow ? 'current-month' : ''}">
+      <td>${r.label}</td>
+      <td class="mult-val">${r.multiplier.toFixed(4)} <span style="font-size:.62em;color:var(--muted)">(${(r.multiplier*100).toFixed(2)}%)</span></td>
+      <td class="cream-val">$${Number(r.totalBudget).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+      <td class="muted-val">${r.citizens}</td>
+      <td class="cream-val">$${Number(r.perCapita).toFixed(2)}</td>
+    </tr>`;
+  }).join('');
+}
+
+loadData();
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Artist Profile — Ark</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0a0e1a;--navy2:#111827;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#e8dcc8;--muted:#7a8099;--border:rgba(201,168,76,.2);--green:#6fcf97}
+body{background:var(--navy);color:var(--cream);font-family:'Spectral',serif;min-height:100vh;padding-bottom:60px}
+.page-header{background:linear-gradient(180deg,rgba(17,24,39,.98),rgba(10,14,26,.95));border-bottom:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;gap:14px}
+
+.share-btn{padding:6px 12px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.share-btn:hover{border-color:var(--gold);color:var(--gold-light)}
+.share-btn.copied{border-color:var(--green);color:var(--green)}
+.back-btn{padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Spectral',serif;font-size:.7rem;letter-spacing:.15em;text-transform:uppercase;cursor:pointer;text-decoration:none}
+.content{max-width:820px;margin:0 auto;padding:30px 16px}
+.profile-header{display:flex;gap:24px;align-items:flex-start;margin-bottom:30px;flex-wrap:wrap}
+.profile-avatar{width:90px;height:90px;border-radius:50%;border:2px solid var(--gold);object-fit:cover;background:rgba(201,168,76,.1);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:2rem}
+.profile-name{font-family:'Playfair Display',serif;font-size:1.8rem;color:var(--gold-light);margin-bottom:4px}
+.profile-sub{font-size:.75rem;color:var(--muted);margin-bottom:10px}
+.score-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border:1px solid var(--gold);border-radius:20px;background:rgba(201,168,76,.08);font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold-light)}
+.score-badge .score-num{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light)}
+.btn{padding:10px 18px;border:none;border-radius:2px;font-family:'Spectral',serif;font-size:.72rem;font-weight:600;letter-spacing:.15em;text-transform:uppercase;cursor:pointer}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold-light));color:var(--navy)}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.section-label{font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.bio-text{font-size:.92rem;line-height:1.7;color:var(--cream);white-space:pre-wrap;margin-bottom:28px}
+.img-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:28px}
+.img-row img{width:140px;height:100px;object-fit:cover;border-radius:3px;cursor:zoom-in;border:1px solid var(--border)}
+.project-row{padding:12px 16px;border:1px solid var(--border);border-radius:3px;background:rgba(17,24,39,.6);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.project-row-title{font-family:'Playfair Display',serif;font-size:.95rem;color:var(--cream)}
+.project-row-meta{font-size:.7rem;color:var(--muted)}
+.score-history-item{padding:8px 14px;border-left:2px solid var(--gold);background:rgba(201,168,76,.04);border-radius:0 3px 3px 0;margin-bottom:6px;font-size:.8rem}
+.score-history-item .pts{color:var(--gold-light);font-family:'Playfair Display',serif;font-size:.95rem}
+/* Message modal */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;align-items:center;justify-content:center;padding:16px}
+.modal-bg.open{display:flex}
+.modal{background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid var(--border);border-radius:4px;width:100%;max-width:480px;padding:26px 22px}
+.modal h2{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:16px}
+.field{margin-bottom:12px}
+.field label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px}
+.field input,.field textarea{width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none}
+.err{display:none;padding:8px 12px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.8rem;margin-bottom:8px}
+.ok{display:none;padding:8px 12px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:var(--green);font-size:.8rem;margin-bottom:8px}
+#img-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:9999;align-items:center;justify-content:center;cursor:zoom-out}
+#img-overlay.open{display:flex}
+#img-overlay img{max-width:94vw;max-height:94vh;border-radius:4px}
+.not-found{text-align:center;padding:80px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <a href="/artistic-projects" class="back-btn">← Artistic Projects</a>
+    <button class="share-btn" id="share-btn" onclick="shareCurrentUrl()">&#128279; Share</button>
+    <button class="share-btn" id="edit-profile-btn" style="display:none;border-color:rgba(201,168,76,.5);color:var(--gold-light)" onclick="openEditProfile()">&#9998; Edit Profile</button>
+  <span style="font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light)" id="header-name">Artist Profile</span>
+</div>
+
+<div class="content" id="profile-content">
+  <div style="text-align:center;padding:60px;color:var(--muted);font-style:italic">Loading profile...</div>
+</div>
+
+<!-- Message / DM Section -->
+<div id="modal-msg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;align-items:center;justify-content:center;padding:16px">
+  <div style="background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid var(--border);border-radius:4px;width:100%;max-width:640px;height:500px;display:flex;flex-direction:column;overflow:hidden">
+    <!-- Header -->
+    <div style="padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
+      <div style="font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light)">&#x2709; Messages</div>
+      <button onclick="closeDM()" style="background:transparent;border:none;color:var(--muted);font-size:1.1rem;cursor:pointer">&#x2715;</button>
+    </div>
+    <!-- DM layout -->
+    <div style="display:flex;flex:1;overflow:hidden">
+      <!-- Conversation list -->
+      <div style="width:200px;border-right:1px solid var(--border);flex-shrink:0;overflow-y:auto;padding:10px 0">
+        <div id="dm-new-btn" onclick="dmNewMessage()" style="font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.12em;color:var(--gold);padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--border);text-align:center;text-transform:uppercase">+ New Message</div>
+        <div id="dm-conversations"></div>
+      </div>
+      <!-- Active conversation -->
+      <div style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+        <div id="dm-select-hint" style="flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-style:italic;font-size:.82rem">Select a conversation</div>
+        <div id="dm-active-view" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+          <div id="dm-header" style="padding:12px 14px;border-bottom:1px solid var(--border);font-family:'Playfair Display',serif;font-size:.9rem;color:var(--gold-light)"></div>
+          <div id="dm-messages" style="flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px"></div>
+          <div style="padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:8px;align-items:flex-end">
+            <textarea id="dm-input" placeholder="Write a message…" rows="1" maxlength="500" onkeydown="dmKeyDown(event)" style="flex:1;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:3px;padding:8px 10px;color:var(--cream);font-family:'Spectral',serif;font-size:.82rem;outline:none;resize:none;max-height:100px"></textarea>
+            <button onclick="dmSend()" style="background:linear-gradient(135deg,rgba(58,47,15,.9),var(--gold));border:none;border-radius:3px;padding:8px 14px;color:#0a0a05;font-family:'Josefin Sans',sans-serif;font-size:.58rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;white-space:nowrap">Send</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Login prompt for DM -->
+    <div id="dm-login-prompt" style="display:none;padding:20px;text-align:center">
+      <div style="color:var(--muted);font-size:.82rem;margin-bottom:12px">Log in to send messages</div>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+        <input type="number" id="dm-login-res" placeholder="Res#" style="width:80px;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:7px 10px;color:var(--cream);font-family:Spectral,serif;font-size:.82rem;outline:none">
+        <input type="password" id="dm-login-pw" placeholder="Password" style="width:130px;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:7px 10px;color:var(--cream);font-family:Spectral,serif;font-size:.82rem;outline:none" onkeydown="if(event.key==='Enter')dmLogin()">
+        <button onclick="dmLogin()" style="background:linear-gradient(135deg,var(--gold),var(--gold-light));border:none;border-radius:2px;padding:7px 14px;color:#0a0e1a;font-family:Spectral,serif;font-size:.7rem;font-weight:700;cursor:pointer">Log In</button>
+      </div>
+      <div id="dm-login-err" style="color:#e07070;font-size:.72rem;margin-top:8px;display:none"></div>
+    </div>
+  </div>
+</div>
+
+<div id="img-overlay" onclick="this.classList.remove('open')">
+  <img id="img-overlay-src">
+</div>
+
+<script>
+function compressImg(b64){
+  return new Promise(function(resolve){
+    var bytes=(b64.length*3)/4;
+    if(bytes<=500*1024){resolve(b64);return;}
+    var img=new Image();
+    img.onload=function(){
+      var c=document.createElement('canvas');
+      c.width=Math.round(img.naturalWidth/2);
+      c.height=Math.round(img.naturalHeight/2);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      resolve(c.toDataURL('image/jpeg',0.88));
+    };
+    img.onerror=function(){resolve(b64);};
+    img.src=b64;
+  });
+}
+
+function esc(s){var d=document.createElement('div');d.textContent=String(s||'');return d.innerHTML;}
+function fmt(n){return Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function timeAgo(ts){
+  if(!ts) return '';
+  var d=new Date(ts.replace(' ','T')+'Z'), now=new Date(), diff=Math.floor((now-d)/1000);
+  if(diff<60) return diff+'s ago';
+  if(diff<3600) return Math.floor(diff/60)+'m ago';
+  if(diff<86400) return Math.floor(diff/3600)+'h ago';
+  return d.toLocaleDateString();
+}
+
+var RES_ID = parseInt(location.pathname.split('/').pop()) || 0;
+var PROFILE_DATA = null;
+var SESSION = null;
+var DM_CURRENT_USER = null;
+var DM_POLL = null;
+
+// ── Session ──────────────────────────────────────────────────────────────────
+function loadSession() {
+  try {
+    var raw = ArkSession.getItem('ark_portal_session');
+    if (raw) SESSION = JSON.parse(raw);
+  } catch(e) {}
+}
+
+function dmApi(path, body) {
+  return fetch(path, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(Object.assign({}, body, {residentId: SESSION.resId, password: SESSION.password}))
+  });
+}
+
+// ── Profile ──────────────────────────────────────────────────────────────────
+async function loadProfile() {
+  if (!RES_ID) { document.getElementById('profile-content').innerHTML='<div class="not-found">Invalid artist ID.</div>'; return; }
+  try {
+    var d = await fetch('/api/art/profile/' + RES_ID).then(function(r){return r.json();});
+    PROFILE_DATA = d;
+    renderProfile(d);
+    document.getElementById('header-name').textContent = d.artistName;
+    document.title = d.artistName + ' — Ark Artist';
+  } catch(e) {
+    document.getElementById('profile-content').innerHTML = '<div class="not-found">Failed to load profile.</div>';
+  }
+}
+
+function renderProfile(d) {
+  var html = '';
+  html += '<div class="profile-header">';
+  if (d.profilePic) {
+    html += '<img class="profile-avatar" src="/api/art/media/' + esc(d.profilePic) + '" alt="' + esc(d.artistName) + '">';
+  } else if (d.images && d.images[0]) {
+    html += '<img class="profile-avatar" src="/api/art/media/' + esc(d.images[0]) + '" alt="' + esc(d.artistName) + '">';
+  } else {
+    html += '<div class="profile-avatar">&#x1F3A8;</div>';
+  }
+  html += '<div style="flex:1">';
+  html += '<div class="profile-name">' + esc(d.artistName) + '</div>';
+  html += '<div class="profile-sub">Res#' + d.resId + (d.artistName!==d.realName ? ' &bull; ' + esc(d.realName) : '') + '</div>';
+  html += '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">';
+  html += '<div class="score-badge">&#x2B50; Artist Score <span class="score-num">' + d.score + '</span></div>';
+  html += '<button class="btn btn-ghost" style="font-size:.62rem;padding:7px 14px" onclick="openDM()">&#x2709; Message</button>';
+  html += '</div></div></div>';
+
+  if (d.bio) {
+    html += '<div class="section-label">About</div>';
+    html += '<div class="bio-text">' + esc(d.bio) + '</div>';
+  }
+  if (d.images && d.images.length) {
+    html += '<div class="section-label">Gallery</div>';
+    html += '<div class="img-row">';
+    d.images.forEach(function(img) {
+      if (!img) return;
+      html += '<img src="/api/art/media/'+esc(img)+'" onclick="showImg(this.src)" alt="Artist image">';
+    });
+    html += '</div>';
+  }
+  if (d.video) {
+    html += '<div class="section-label">Video</div>';
+    html += '<video controls style="width:100%;max-height:360px;border-radius:3px;margin-bottom:28px;background:#000"><source src="/api/art/media/'+esc(d.video)+'" type="video/mp4"></video>';
+  }
+  if (d.scoreHistory && d.scoreHistory.length) {
+    html += '<div class="section-label">How They Earned Points</div>';
+    d.scoreHistory.forEach(function(h) {
+      html += '<div class="score-history-item"><span class="pts">+' + h.points + '</span> &mdash; ' + esc(h.reason||'') + ' <span style="color:var(--muted);font-size:.7rem">(' + (h.date||'') + ')</span></div>';
+    });
+    html += '<div style="margin-bottom:28px"></div>';
+  }
+  if (d.projects && d.projects.length) {
+    html += '<div class="section-label">Past Projects</div>';
+    html += '<div style="max-height:400px;overflow-y:auto;margin-bottom:28px">';
+    d.projects.forEach(function(p) {
+      html += '<div class="project-row">';
+      html += '<div><div class="project-row-title">' + esc(p.title) + '</div>';
+      if (p.location) html += '<div class="project-row-meta">&#x1F4CD; ' + esc(p.location) + '</div>';
+      html += '</div>';
+      html += '<a href="/artistic-projects" style="color:var(--gold-light);font-size:.7rem;text-decoration:none">View &#x2192;</a>';
+      html += '</div>';
+    });
+    html += '</div>';
+  }
+  if (!d.hasProfile && (!d.projects || !d.projects.length)) {
+    html += '<div style="text-align:center;padding:40px;color:var(--muted);font-style:italic">This artist has not set up their profile yet.</div>';
+  }
+  html += '<div id="ratings-wrap" style="margin-top:32px"></div>';
+  document.getElementById('profile-content').innerHTML = html;
+  if (SESSION && parseInt(SESSION.resId) === RES_ID) {
+    document.getElementById('edit-profile-btn').style.display = '';
+  }
+  loadRatings();
+}
+
+var MY_PROF_RATING=null, MY_PROF_COMMENT_COUNT=0;
+async function loadRatings(){
+  try{
+    var d=await fetch('/api/art/profile-ratings/'+RES_ID).then(function(r){return r.json();});
+    if(SESSION&&parseInt(SESSION.resId)!==RES_ID){MY_PROF_RATING=null;MY_PROF_COMMENT_COUNT=0;}
+    renderRatings(d);
+  }catch(e){}
+}
+
+function ratingBg(avg){
+  if(avg===null||avg===undefined) return 'rgba(26,36,64,.55)';
+  if(avg>=8) return 'rgba(30,80,40,.55)';   // green
+  if(avg>=6) return 'rgba(70,65,10,.55)';   // yellow
+  if(avg>=3) return 'rgba(80,20,20,.55)';   // red
+  return 'rgba(8,4,4,.75)';                  // near-black
+}
+function ratingBorder(avg){
+  if(avg===null||avg===undefined) return 'var(--border)';
+  if(avg>=8) return 'rgba(111,207,151,.45)';
+  if(avg>=6) return 'rgba(230,200,40,.45)';
+  if(avg>=3) return 'rgba(224,112,112,.45)';
+  return 'rgba(180,30,30,.6)';
+}
+function ratingBadgeColor(avg){
+  if(avg===null||avg===undefined) return 'var(--muted)';
+  if(avg>=8) return '#6fcf97';
+  if(avg>=6) return '#e6c828';
+  if(avg>=3) return '#e07070';
+  return '#c03030';
+}
+
+function renderRatings(d){
+  var wrap=document.getElementById('ratings-wrap');if(!wrap)return;
+  var TH='font-family:\'Josefin Sans\',sans-serif;font-size:.52rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border)';
+  var _bc=ratingBadgeColor(d.avgRating);var _bg=ratingBg(d.avgRating);var _bd=ratingBorder(d.avgRating);
+  var avgHtml=d.avgRating!=null
+    ?'<span style="font-family:\'Playfair Display\',serif;font-size:1.6rem;color:'+_bc+'">'+Number(d.avgRating).toFixed(1)+'</span><span style="color:var(--muted);font-size:.8rem"> / 10 &nbsp;('+d.ratingCount+' rating'+(d.ratingCount===1?'':'s')+')</span>'
+    :'<span style="color:var(--muted);font-size:.8rem">No ratings yet</span>';
+  var ratingForm='',commentForm='';
+  if(SESSION&&parseInt(SESSION.resId)!==RES_ID){
+    var sv=MY_PROF_RATING||5;
+    ratingForm='<div style="margin-top:14px"><div style="'+TH+'">Your Rating</div>'
+      +'<div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><input type="range" id="r-slider" min="1" max="10" value="'+sv+'" style="flex:1;accent-color:var(--gold)" oninput="document.getElementById(\'r-val\').textContent=this.value">'
+      +'<span id="r-val" style="font-family:\'Playfair Display\',serif;font-size:1.2rem;color:var(--gold-light);min-width:22px">'+sv+'</span><span style="color:var(--muted);font-size:.76rem">/ 10</span></div>'
+      +'<div style="display:flex;justify-content:space-between;font-size:.6rem;color:var(--muted);margin-bottom:10px"><span>1 — Poor</span><span>5 — Adequate</span><span>10 — Excellent</span></div>'
+      +'<div id="r-err" style="display:none;padding:6px 10px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.78rem;margin-bottom:8px"></div>'
+      +'<div id="r-ok" style="display:none;padding:6px 10px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:#6fcf97;font-size:.78rem;margin-bottom:8px"></div>'
+      +'<button style="padding:8px 18px;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a;border:none;border-radius:2px;font-family:\'Josefin Sans\',sans-serif;font-size:.58rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;cursor:pointer" id="r-btn" onclick="submitRating()">Submit Rating</button></div>';
+    var rem=3-MY_PROF_COMMENT_COUNT;
+    commentForm='<div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border)"><div style="'+TH+'">Leave a Comment</div>'
+      +(rem<=0?'<div style="font-size:.76rem;color:var(--muted);font-style:italic">You\'ve used all 3 comments on this artist.</div>'
+        :'<div style="font-size:.72rem;color:var(--muted);margin-bottom:8px">'+rem+' comment'+(rem===1?'':'s')+' remaining</div>'
+          +'<input id="c-name" placeholder="Display name (optional)" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:8px 12px;color:var(--cream);font-family:\'Spectral\',serif;font-size:.85rem;outline:none;margin-bottom:8px">'
+          +'<textarea id="c-body" rows="3" maxlength="600" placeholder="Your comment…" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:8px 12px;color:var(--cream);font-family:\'Spectral\',serif;font-size:.85rem;outline:none;resize:vertical;margin-bottom:8px"></textarea>'
+          +'<div id="c-err" style="display:none;padding:6px 10px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.78rem;margin-bottom:8px"></div>'
+          +'<div id="c-ok" style="display:none;padding:6px 10px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:#6fcf97;font-size:.78rem;margin-bottom:8px"></div>'
+          +'<button style="padding:8px 18px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:\'Josefin Sans\',sans-serif;font-size:.58rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;cursor:pointer" id="c-btn" onclick="submitComment()">Post Comment</button>'
+      )+'</div>';
+  } else if(!SESSION){
+    commentForm='<div style="font-size:.74rem;color:var(--muted);margin-top:10px">Log in via Citizen Portal to rate or comment.</div>';
+  }
+  var commentsList='';
+  if(d.comments&&d.comments.length){
+    commentsList='<div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">';
+    commentsList+=d.comments.map(function(c){return '<div style="padding:12px 14px;border:1px solid var(--border);border-left:3px solid '+_bc+';border-radius:3px;background:rgba(201,168,76,.02)"><div style="font-family:\'Josefin Sans\',sans-serif;font-size:.44rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:5px">'+esc(c.displayName)+'</div><div style="font-size:.84rem;line-height:1.65;color:var(--cream)">'+esc(c.body)+'</div></div>';}).join('');
+    commentsList+='</div>';
+  } else { commentsList='<div style="color:var(--muted);font-style:italic;font-size:.8rem;margin-top:12px">No comments yet.</div>'; }
+  var _cnt=(d.comments?d.comments.length:0);
+  wrap.innerHTML='<div class="section-label" style="color:'+_bc+';border-bottom-color:'+_bd+'">Community Ratings &amp; Comments <span style="font-family:\'Josefin Sans\',serif;font-size:.46rem;letter-spacing:.1em;color:var(--muted)">💬 '+_cnt+' comment'+(_cnt===1?'':'s')+'</span></div>'+'<div style="padding:12px 16px;border:1px solid '+_bd+';border-radius:3px;background:'+_bg+';margin-bottom:16px">'+avgHtml+'</div>'+ratingForm+commentForm+'<div style="margin-top:20px"><div style="font-family:\'Josefin Sans\',sans-serif;font-size:.46rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px">'+_cnt+' Comment'+(_cnt===1?'':'s')+'</div>'+commentsList+'</div>';
+}
+async function submitRating(){
+  var errEl=document.getElementById('r-err');errEl.style.display='none';var okEl=document.getElementById('r-ok');okEl.style.display='none';
+  var btn=document.getElementById('r-btn');btn.disabled=true;btn.textContent='Saving…';
+  var rating=parseInt(document.getElementById('r-slider').value);
+  try{var d=await fetch('/api/art/rate-profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password,profileRes:RES_ID,rating:rating})}).then(function(r){return r.json();});
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';}else{MY_PROF_RATING=rating;okEl.textContent='✓ Rating saved!';okEl.style.display='';setTimeout(function(){loadRatings();},800);}
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;btn.textContent='Submit Rating';
+}
+async function submitComment(){
+  var errEl=document.getElementById('c-err');errEl.style.display='none';var okEl=document.getElementById('c-ok');okEl.style.display='none';
+  var body=(document.getElementById('c-body')||{}).value||'';body=body.trim();
+  if(!body){errEl.textContent='Comment cannot be empty.';errEl.style.display='';return;}
+  var name=(document.getElementById('c-name')||{}).value||'Anonymous';
+  var btn=document.getElementById('c-btn');btn.disabled=true;btn.textContent='Posting…';
+  try{var d=await fetch('/api/art/comment-profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password,profileRes:RES_ID,body:body,displayName:name})}).then(function(r){return r.json();});
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';}else{MY_PROF_COMMENT_COUNT++;okEl.textContent='✓ Comment posted!';okEl.style.display='';if(document.getElementById('c-body'))document.getElementById('c-body').value='';setTimeout(function(){loadRatings();},800);}
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;btn.textContent='Post Comment';
+}
+
+// ── DM System ────────────────────────────────────────────────────────────────
+function openDM() {
+  var modal = document.getElementById('modal-msg');
+  modal.style.display = 'flex';
+  if (!SESSION) {
+    document.getElementById('dm-login-prompt').style.display = '';
+    document.querySelector('#modal-msg .dm-layout-inner').style.display = 'none';
+    return;
+  }
+  document.getElementById('dm-login-prompt').style.display = 'none';
+  loadDMConversations();
+  // Auto-open conversation with this artist
+  if (RES_ID && PROFILE_DATA) {
+    openDMConvo(RES_ID, PROFILE_DATA.artistName || PROFILE_DATA.realName || 'Artist');
+  }
+}
+
+function closeDM() {
+  document.getElementById('modal-msg').style.display = 'none';
+  if (DM_POLL) { clearInterval(DM_POLL); DM_POLL = null; }
+}
+
+async function dmLogin() {
+  var res = parseInt(document.getElementById('dm-login-res').value);
+  var pw  = document.getElementById('dm-login-pw').value;
+  var errEl = document.getElementById('dm-login-err');
+  errEl.style.display = 'none';
+  if (!res || !pw) { errEl.textContent='Enter Res# and password.'; errEl.style.display=''; return; }
+  try {
+    var r = await fetch('/login', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:res,password:pw})});
+    var d = await r.json();
+    if (!d.firstName) { errEl.textContent='Invalid credentials.'; errEl.style.display=''; return; }
+    SESSION = {resId: res, name: d.firstName+' '+(d.lastName||''), password: pw};
+    ArkSession.setItem('ark_portal_session', JSON.stringify(SESSION));
+    document.getElementById('dm-login-prompt').style.display = 'none';
+    loadDMConversations();
+    if (RES_ID && PROFILE_DATA) openDMConvo(RES_ID, PROFILE_DATA.artistName || 'Artist');
+  } catch(e) { errEl.textContent='Connection error.'; errEl.style.display=''; }
+}
+
+async function loadDMConversations() {
+  var el = document.getElementById('dm-conversations');
+  if (!SESSION) return;
+  try {
+    var r = await dmApi('/api/forum/dm/conversations', {});
+    var d = await r.json();
+    var convs = d.conversations || [];
+    if (!convs.length) {
+      el.innerHTML = '<div style="padding:14px;text-align:center;color:var(--muted);font-style:italic;font-size:.72rem">No conversations yet</div>';
+      return;
+    }
+    el.innerHTML = convs.map(function(c) {
+      var active = DM_CURRENT_USER === c.other_res_id;
+      var unread = c.unread_count > 0 ? '<span style="background:#e07070;color:#fff;font-family:Josefin Sans,sans-serif;font-size:.46rem;padding:2px 5px;border-radius:10px;flex-shrink:0">' + c.unread_count + '</span>' : '';
+      return '<div onclick="openDMConvo(' + c.other_res_id + ',\'' + esc(c.other_username||'User') + '\')" style="display:flex;gap:8px;align-items:center;padding:8px 10px;cursor:pointer;background:' + (active?'rgba(201,168,76,.08)':'') + ';transition:background .15s">'
+        + '<div style="width:30px;height:30px;border-radius:50%;border:1px solid var(--border);background:rgba(201,168,76,.1);display:flex;align-items:center;justify-content:center;font-size:.75rem;flex-shrink:0">&#x1F464;</div>'
+        + '<div style="flex:1;min-width:0">'
+        + '<div style="font-size:.78rem;color:var(--cream);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.other_username||'User') + '</div>'
+        + '<div style="font-family:Josefin Sans,sans-serif;font-size:.48rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc((c.last_message||'').substring(0,30)) + '</div>'
+        + '</div>' + unread + '</div>';
+    }).join('');
+  } catch(e) {}
+}
+
+async function openDMConvo(resId, username) {
+  DM_CURRENT_USER = resId;
+  document.getElementById('dm-select-hint').style.display = 'none';
+  var view = document.getElementById('dm-active-view');
+  view.style.display = 'flex';
+  document.getElementById('dm-header').textContent = username;
+  document.getElementById('dm-messages').innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);font-style:italic;font-size:.82rem">Loading…</div>';
+  loadDMConversations();
+  await loadDMMessages(resId);
+  if (DM_POLL) clearInterval(DM_POLL);
+  DM_POLL = setInterval(function(){ loadDMMessages(resId); }, 5000);
+}
+
+async function loadDMMessages(resId) {
+  if (!SESSION) return;
+  try {
+    var r = await dmApi('/api/forum/dm/messages', {otherResId: resId});
+    var d = await r.json();
+    var msgs = d.messages || [];
+    var container = document.getElementById('dm-messages');
+    var atBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 60;
+    container.innerHTML = msgs.length ? msgs.map(function(m) {
+      var isMine = m.sender_res_id === parseInt(SESSION.resId);
+      return '<div style="display:flex;flex-direction:column;align-items:' + (isMine?'flex-end':'flex-start') + '">'
+        + '<div style="max-width:75%;padding:8px 11px;border-radius:5px;font-size:.82rem;line-height:1.5;word-break:break-word;white-space:pre-wrap;'
+        + (isMine ? 'background:linear-gradient(135deg,rgba(58,47,15,.6),rgba(201,168,76,.2));border:1px solid rgba(201,168,76,.25);color:var(--cream)' : 'background:rgba(26,36,64,.7);border:1px solid var(--border);color:var(--cream)')
+        + '">' + esc(m.content) + '</div>'
+        + '<div style="font-family:Josefin Sans,sans-serif;font-size:.46rem;color:var(--muted);margin-top:3px">' + timeAgo(m.created_at) + '</div>'
+        + '</div>';
+    }).join('') : '<div style="padding:20px;text-align:center;color:var(--muted);font-style:italic;font-size:.82rem">No messages yet. Say hello!</div>';
+    if (atBottom || msgs.length < 5) container.scrollTop = container.scrollHeight;
+  } catch(e) {}
+}
+
+async function dmSend() {
+  if (!SESSION) return;
+  var input = document.getElementById('dm-input');
+  var content = input.value.trim();
+  if (!content || !DM_CURRENT_USER) return;
+  input.value = '';
+  try {
+    await dmApi('/api/forum/dm/send', {receiverResId: DM_CURRENT_USER, content: content});
+    loadDMMessages(DM_CURRENT_USER);
+    loadDMConversations();
+  } catch(e) {}
+}
+
+function dmKeyDown(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); dmSend(); }
+}
+
+async function dmNewMessage() {
+  var username = prompt('Enter the forum username or Res# to message:');
+  if (!username) return;
+  var resId = parseInt(username);
+  if (!isNaN(resId)) {
+    openDMConvo(resId, 'Res#' + resId);
+    return;
+  }
+  try {
+    var r = await dmApi('/api/forum/profile/find', {forumUsername: username});
+    var d = await r.json();
+    if (d.error || !d.profile) { alert('User not found: ' + username); return; }
+    openDMConvo(d.profile.res_id, d.profile.forum_username);
+  } catch(e) { alert('Error finding user.'); }
+}
+
+function showImg(src) {
+  document.getElementById('img-overlay-src').src = src;
+  document.getElementById('img-overlay').classList.add('open');
+}
+
+loadSession();
+loadProfile();
+
+function shareCurrentUrl(){
+  var url='https://arkology.org'+location.pathname;
+  function fallback(){
+    var ta=document.createElement('textarea');
+    ta.value=url;ta.style.cssText='position:fixed;top:-9999px;left:-9999px;opacity:0';
+    document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,99999);
+    var ok=document.execCommand('copy');document.body.removeChild(ta);
+    if(ok){flash();}else{prompt('Copy this link:',url);}
+  }
+  function flash(){
+    var btn=document.getElementById('share-btn');
+    if(btn){btn.innerHTML='Copied!';btn.classList.add('copied');
+      setTimeout(function(){btn.innerHTML='&#128279; Share';btn.classList.remove('copied');},2000);}
+  }
+  if(navigator.clipboard&&window.isSecureContext){
+    navigator.clipboard.writeText(url).then(flash).catch(fallback);
+  }else{fallback();}
+}
+</script>
+
+<!-- Edit Profile Modal -->
+<div id="modal-edit-profile" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:1000;align-items:flex-start;justify-content:center;overflow-y:auto;padding:20px" onclick="if(event.target===this)this.style.display='none'">
+  <div style="background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid var(--border);border-radius:4px;width:100%;max-width:620px;padding:28px 24px;margin:auto;position:relative">
+    <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent)"></div>
+    <div style="font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:18px">&#9998; Edit Profile</div>
+
+    <div style="margin-bottom:10px"><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Display Name</label>
+    <input id="ep-name" maxlength="80" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:8px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none"></div>
+
+    <div style="margin-bottom:10px"><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Bio (600 chars)</label>
+    <textarea id="ep-bio" rows="4" maxlength="600" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:8px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none;resize:vertical"></textarea></div>
+
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin:14px 0 8px">Profile Picture (JPG/PNG, 2MB)</div>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+      <div id="ep-pic-preview" style="width:60px;height:60px;border-radius:50%;border:2px solid var(--border);background:rgba(201,168,76,.08);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0">🎨</div>
+      <div><input type="file" id="ep-pic-input" accept="image/jpeg,image/png" style="display:none" onchange="epFile(event,'pic')">
+      <button onclick="document.getElementById('ep-pic-input').click()" style="padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">Upload Photo</button>
+      <div id="ep-pic-status" style="font-size:.6rem;color:var(--muted);margin-top:3px"></div></div>
+    </div>
+
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:8px">Gallery Images (up to 6, JPG/PNG, 2MB each)</div>
+    <input type="file" id="ep-gallery-input" accept="image/jpeg,image/png" multiple style="display:none" onchange="epGallery(event)">
+    <div style="margin-bottom:6px"><button onclick="document.getElementById('ep-gallery-input').click()" style="padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">+ Add Images</button></div>
+    <div id="ep-gallery-thumbs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"></div>
+
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:8px">Video (MP4, 20MB)</div>
+    <input type="file" id="ep-video-input" accept="video/mp4" style="display:none" onchange="epFile(event,'video')">
+    <div style="margin-bottom:18px"><button onclick="document.getElementById('ep-video-input').click()" style="padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">Upload Video</button>
+    <span id="ep-video-status" style="font-size:.6rem;color:var(--muted);margin-left:10px"></span></div>
+
+    <div id="ep-err" style="display:none;padding:8px 12px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.78rem;margin-bottom:10px"></div>
+    <div id="ep-ok" style="display:none;padding:8px 12px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:#6fcf97;font-size:.78rem;margin-bottom:10px"></div>
+    <div style="display:flex;gap:10px">
+      <button onclick="document.getElementById('modal-edit-profile').style.display='none'" style="padding:10px 18px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;cursor:pointer">Cancel</button>
+      <button id="ep-save-btn" onclick="submitProfile()" style="padding:10px 24px;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a;border:none;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer">Save Profile</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var EP_PIC=null, EP_VID=null, EP_IMGS=[];
+
+function openEditProfile(){
+  if(!SESSION)return;
+  document.getElementById('ep-name').value=(PROFILE_DATA&&PROFILE_DATA.contractorName)||(PROFILE_DATA&&PROFILE_DATA.artistName)||'';
+  document.getElementById('ep-bio').value=PROFILE_DATA&&PROFILE_DATA.bio||'';
+  document.getElementById('ep-bio').value=d&&d.bio||'';
+  EP_PIC=null; EP_VID=null; EP_IMGS=[];
+  document.getElementById('ep-pic-status').textContent='';
+  document.getElementById('ep-video-status').textContent='';
+  document.getElementById('ep-err').style.display='none';
+  document.getElementById('ep-ok').style.display='none';
+  document.getElementById('ep-gallery-thumbs').innerHTML='';
+  if(PROFILE_DATA&&PROFILE_DATA.profilePic){
+    document.getElementById('ep-pic-preview').innerHTML='<img src="/api/art/media/'+encodeURIComponent(d.profilePic)+'" style="width:100%;height:100%;object-fit:cover">';
+  }
+  document.getElementById('modal-edit-profile').style.display='flex';
+}
+
+function epFile(e,type){
+  var f=e.target.files[0]; if(!f)return;
+  var maxMB=type==='video'?20:2;
+  if(f.size>maxMB*1024*1024){alert(f.name+' exceeds '+maxMB+'MB');e.target.value='';return;}
+  var r=new FileReader();
+  r.onload=function(ev){
+    if(type==='pic'){
+      compressImg(ev.target.result).then(function(c64){
+        EP_PIC=c64;
+        document.getElementById('ep-pic-preview').innerHTML='<img src="'+c64+'" style="width:100%;height:100%;object-fit:cover">';
+        document.getElementById('ep-pic-status').textContent='✓ '+f.name;
+      });
+    }
+    if(type==='video'){EP_VID=ev.target.result;document.getElementById('ep-video-status').textContent='✓ '+f.name;}
+  };r.readAsDataURL(f);e.target.value='';
+}

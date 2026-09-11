@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recall Hexarchy — Arkology</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0a0e1a;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#e8dcc8;--muted:#7a8099;--border:rgba(201,168,76,.2);--red:#e07070;--green:#6fcf97}
+html,body{min-height:100%;background:var(--navy);color:var(--cream);font-family:'Spectral',serif;padding-bottom:60px}
+.page-header{background:linear-gradient(180deg,rgba(17,24,39,.98),rgba(10,14,26,.92));border-bottom:1px solid var(--border);padding:14px 24px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:100;backdrop-filter:blur(8px)}
+.back-btn{padding:6px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;text-decoration:none;transition:all .2s}
+.back-btn:hover{border-color:var(--gold);color:var(--gold-light)}
+.content{max-width:660px;margin:0 auto;padding:32px 18px}
+.section-label{font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin:22px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+/* Progress bar */
+.recall-progress-wrap{padding:20px;border:1px solid rgba(224,112,112,.2);border-radius:4px;background:rgba(224,112,112,.03);margin-bottom:24px}
+.progress-bar-bg{height:12px;background:rgba(255,255,255,.07);border-radius:6px;overflow:hidden;margin:10px 0 6px}
+.progress-bar-fill{height:100%;border-radius:6px;transition:width .6s}
+/* Vote form */
+.field{margin-bottom:14px}
+.field label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.13em;text-transform:uppercase;color:var(--gold);margin-bottom:6px}
+.field textarea,.field input{width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:10px 13px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none;transition:border-color .2s}
+.field textarea:focus,.field input:focus{border-color:rgba(201,168,76,.5)}
+.btn{padding:10px 20px;border:none;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.62rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.btn-red{background:linear-gradient(135deg,#c03030,#e07070);color:#fff}
+.btn-red:hover{box-shadow:0 4px 16px rgba(192,48,48,.4);transform:translateY(-1px)}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.btn-ghost:hover{border-color:var(--gold);color:var(--gold-light)}
+.err{display:none;padding:8px 12px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:var(--red);font-size:.8rem;margin-bottom:10px}
+.ok{display:none;padding:8px 12px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:var(--green);font-size:.8rem;margin-bottom:10px}
+/* Timeline */
+.vote-log{max-height:420px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px}
+.vote-row{padding:12px 14px;border:1px solid var(--border);border-radius:3px;background:rgba(201,168,76,.02);font-size:.8rem}
+.vote-row-meta{font-family:'Josefin Sans',sans-serif;font-size:.44rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.vote-row-reason{color:var(--cream);line-height:1.55;font-style:italic}
+.login-box{padding:16px;border:1px solid var(--border);border-radius:3px;background:rgba(201,168,76,.03);margin-bottom:20px}
+</style>
+</head>
+<body>
+<div class="page-header">
+  <a href="/hexarchy" class="back-btn">← Hexarchy</a>
+  <div style="font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light)">⚠ Recall Hexarchy</div>
+</div>
+
+<div class="content">
+  <div style="font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px">One vote per Res# &bull; Expires after 30 days &bull; UBI-enabled citizens only</div>
+
+  <div class="section-label">Current Recall Status</div>
+  <div class="recall-progress-wrap">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+      <div style="font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--red)" id="recall-pct-label">—%</div>
+      <div id="recall-status-badge" style="font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.1em;text-transform:uppercase;padding:4px 12px;border-radius:2px;border:1px solid rgba(224,112,112,.3);color:var(--red)">Loading…</div>
+    </div>
+    <div class="progress-bar-bg">
+      <div id="recall-fill" class="progress-bar-fill" style="width:0%;background:linear-gradient(90deg,#c03030,#e07070)"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin-top:4px">
+      <span id="recall-count-label">0 votes</span>
+      <span id="recall-threshold-label">Threshold: —</span>
+    </div>
+    <!-- Threshold marker -->
+    <div style="position:relative;height:4px;margin-top:2px">
+      <div id="threshold-marker" style="position:absolute;top:0;height:8px;width:2px;background:var(--gold-light);transform:translateY(-6px);border-radius:1px"></div>
+    </div>
+    <div id="recall-election-notice" style="display:none;margin-top:12px;padding:10px 14px;background:rgba(224,112,112,.1);border:1px solid rgba(224,112,112,.35);border-radius:3px;font-size:.8rem;color:var(--red)">
+      ⚠ Threshold reached — a Hexarchy Election has been automatically triggered.
+    </div>
+  </div>
+
+  <!-- Login / vote form -->
+  <div class="section-label">Cast Your Vote</div>
+  <div id="login-box" class="login-box">
+    <div style="font-size:.8rem;color:var(--muted);margin-bottom:12px">Log in to cast or update your recall vote. Only UBI-enabled residents may vote.</div>
+    <div class="field"><label>Resident #</label><input type="number" id="v-res" placeholder="Your Res#" min="1"></div>
+    <div class="field"><label>Password</label><input type="password" id="v-pw" placeholder="Your password" onkeydown="if(event.key==='Enter')tryLogin()"></div>
+    <div class="err" id="l-err"></div>
+    <button class="btn btn-ghost" id="l-btn" onclick="tryLogin()">Verify Identity →</button>
+  </div>
+
+  <div id="vote-box" style="display:none">
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.1em;color:var(--green);margin-bottom:14px" id="logged-as"></div>
+    <div class="field">
+      <label>Reason for Recall (required, max 500 chars)</label>
+      <textarea id="v-reason" rows="4" maxlength="500" placeholder="State your reason for calling for a recall election…" oninput="document.getElementById('v-char').textContent=this.value.length"></textarea>
+      <div style="text-align:right;font-size:.55rem;color:var(--muted);margin-top:3px"><span id="v-char">0</span>/500</div>
+    </div>
+    <div class="err" id="v-err"></div>
+    <div class="ok"  id="v-ok"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-red" id="v-btn" onclick="castVote()">⚠ Submit Recall Vote</button>
+      <button class="btn btn-ghost" id="rm-btn" style="display:none" onclick="removeVote()">Remove My Vote</button>
+    </div>
+  </div>
+
+  <div class="section-label">Recent Recall Votes</div>
+  <div id="vote-log" class="vote-log">
+    <div style="color:var(--muted);font-style:italic;font-size:.82rem">Loading…</div>
+  </div>
+</div>
+
+<script>
+var SESSION=null;
+var RECALL_DATA=null;
+
+function esc(s){var d=document.createElement('div');d.textContent=String(s||'');return d.innerHTML;}
+
+function loadSession(){
+  try{var r=ArkSession.getItem('ark_portal_session');if(r)SESSION=JSON.parse(r);}catch(e){}
+}
+
+function timeAgo(iso){
+  if(!iso)return '';
+  var diff=Math.floor((Date.now()-new Date(iso+'Z').getTime())/1000);
+  if(diff<60)return 'just now';
+  if(diff<3600)return Math.floor(diff/60)+'m ago';
+  if(diff<86400)return Math.floor(diff/3600)+'h ago';
+  return Math.floor(diff/86400)+'d ago';
+}
+
+async function loadStatus(){
+  try{
+    var d=await fetch('/api/recall/status').then(function(r){return r.json();});
+    RECALL_DATA=d;
+    var pct=Math.min(d.pct||0,100);
+    var threshPct=d.total_ubi>0?Math.round((d.threshold/d.total_ubi)*100):33;
+    document.getElementById('recall-fill').style.width=pct+'%';
+    document.getElementById('recall-pct-label').textContent=pct.toFixed(1)+'%';
+    document.getElementById('recall-count-label').textContent=d.count+' vote'+(d.count===1?'':'s')+' cast';
+    document.getElementById('recall-threshold-label').textContent='1/3 threshold: '+Math.ceil(d.threshold)+' of '+d.total_ubi+' UBI citizens';
+    // Threshold marker position
+    document.getElementById('threshold-marker').style.left=Math.min(threshPct,100)+'%';
+    var badge=document.getElementById('recall-status-badge');
+    if(d.passed){
+      badge.textContent='THRESHOLD REACHED';
+      badge.style.color='#e07070';
+      badge.style.borderColor='rgba(224,112,112,.6)';
+      document.getElementById('recall-election-notice').style.display='';
+    } else {
+      badge.textContent=pct.toFixed(1)+'% — Needs '+threshPct+'%';
+      badge.style.color='var(--muted)';
+      badge.style.borderColor='rgba(201,168,76,.2)';
+    }
+    // Vote log
+    var log=document.getElementById('vote-log');
+    if(!d.votes||!d.votes.length){
+      log.innerHTML='<div style="color:var(--muted);font-style:italic;font-size:.82rem">No recall votes cast yet.</div>';
+    } else {
+      log.innerHTML=d.votes.map(function(v){
+        return '<div class="vote-row">'
+          +'<div class="vote-row-meta">Res #'+v.res_id+' &bull; '+timeAgo(v.voted_at)+'</div>'
+          +(v.reason?'<div class="vote-row-reason">'+esc(v.reason)+'</div>':'<div style="color:var(--muted);font-style:italic;font-size:.76rem">No reason given</div>')
+        +'</div>';
+      }).join('');
+    }
+    // Check if current user has already voted
+    if(SESSION&&d.votes){
+      var myVote=d.votes.find(function(v){return v.res_id===parseInt(SESSION.resId);});
+      if(myVote){
+        document.getElementById('v-reason').value=myVote.reason||'';
+        document.getElementById('v-char').textContent=(myVote.reason||'').length;
+        document.getElementById('rm-btn').style.display='';
+        document.getElementById('v-btn').textContent='Update My Vote';
+      }
+    }
+  }catch(e){
+    document.getElementById('vote-log').innerHTML='<div style="color:var(--red);font-size:.8rem">Failed to load recall status.</div>';
+  }
+}
+
+async function tryLogin(){
+  var res=parseInt(document.getElementById('v-res').value);
+  var pw=document.getElementById('v-pw').value.trim();
+  var errEl=document.getElementById('l-err');errEl.style.display='none';
+  if(!res||!pw){errEl.textContent='Enter Res# and password.';errEl.style.display='';return;}
+  var btn=document.getElementById('l-btn');btn.disabled=true;btn.textContent='Verifying…';
+  try{
+    var r=await fetch('/verify-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:res,password:pw})}).then(function(r){return r.json();});
+    if(!r.valid){errEl.textContent=r.error||'Invalid credentials.';errEl.style.display='';btn.disabled=false;btn.textContent='Verify Identity →';return;}
+    SESSION={resId:res,password:pw,name:r.firstName+' '+(r.lastName||'')};
+    ArkSession.setItem('ark_portal_session',JSON.stringify(SESSION));
+    document.getElementById('login-box').style.display='none';
+    document.getElementById('vote-box').style.display='';
+    document.getElementById('logged-as').textContent='Verified: Res #'+res+' — '+SESSION.name;
+    await loadStatus();
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;btn.textContent='Verify Identity →';
+}
+
+async function castVote(){
+  var reason=document.getElementById('v-reason').value.trim();
+  var errEl=document.getElementById('v-err');errEl.style.display='none';
+  var okEl=document.getElementById('v-ok');okEl.style.display='none';
+  if(!reason){errEl.textContent='Please provide a reason for the recall vote.';errEl.style.display='';return;}
+  var btn=document.getElementById('v-btn');btn.disabled=true;btn.textContent='Submitting…';
+  try{
+    var d=await fetch('/api/recall/vote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password,reason:reason})}).then(function(r){return r.json();});
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';btn.disabled=false;btn.textContent='⚠ Submit Recall Vote';return;}
+    okEl.textContent='✓ Recall vote recorded. '+d.count+' total votes.'+( d.passed?' Threshold reached — Election triggered!':'');
+    okEl.style.display='';
+    btn.textContent='Update My Vote';btn.disabled=false;
+    document.getElementById('rm-btn').style.display='';
+    await loadStatus();
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;
+}
+
+async function removeVote(){
+  if(!confirm('Remove your recall vote?'))return;
+  try{
+    var d=await fetch('/api/recall/remove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password})}).then(function(r){return r.json();});
+    if(d.success){
+      document.getElementById('rm-btn').style.display='none';
+      document.getElementById('v-btn').textContent='⚠ Submit Recall Vote';
+      document.getElementById('v-reason').value='';
+      document.getElementById('v-char').textContent='0';
+      await loadStatus();
+    }
+  }catch(e){}
+}
+
+loadSession();
+loadStatus();
+if(SESSION){
+  document.getElementById('login-box').style.display='none';
+  document.getElementById('vote-box').style.display='';
+  document.getElementById('logged-as').textContent='Logged in as Res #'+SESSION.resId;
+}
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

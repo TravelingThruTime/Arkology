@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ark Map — Arkology</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0a0e1a;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#e8dcc8;--muted:#7a8099;--border:rgba(201,168,76,.2);--green:#6fcf97}
+html,body{height:100%;background:var(--navy);color:var(--cream);font-family:'Spectral',serif}
+
+/* ── Header ── */
+.header{position:fixed;top:0;left:0;right:0;z-index:1000;background:linear-gradient(180deg,rgba(10,14,26,.98),rgba(10,14,26,.92));border-bottom:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;backdrop-filter:blur(8px)}
+.header-left{display:flex;align-items:center;gap:14px}
+.back-btn{padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-size:.68rem;letter-spacing:.15em;text-transform:uppercase;text-decoration:none;font-family:'Josefin Sans',sans-serif;transition:all .2s}
+.back-btn:hover{border-color:var(--gold);color:var(--gold-light)}
+.page-title{font-family:'Playfair Display',serif;font-size:1.15rem;color:var(--gold-light)}
+.add-ark-btn{padding:9px 18px;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a;border:none;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.62rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.add-ark-btn:hover{box-shadow:0 4px 18px rgba(201,168,76,.35);transform:translateY(-1px)}
+
+/* ── Map ── */
+#map{position:fixed;top:56px;left:0;right:0;bottom:0;z-index:1}
+
+/* ── Ark popup card (400×600) ── */
+.ark-card-wrap{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2000;display:none}
+.ark-card-wrap.open{display:block}
+.ark-card{width:400px;height:600px;background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid var(--border);border-radius:6px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.7)}
+.ark-card-close{position:absolute;top:10px;right:12px;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);font-size:.9rem;z-index:10;line-height:1}
+.ark-card-close:hover{color:var(--cream);border-color:var(--gold)}
+.ark-card-img{width:100%;height:180px;object-fit:cover;flex-shrink:0;background:rgba(201,168,76,.06);display:flex;align-items:center;justify-content:center;font-size:3rem}
+.ark-card-body{padding:18px;flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.ark-card-name{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:2px}
+.ark-card-meta{font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.ark-card-bio{font-size:.82rem;line-height:1.65;color:var(--cream);flex:1}
+.ark-card-footer{padding:14px 18px;border-top:1px solid var(--border);flex-shrink:0}
+.see-more-btn{width:100%;padding:10px;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a;border:none;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.62rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.see-more-btn:hover{box-shadow:0 4px 14px rgba(201,168,76,.35)}
+.card-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1999}
+.card-overlay.open{display:block}
+
+/* ── Modals ── */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:3000;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto}
+.modal-bg.open{display:flex}
+.modal{background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid var(--border);border-radius:6px;width:100%;max-width:560px;padding:28px 24px;margin:auto}
+.modal h2{font-family:'Playfair Display',serif;font-size:1.05rem;color:var(--gold-light);margin-bottom:6px}
+.modal-sub{font-size:.75rem;color:var(--muted);margin-bottom:20px}
+.field{margin-bottom:13px}
+.field label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px}
+.field input,.field textarea,.field select{width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none;transition:border-color .2s}
+.field input:focus,.field textarea:focus{border-color:rgba(201,168,76,.5)}
+.field textarea{resize:vertical}
+.field-row{display:grid;grid-template-columns:1fr 90px;gap:10px}
+.field-row3{display:grid;grid-template-columns:1fr 90px 90px;gap:10px}
+.char-count{text-align:right;font-size:.55rem;color:var(--muted);margin-top:3px}
+.btn{padding:10px 18px;border:none;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.btn-ghost:hover{border-color:var(--gold);color:var(--gold-light)}
+.err{display:none;padding:9px 12px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.8rem;margin-bottom:10px}
+.ok{display:none;padding:9px 12px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:var(--green);font-size:.8rem;margin-bottom:10px}
+.thumb-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.thumb-row img{width:58px;height:44px;object-fit:cover;border-radius:2px;border:1px solid var(--border)}
+
+/* ── Map pin pick indicator ── */
+#pin-pick-bar{display:none;position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:2500;background:rgba(10,14,26,.93);border:1px solid var(--gold);border-radius:3px;padding:10px 20px;font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-light);pointer-events:none;backdrop-filter:blur(8px)}
+
+/* ── Leaflet overrides ── */
+.leaflet-container{background:#0d1525!important}
+.leaflet-popup-content-wrapper{background:rgba(17,24,39,.97);border:1px solid var(--border);color:var(--cream);border-radius:4px;box-shadow:0 8px 32px rgba(0,0,0,.6)}
+.leaflet-popup-tip{background:rgba(17,24,39,.97)}
+.leaflet-popup-content{margin:10px 14px;font-family:'Spectral',serif;font-size:.82rem}
+
+/* ── Custom ark icon ── */
+.ark-map-icon{width:60px;height:60px;border-radius:50%;border:2px solid var(--gold);object-fit:cover;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.6);background:rgba(201,168,76,.12);display:flex;align-items:center;justify-content:center;font-size:1.6rem}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <a href="/" class="back-btn">← Home</a>
+    <div class="page-title">⬡ Ark Map</div>
+  </div>
+  <button class="add-ark-btn" onclick="openAddArk()">+ Add Ark</button>
+</div>
+
+<div id="map"></div>
+<div id="pin-pick-bar">📍 Click anywhere on the map to place your Ark location</div>
+
+<!-- Card overlay backdrop -->
+<div class="card-overlay" id="card-overlay" onclick="closeCard()"></div>
+
+<!-- Ark info card (400×600) -->
+<div class="ark-card-wrap" id="ark-card-wrap">
+  <div class="ark-card">
+    <div style="position:relative">
+      <div id="ark-card-img-wrap"></div>
+      <div class="ark-card-close" onclick="closeCard()">✕</div>
+    </div>
+    <div class="ark-card-body" id="ark-card-body"></div>
+    <div class="ark-card-footer">
+      <button class="see-more-btn" id="see-more-btn">See More →</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOGIN MODAL -->
+<div class="modal-bg" id="modal-login">
+  <div class="modal">
+    <h2>Add an Ark Location</h2>
+    <p class="modal-sub">Log in with your Ark resident credentials to submit a new location.</p>
+    <div class="field">
+      <label>Resident #</label>
+      <input type="number" id="login-res" placeholder="Your Res#">
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="login-pw" placeholder="Your password" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <div class="err" id="login-err"></div>
+    <div style="display:flex;gap:10px;margin-top:6px">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-login').classList.remove('open')">Back</button>
+      <button class="btn btn-gold" id="login-btn" onclick="doLogin()">Log In →</button>
+    </div>
+  </div>
+</div>
+
+<!-- CREATE ARK MODAL -->
+<div class="modal-bg" id="modal-create">
+  <div class="modal" style="max-width:640px">
+    <h2>🏙️ New Ark Location</h2>
+    <p class="modal-sub">Fill in the details for your Arkology city, then click the map to drop a pin.</p>
+
+    <div class="field">
+      <label>Ark Name <span style="color:#e07070">*</span></label>
+      <input id="ark-name" maxlength="120" placeholder="e.g. Arkopolis East">
+    </div>
+
+    <div class="field">
+      <label>Status <span style="color:#e07070">*</span></label>
+      <div id="status-btns" style="display:flex;gap:8px;margin-top:2px">
+        <button type="button" class="status-btn active" data-val="Planning"   onclick="setStatus('Planning')"   style="flex:1;padding:9px 6px;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.56rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;border:2px solid rgba(201,168,76,.5);background:rgba(201,168,76,.12);color:var(--gold-light);transition:all .2s">📋 Planning</button>
+        <button type="button" class="status-btn"        data-val="Building"   onclick="setStatus('Building')"   style="flex:1;padding:9px 6px;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.56rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;border:2px solid var(--border);background:transparent;color:var(--muted);transition:all .2s">🏗️ Building</button>
+        <button type="button" class="status-btn"        data-val="Complete"   onclick="setStatus('Complete')"   style="flex:1;padding:9px 6px;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.56rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;border:2px solid var(--border);background:transparent;color:var(--muted);transition:all .2s">✅ Complete</button>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label>Population</label>
+        <input type="number" id="ark-pop" placeholder="e.g. 4200">
+      </div>
+      <div class="field">
+        <label>Year</label>
+        <input type="number" id="ark-pop-year" placeholder="2025" min="1900" max="2100">
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label>GDP / Capita ($)</label>
+        <input type="number" id="ark-gdp" placeholder="e.g. 55000">
+      </div>
+      <div class="field">
+        <label>Year</label>
+        <input type="number" id="ark-gdp-year" placeholder="2025" min="1900" max="2100">
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label>Year Established</label>
+        <input type="number" id="ark-est" placeholder="e.g. 2022" min="1900" max="2100">
+      </div>
+      <div class="field">
+        <label>Land Area (acres)</label>
+        <input type="number" id="ark-area" placeholder="e.g. 8.5" step="0.01">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Website</label>
+      <input type="url" id="ark-website" placeholder="https://...">
+    </div>
+
+    <div class="field-row3">
+      <div class="field">
+        <label>Phone (optional)</label>
+        <input type="tel" id="ark-phone" placeholder="+1 (555) 000-0000">
+      </div>
+      <div class="field" style="grid-column:span 2">
+        <label>Email (optional)</label>
+        <input type="email" id="ark-email" placeholder="contact@yourark.com">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Twitter / X (optional)</label>
+      <input type="text" id="ark-twitter" maxlength="80" placeholder="@YourArkHandle">
+    </div>
+
+    <div class="field">
+      <label>Bio / Description (max 1200 characters)</label>
+      <textarea id="ark-bio" rows="5" maxlength="1200" placeholder="Tell us about your Ark…" oninput="document.getElementById('ark-bio-char').textContent=this.value.length"></textarea>
+      <div class="char-count"><span id="ark-bio-char">0</span> / 1200</div>
+    </div>
+
+    <div class="field">
+      <label>Profile Picture (JPG/PNG, 2 MB max)</label>
+      <input type="file" id="ark-profile-input" accept="image/jpeg,image/jpg,image/png" style="display:none" onchange="handleProfile(event)">
+      <button class="btn btn-ghost" style="font-size:.58rem;padding:7px 12px" onclick="document.getElementById('ark-profile-input').click()">+ Upload Profile Picture</button>
+      <div id="ark-profile-preview" style="margin-top:6px"></div>
+    </div>
+
+    <div class="field">
+      <label>Gallery Images (up to 6 × JPG/PNG, 2 MB each)</label>
+      <input type="file" id="ark-imgs-input" accept="image/jpeg,image/jpg,image/png" multiple style="display:none" onchange="handleImages(event)">
+      <button class="btn btn-ghost" style="font-size:.58rem;padding:7px 12px" onclick="document.getElementById('ark-imgs-input').click()">+ Add Images</button>
+      <div id="ark-imgs-thumbs" class="thumb-row"></div>
+    </div>
+
+    <div class="field">
+      <label>Video (MP4, 20 MB max)</label>
+      <input type="file" id="ark-vid-input" accept="video/mp4" style="display:none" onchange="handleVideo(event)">
+      <button class="btn btn-ghost" style="font-size:.58rem;padding:7px 12px" onclick="document.getElementById('ark-vid-input').click()">+ Add Video</button>
+      <div id="ark-vid-status" style="font-size:.72rem;color:var(--muted);margin-top:4px"></div>
+    </div>
+
+    <div class="field">
+      <label>Brochure / Document (PDF, 10 MB max)</label>
+      <input type="file" id="ark-pdf-input" accept="application/pdf" style="display:none" onchange="handlePdf(event)">
+      <button class="btn btn-ghost" style="font-size:.58rem;padding:7px 12px" onclick="document.getElementById('ark-pdf-input').click()">+ Add PDF Brochure</button>
+      <div id="ark-pdf-status" style="font-size:.72rem;color:var(--muted);margin-top:4px"></div>
+    </div>
+
+    <div class="field">
+      <label>Map Location <span style="color:#e07070">*</span></label>
+      <div id="pin-status" style="font-size:.78rem;color:var(--muted);padding:8px 0">No location selected — close this modal and click the map to place a pin.</div>
+      <button class="btn btn-ghost" style="font-size:.58rem;padding:7px 12px;margin-top:4px" onclick="startPinPick()">📍 Pick on Map</button>
+    </div>
+
+    <div class="err" id="create-err"></div>
+    <div class="ok"  id="create-ok"></div>
+    <div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-create').classList.remove('open')">Cancel</button>
+      <button class="btn btn-gold" id="create-btn" onclick="submitArk()">Submit Ark Location</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+var SESSION = null;
+var ARK_PROFILE = null;
+var ARK_IMAGES  = [];
+var ARK_VIDEO   = null;
+var ARK_PDF     = null;
+var PICKED_LAT  = null;
+var PICKED_LNG  = null;
+var PICKING_PIN = false;
+var ALL_ARKS    = [];
+var ARK_STATUS  = 'Planning';
+
+// ── Status button toggle ──────────────────────────────────────────────────────
+var STATUS_COLORS = {
+  'Planning': {border:'rgba(201,168,76,.5)', bg:'rgba(201,168,76,.12)', color:'var(--gold-light)'},
+  'Building': {border:'rgba(111,207,151,.5)', bg:'rgba(111,207,151,.08)', color:'#6fcf97'},
+  'Complete': {border:'rgba(100,160,255,.5)', bg:'rgba(100,160,255,.07)', color:'#7ab4ff'},
+};
+function setStatus(val){
+  ARK_STATUS = val;
+  document.querySelectorAll('.status-btn').forEach(function(b){
+    var isActive = b.dataset.val === val;
+    var c = STATUS_COLORS[b.dataset.val] || STATUS_COLORS['Planning'];
+    b.style.border = isActive ? '2px solid '+c.border : '2px solid var(--border)';
+    b.style.background = isActive ? c.bg : 'transparent';
+    b.style.color = isActive ? c.color : 'var(--muted)';
+  });
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function esc(s){return arkEscapeHtml(s);}
+function fmt(n){if(n===null||n===undefined||n==='')return '—';return Number(n).toLocaleString('en-US');}
+function fmtMoney(n){if(!n&&n!==0)return '—';return '$'+Number(n).toLocaleString('en-US');}
+
+function loadSession(){
+  try{var r=ArkSession.getItem('ark_portal_session');if(r)SESSION=JSON.parse(r);}catch(e){}
+}
+
+// ── Map setup ────────────────────────────────────────────────────────────────
+var map = L.map('map', {
+  center: [45, -98],
+  zoom: 4,
+  minZoom: 2,
+  zoomControl: true,
+});
+
+// Dark tile layer (CartoDB Dark Matter)
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+  subdomains: 'abcd',
+  maxZoom: 19
+}).addTo(map);
+
+// Map click for pin picking
+map.on('click', function(e){
+  if(!PICKING_PIN) return;
+  PICKED_LAT = Math.round(e.latlng.lat * 100000) / 100000;
+  PICKED_LNG = Math.round(e.latlng.lng * 100000) / 100000;
+  stopPinPick();
+  updatePinStatus();
+  document.getElementById('modal-create').classList.add('open');
+});
+
+// ── Load and render arks ─────────────────────────────────────────────────────
+var arkLayers = {};
+
+async function loadArks(){
+  try{
+    var d = await fetch('/api/arks').then(function(r){return r.json();});
+    ALL_ARKS = d.arks || [];
+    // Clear old markers
+    Object.values(arkLayers).forEach(function(m){map.removeLayer(m);});
+    arkLayers = {};
+    ALL_ARKS.forEach(function(ark){
+      if(ark.latitude===null||ark.longitude===null) return;
+      var iconEl;
+      if(ark.profilePic){
+        iconEl = '<img src="/api/ark/media/'+ark.profilePic+'" style="width:60px;height:60px;border-radius:50%;border:2px solid #c9a84c;object-fit:cover;display:block;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.6)">';
+      } else {
+        iconEl = '<div style="width:60px;height:60px;border-radius:50%;border:2px solid #c9a84c;background:rgba(10,14,26,.9);display:flex;align-items:center;justify-content:center;font-size:1.6rem;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.6)">⬡</div>';
+      }
+      var icon = L.divIcon({
+        html: iconEl,
+        className: '',
+        iconSize: [60,60],
+        iconAnchor: [30,30],
+        popupAnchor: [0,-34]
+      });
+      var marker = L.marker([ark.latitude, ark.longitude], {icon: icon});
+      marker.on('click', function(){ showCard(ark.id); });
+      marker.addTo(map);
+      arkLayers[ark.id] = marker;
+    });
+  }catch(e){ console.error('Failed to load arks', e); }
+}
+
+// ── Ark info card ─────────────────────────────────────────────────────────────
+function showCard(arkId){
+  var ark = ALL_ARKS.find(function(a){return a.id===arkId;});
+  if(!ark) return;
+
+  // Image header
+  var imgWrap = document.getElementById('ark-card-img-wrap');
+  if(ark.profilePic){
+    imgWrap.innerHTML = '<img src="/api/ark/media/'+esc(ark.profilePic)+'" style="width:100%;height:180px;object-fit:cover;display:block">';
+  } else {
+    imgWrap.innerHTML = '<div style="width:100%;height:180px;background:rgba(201,168,76,.06);display:flex;align-items:center;justify-content:center;font-size:3.5rem">⬡</div>';
+  }
+
+  // Body
+  var stats = [];
+  if(ark.population) stats.push(fmt(ark.population)+' residents'+(ark.populationYear?' ('+ark.populationYear+')':''));
+  if(ark.gdpPerCapita) stats.push(fmtMoney(ark.gdpPerCapita)+' GDP/capita'+(ark.gdpYear?' ('+ark.gdpYear+')':''));
+  if(ark.yearEstablished) stats.push('Est. '+ark.yearEstablished);
+  if(ark.landArea) stats.push(ark.landArea+' acres');
+
+  var statusColors = {'Planning':'#c9a84c','Building':'#6fcf97','Complete':'#7ab4ff'};
+  var statusColor  = statusColors[ark.status] || '#c9a84c';
+
+  var body = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">';
+  body += '<div style="font-family:\'Playfair Display\',serif;font-size:1.05rem;color:var(--gold-light)">'+esc(ark.name)+'</div>';
+  body += '<span style="font-family:\'Josefin Sans\',sans-serif;font-size:.44rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;border:1px solid '+statusColor+';border-radius:2px;padding:2px 7px;color:'+statusColor+'">'+esc(ark.status)+'</span>';
+  body += '</div>';
+  if(ark.latitude!==null) body += '<div style="font-family:\'Josefin Sans\',sans-serif;font-size:.46rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px">'+ark.latitude.toFixed(4)+'° N, '+Math.abs(ark.longitude).toFixed(4)+'° W</div>';
+  if(stats.length){
+    body += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">';
+    stats.forEach(function(s){
+      body += '<span style="font-family:\'Josefin Sans\',sans-serif;font-size:.46rem;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--border);border-radius:2px;padding:3px 8px;color:var(--muted)">'+esc(s)+'</span>';
+    });
+    body += '</div>';
+  }
+  if(ark.bio){
+    var shortBio = ark.bio.length>220 ? ark.bio.slice(0,220)+'…' : ark.bio;
+    body += '<div style="font-size:.82rem;line-height:1.7;color:var(--cream)">'+esc(shortBio)+'</div>';
+  }
+  if(ark.website){
+    body += '<div style="margin-top:auto;padding-top:8px;display:flex;flex-wrap:wrap;gap:8px">';
+    body += '<a href="'+esc(ark.website)+'" target="_blank" rel="noopener" style="font-size:.7rem;color:var(--gold);text-decoration:none">🌐 '+esc(ark.website.replace(/^https?:\/\//,''))+'</a>';
+    if(ark.twitter) body += '<a href="https://twitter.com/'+esc(ark.twitter.replace(/^@/,''))+'" target="_blank" rel="noopener" style="font-size:.7rem;color:var(--gold);text-decoration:none">✕ '+esc(ark.twitter)+'</a>';
+    if(ark.email) body += '<a href="mailto:'+esc(ark.email)+'" style="font-size:.7rem;color:var(--gold);text-decoration:none">✉ '+esc(ark.email)+'</a>';
+    if(ark.phone) body += '<span style="font-size:.7rem;color:var(--muted)">📞 '+esc(ark.phone)+'</span>';
+    body += '</div>';
+  } else if(ark.twitter||ark.email||ark.phone){
+    body += '<div style="margin-top:auto;padding-top:8px;display:flex;flex-wrap:wrap;gap:8px">';
+    if(ark.twitter) body += '<a href="https://twitter.com/'+esc(ark.twitter.replace(/^@/,''))+'" target="_blank" rel="noopener" style="font-size:.7rem;color:var(--gold);text-decoration:none">✕ '+esc(ark.twitter)+'</a>';
+    if(ark.email) body += '<a href="mailto:'+esc(ark.email)+'" style="font-size:.7rem;color:var(--gold);text-decoration:none">✉ '+esc(ark.email)+'</a>';
+    if(ark.phone) body += '<span style="font-size:.7rem;color:var(--muted)">📞 '+esc(ark.phone)+'</span>';
+    body += '</div>';
+  }
+  document.getElementById('ark-card-body').innerHTML = body;
+
+  // See More
+  document.getElementById('see-more-btn').onclick = function(){ window.open('/ark/'+arkId,'_blank'); };
+
+  document.getElementById('ark-card-wrap').classList.add('open');
+  document.getElementById('card-overlay').classList.add('open');
+}
+
+function closeCard(){
+  document.getElementById('ark-card-wrap').classList.remove('open');
+  document.getElementById('card-overlay').classList.remove('open');
+}
+
+// ── Login flow ────────────────────────────────────────────────────────────────
+function openAddArk(){
+  loadSession();
+  if(SESSION){
+    openCreateModal();
+  } else {
+    document.getElementById('login-err').style.display='none';
+    document.getElementById('login-res').value='';
+    document.getElementById('login-pw').value='';
+    document.getElementById('modal-login').classList.add('open');
+  }
+}
+
+async function doLogin(){
+  var res=parseInt(document.getElementById('login-res').value);
+  var pw=document.getElementById('login-pw').value.trim();
+  var errEl=document.getElementById('login-err'); errEl.style.display='none';
+  if(!res||!pw){errEl.textContent='Enter Res# and password.';errEl.style.display='';return;}
+  var btn=document.getElementById('login-btn'); btn.disabled=true; btn.textContent='Logging in…';
+  try{
+    var r=await fetch('/verify-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:res,password:pw})});
+    var d=await r.json();
+    if(!d.valid){errEl.textContent=d.error||'Invalid credentials.';errEl.style.display='';btn.disabled=false;btn.textContent='Log In →';return;}
+    SESSION={resId:res,name:d.firstName+' '+(d.lastName||''),password:pw};
+    ArkSession.setItem('ark_portal_session',JSON.stringify(SESSION));
+    document.getElementById('modal-login').classList.remove('open');
+    openCreateModal();
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';btn.disabled=false;btn.textContent='Log In →';}
+}
+
+// ── Create Ark modal ──────────────────────────────────────────────────────────
+function openCreateModal(){
+  ARK_PROFILE=null; ARK_IMAGES=[]; ARK_VIDEO=null; ARK_PDF=null;
+  PICKED_LAT=null; PICKED_LNG=null;
+  ['ark-name','ark-pop','ark-pop-year','ark-gdp','ark-gdp-year','ark-est','ark-area','ark-website','ark-phone','ark-email','ark-twitter','ark-bio'].forEach(function(id){document.getElementById(id).value='';});
+  ARK_STATUS = 'Planning';
+  setStatus('Planning');
+  document.getElementById('ark-bio-char').textContent='0';
+  document.getElementById('ark-profile-preview').innerHTML='';
+  document.getElementById('ark-imgs-thumbs').innerHTML='';
+  document.getElementById('ark-vid-status').textContent='';
+  document.getElementById('ark-pdf-status').textContent='';
+  document.getElementById('create-err').style.display='none';
+  document.getElementById('create-ok').style.display='none';
+  document.getElementById('create-btn').disabled=false;
+  document.getElementById('create-btn').textContent='Submit Ark Location';
+  updatePinStatus();
+  document.getElementById('modal-create').classList.add('open');
+}
+
+function updatePinStatus(){
+  var el=document.getElementById('pin-status');
+  if(PICKED_LAT!==null){
+    el.style.color='var(--green)';
+    el.textContent='📍 '+PICKED_LAT+'° lat, '+PICKED_LNG+'° lng — location selected';
+  } else {
+    el.style.color='var(--muted)';
+    el.textContent='No location selected — use the button below to pick on map.';
+  }
+}
+
+function startPinPick(){
+  PICKING_PIN=true;
+  document.getElementById('modal-create').classList.remove('open');
+  document.getElementById('pin-pick-bar').style.display='block';
+  map.getContainer().style.cursor='crosshair';
+}
+
+function stopPinPick(){
+  PICKING_PIN=false;
+  document.getElementById('pin-pick-bar').style.display='none';
+  map.getContainer().style.cursor='';
+}
+
+// ── File handlers ─────────────────────────────────────────────────────────────
+function handleProfile(event){
+  var file=event.target.files[0]; event.target.value='';
+  if(!file) return;
+  if(file.size>2*1024*1024){alert('Profile picture must be under 2 MB.');return;}
+  var reader=new FileReader();
+  reader.onload=function(e){
+    ARK_PROFILE=e.target.result;
+    document.getElementById('ark-profile-preview').innerHTML='<img src="'+ARK_PROFILE+'" style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);margin-top:4px">';
+  };
+  reader.readAsDataURL(file);
+}
+
+function handleImages(event){
+  Array.from(event.target.files).slice(0, 6-ARK_IMAGES.length).forEach(function(file){
+    if(file.size>2*1024*1024){alert(file.name+' exceeds 2 MB.');return;}
+    var reader=new FileReader();
+    reader.onload=function(e){
+      ARK_IMAGES.push(e.target.result);
+      var img=document.createElement('img');
+      img.src=e.target.result;
+      img.style.cssText='width:58px;height:44px;object-fit:cover;border-radius:2px;border:1px solid var(--border)';
+      document.getElementById('ark-imgs-thumbs').appendChild(img);
+    };
+    reader.readAsDataURL(file);
+  });
+  event.target.value='';
+}
+
+function handleVideo(event){
+  var file=event.target.files[0]; event.target.value='';
+  if(!file) return;
+  if(file.size>20*1024*1024){alert('Video must be under 20 MB.');return;}
+  var reader=new FileReader();
+  reader.onload=function(e){ARK_VIDEO=e.target.result;document.getElementById('ark-vid-status').textContent='✓ Ready: '+file.name;};
+  reader.readAsDataURL(file);
+}
+
+function handlePdf(event){
+  var file=event.target.files[0]; event.target.value='';
+  if(!file) return;
+  if(file.size>10*1024*1024){alert('PDF must be under 10 MB.');return;}
+  var reader=new FileReader();
+  reader.onload=function(e){ARK_PDF=e.target.result;document.getElementById('ark-pdf-status').textContent='✓ Ready: '+file.name;};
+  reader.readAsDataURL(file);
+}
+
+// ── Submit ────────────────────────────────────────────────────────────────────
+async function submitArk(){
+  var errEl=document.getElementById('create-err'); errEl.style.display='none';
+  var okEl=document.getElementById('create-ok');   okEl.style.display='none';
+
+  var name=document.getElementById('ark-name').value.trim();
+  if(!name){errEl.textContent='Ark name is required.';errEl.style.display='';return;}
+  if(PICKED_LAT===null){errEl.textContent='Please pick a location on the map.';errEl.style.display='';return;}
+
+  var btn=document.getElementById('create-btn'); btn.disabled=true; btn.textContent='Submitting…';
+  try{
+    var payload={
+      residentId: SESSION.resId,
+      password:   SESSION.password,
+      name:       name,
+      status:     ARK_STATUS,
+      population: document.getElementById('ark-pop').value||null,
+      populationYear: document.getElementById('ark-pop-year').value||null,
+      gdpPerCapita:   document.getElementById('ark-gdp').value||null,
+      gdpYear:        document.getElementById('ark-gdp-year').value||null,
+      yearEstablished:document.getElementById('ark-est').value||null,
+      landArea:       document.getElementById('ark-area').value||null,
+      website:        document.getElementById('ark-website').value.trim()||'',
+      phone:          document.getElementById('ark-phone').value.trim()||'',
+      email:          document.getElementById('ark-email').value.trim()||'',
+      twitter:        document.getElementById('ark-twitter').value.trim()||'',
+      bio:            document.getElementById('ark-bio').value.trim(),
+      profilePic:     ARK_PROFILE||'',
+      images:         ARK_IMAGES,
+      video:          ARK_VIDEO||'',
+      brochurePdf:    ARK_PDF||'',
+      latitude:       PICKED_LAT,
+      longitude:      PICKED_LNG,
+    };
+    var r=await fetch('/api/ark/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    var d=await r.json();
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';btn.disabled=false;btn.textContent='Submit Ark Location';return;}
+    okEl.textContent='✓ Ark location added! Reloading map…';okEl.style.display='';
+    setTimeout(function(){
+      document.getElementById('modal-create').classList.remove('open');
+      loadArks();
+    }, 1400);
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';btn.disabled=false;btn.textContent='Submit Ark Location';}
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+loadSession();
+loadArks();
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

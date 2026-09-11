@@ -15,6 +15,9 @@ Run from the ark_server directory (same folder as ARK.bat):
 
 Or from ARK.bat menu option "17".
 """
+if __name__ == "__main__":
+    raise SystemExit("This operation is paused in the hardened release. See HARDENING_README.md before any live payments or election application.")
+
 import sys
 import os
 import json
@@ -220,6 +223,50 @@ def main():
 
     wb.save(EXCEL_FILE)
     print(f"\n  [OK] Spreadsheet saved: {EXCEL_FILE}")
+
+    # ── Also sync new hexarchy rows directly into residents.db ────────────────
+    # Apply_Election updates the Excel, but the running server reads gov_employees
+    # from residents.db (SQLite). Without this sync, the server keeps serving the
+    # old hexarchy until migrate_from_excel.py is manually re-run.
+    RESIDENTS_DB = os.path.join(BASE_DIR, "residents.db")
+    if os.path.exists(RESIDENTS_DB) and hex_rows:
+        try:
+            rconn = sqlite3.connect(RESIDENTS_DB)
+            rconn.row_factory = sqlite3.Row
+
+            # Step 1: Remove all existing hexarchy rows
+            rconn.execute("DELETE FROM gov_employees WHERE hexarchy IN ('Yes','yes','YES','1','true','True')")
+
+            # Step 2: Find next emp_num
+            max_emp = rconn.execute("SELECT MAX(emp_num) FROM gov_employees").fetchone()[0] or 0
+
+            positions = [
+                "Hexarchy (1st Place)", "Hexarchy (2nd Place)", "Hexarchy (3rd Place)",
+                "Hexarchy (4th Place)", "Hexarchy (5th Place)", "Hexarchy (6th Place)",
+            ]
+            today_str = datetime.date.today().strftime("%Y-%m-%d")
+
+            for i, cand in enumerate(list(hex_rows)[:6]):
+                max_emp += 1
+                parts = str(cand["name"]).split() if cand["name"] else [""]
+                first_name = parts[0]
+                last_name  = " ".join(parts[1:]) if len(parts) > 1 else ""
+                rconn.execute(
+                    """INSERT OR REPLACE INTO gov_employees
+                       (emp_num, res_num, last_name, first_name, position, salary,
+                        date_hired, active, hexarchy, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, 'Yes', 'Yes', ?)""",
+                    (max_emp, cand["res_num"], last_name, first_name,
+                     positions[i], 72 - i * 6, today_str, today_str)
+                )
+                print(f"  [DB] {positions[i]}: {cand['name']} written to residents.db")
+
+            rconn.commit()
+            rconn.close()
+            print("  [OK] residents.db/gov_employees updated — server will reflect new Hexarchy immediately.")
+        except Exception as e:
+            print(f"  [WARN] Could not sync to residents.db: {e}")
+            print("         Run migrate_from_excel.py manually to update the server.")
 
     # ── 4. Store in previous_elections ────────────────────────────────────────
     try:

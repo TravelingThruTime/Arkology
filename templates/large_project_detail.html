@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project — Arkology</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="/static/qrcode.min.js"></script>
+<script>
+function compressImg(b64){
+  return new Promise(function(resolve){
+    var bytes=(b64.length*3)/4;
+    if(bytes<=500*1024){resolve(b64);return;}
+    var img=new Image();
+    img.onload=function(){
+      var c=document.createElement('canvas');
+      c.width=Math.round(img.naturalWidth/2);
+      c.height=Math.round(img.naturalHeight/2);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      resolve(c.toDataURL('image/jpeg',0.88));
+    };
+    img.onerror=function(){resolve(b64);};
+    img.src=b64;
+  });
+}
+</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0a0e1a;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#e8dcc8;--muted:#7a8099;--border:rgba(201,168,76,.2);--green:#6fcf97}
+body{background:var(--navy);color:var(--cream);font-family:'Spectral',serif;min-height:100vh;padding-bottom:60px}
+.page-header{background:linear-gradient(180deg,rgba(17,24,39,.98),rgba(10,14,26,.92));border-bottom:1px solid var(--border);padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:100;backdrop-filter:blur(8px)}
+.back-btn{padding:6px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;text-decoration:none}
+.edit-proj-btn{padding:6px 14px;background:transparent;border:1px solid rgba(201,168,76,.4);border-radius:2px;color:var(--gold);font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;display:none}
+.tab-bar{background:rgba(17,24,39,.95);border-bottom:1px solid var(--border);position:sticky;top:55px;z-index:50}
+.tab-bar-inner{max-width:900px;margin:0 auto;display:flex}
+.tab-btn{padding:13px 22px;background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.54rem;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+.tab-btn.active{border-bottom-color:var(--gold);color:var(--gold-light)}
+.content{max-width:900px;margin:0 auto;padding:32px 18px}
+.section-label{font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin:24px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.stat-pills{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.stat-pill{padding:10px 18px;border:1px solid var(--border);border-radius:3px;background:rgba(201,168,76,.03)}
+.stat-pill-label{font-family:'Josefin Sans',sans-serif;font-size:.46rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.stat-pill-val{font-family:'Playfair Display',serif;font-size:1.05rem;color:var(--gold-light)}
+.progress-bar{height:10px;background:rgba(255,255,255,.06);border-radius:5px;overflow:hidden;margin:10px 0}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-light));border-radius:5px;transition:width .6s}
+.gallery-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}
+.gallery-row img{height:110px;border-radius:3px;cursor:zoom-in;object-fit:cover;border:1px solid var(--border);flex:1;min-width:130px;max-width:200px}
+#img-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:9999;align-items:center;justify-content:center;cursor:zoom-out}
+#img-overlay.open{display:flex}
+#img-overlay img{max-width:94vw;max-height:94vh;border-radius:4px}
+.ok{padding:8px 12px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:#6fcf97;font-size:.8rem;margin-bottom:10px}
+.err{padding:8px 12px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.8rem;margin-bottom:10px}
+.month-btn{padding:14px 24px;background:transparent;border:1px solid var(--border);border-radius:3px;color:var(--cream);font-family:'Josefin Sans',sans-serif;font-size:.58rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;transition:all .2s;min-width:120px;text-align:center}
+.month-btn.selected,.month-btn:hover{border-color:var(--gold);background:rgba(201,168,76,.08);color:var(--gold-light)}
+.receipt-wrap{background:linear-gradient(160deg,rgba(40,32,10,.6),rgba(10,14,26,.9));border:1px solid var(--gold);border-radius:4px;padding:24px;text-align:center;max-width:480px;margin:0 auto}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.84);z-index:1000;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto}
+.modal-bg.open{display:flex}
+.modal{background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid var(--border);border-radius:5px;width:100%;max-width:660px;padding:28px 24px;margin:auto;position:relative}
+.modal-close{position:absolute;top:14px;right:16px;background:none;border:none;color:var(--muted);font-size:1.1rem;cursor:pointer}
+.field{margin-bottom:12px}
+.field label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.13em;text-transform:uppercase;color:var(--gold);margin-bottom:5px}
+.field input,.field textarea{width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:600px){
+  .page-header{padding:10px 12px;gap:8px}
+  .tab-btn{padding:11px 10px;font-size:.48rem;letter-spacing:.1em}
+  .content{padding:20px 12px}
+  .stat-pills{gap:8px}
+  .stat-pill{padding:8px 12px;flex:1 1 calc(50% - 8px)}
+  .field-row{grid-template-columns:1fr}
+  .month-btn{padding:12px 16px;min-width:0;flex:1 1 calc(50% - 8px)}
+  .gallery-row img{min-width:100px;height:90px}
+  .tab-bar-inner{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tab-btn{white-space:nowrap;padding:11px 14px}
+  .modal{padding:20px 14px}
+}
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <a href="/large-projects" class="back-btn">← Projects</a>
+  <div id="page-title" style="font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light)">Loading…</div>
+  <button class="edit-proj-btn" id="edit-btn" onclick="openEdit()">✎ Edit Project</button>
+</div>
+
+<div class="tab-bar">
+  <div class="tab-bar-inner">
+    <button class="tab-btn active" id="tab-details" onclick="switchTab('details')">Details</button>
+    <button class="tab-btn" id="tab-finance" onclick="switchTab('finance')">💳 Finance Project</button>
+    <button class="tab-btn" id="tab-payments" onclick="switchTab('payments')">Payments</button>
+    <button class="tab-btn" id="tab-audit" onclick="switchTab('audit')">Audit</button>
+  </div>
+</div>
+
+<!-- Details tab -->
+<div class="content" id="tab-details-content">
+  <div style="color:var(--muted);font-style:italic;padding:40px;text-align:center">Loading…</div>
+</div>
+
+<!-- Finance tab -->
+<div class="content" id="tab-finance-content" style="display:none"></div>
+
+<!-- Payments tab -->
+<div class="content" id="tab-payments-content" style="display:none"></div>
+
+<!-- Audit tab -->
+<div class="content" id="tab-audit-content" style="display:none"></div>
+
+<!-- Edit Modal -->
+<div class="modal-bg" id="modal-edit">
+  <div class="modal">
+    <button class="modal-close" onclick="document.getElementById('modal-edit').classList.remove('open')">✕</button>
+    <div style="font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:16px">Edit Project</div>
+    <div class="field"><label>Title</label><input id="e-title" maxlength="120"></div>
+    <div class="field"><label>BCH Payment Address (for this project's treasury wallet)</label><input id="e-bch" placeholder="bitcoincash:q…" style="font-family:monospace;font-size:.8rem"></div>
+    <div class="field"><label>Description (3600 chars)</label><textarea id="e-desc" rows="6" maxlength="3600" style="resize:vertical"></textarea></div>
+    <div class="field"><label>Banner (16:9) — leave blank to keep existing</label>
+      <input type="file" id="e-banner-input" accept="image/*" style="display:none" onchange="eHandle(event,'banner')">
+      <div style="display:flex;gap:8px;align-items:center;margin-top:4px">
+        <button type="button" onclick="document.getElementById('e-banner-input').click()" style="padding:6px 12px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.54rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">+ Banner</button>
+        <div id="e-banner-preview"></div>
+      </div>
+    </div>
+    <div class="field"><label>Gallery Images (up to 6, appended to existing)</label>
+      <input type="file" id="e-gal-input" accept="image/*" multiple style="display:none" onchange="eHandleGallery(event)">
+      <div style="display:flex;gap:8px;align-items:center;margin-top:4px">
+        <button type="button" onclick="document.getElementById('e-gal-input').click()" style="padding:6px 12px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.54rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">+ Gallery</button>
+        <div id="e-gal-thumbs" style="display:flex;gap:4px;flex-wrap:wrap"></div>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Video (MP4 20MB)</label>
+        <input type="file" id="e-vid-input" accept="video/mp4" style="display:none" onchange="eHandle(event,'video')">
+        <div style="display:flex;gap:8px;align-items:center;margin-top:4px">
+          <button type="button" onclick="document.getElementById('e-vid-input').click()" style="padding:6px 12px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.54rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">+ Video</button>
+          <span id="e-vid-status" style="font-size:.7rem;color:var(--muted)"></span>
+        </div>
+      </div>
+      <div class="field"><label>PDF (10MB)</label>
+        <input type="file" id="e-pdf-input" accept="application/pdf" style="display:none" onchange="eHandle(event,'pdf')">
+        <div style="display:flex;gap:8px;align-items:center;margin-top:4px">
+          <button type="button" onclick="document.getElementById('e-pdf-input').click()" style="padding:6px 12px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.54rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">+ PDF</button>
+          <span id="e-pdf-status" style="font-size:.7rem;color:var(--muted)"></span>
+        </div>
+      </div>
+    </div>
+    <div class="err" id="e-err" style="display:none"></div><div class="ok" id="e-ok" style="display:none"></div>
+    <div style="display:flex;gap:10px;margin-top:8px">
+      <button onclick="document.getElementById('modal-edit').classList.remove('open')" style="padding:9px 18px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">Cancel</button>
+      <button onclick="submitEdit()" id="e-btn" style="padding:9px 18px;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a;border:none;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<div id="img-overlay" onclick="this.classList.remove('open')"><img id="img-overlay-src"></div>
+
+<script>
+var SESSION=null, IS_HEX=false, PROJ=null;
+var PROJ_ID=parseInt(location.pathname.split('/').pop())||0;
+var ACTIVE_TAB='details';
+var E_BANNER=null, E_VIDEO=null, E_PDF=null, E_GAL=[];
+var PAYMENT_ID=null, SELECTED_MONTHS=1;
+var VERIFY_INTERVAL=null;
+
+function loadSession(){
+  try{var r=ArkSession.getItem('ark_portal_session');if(r){SESSION=JSON.parse(r);return;}}catch(e){}
+  try{var r2=ArkSession.getItem('ark_portal_session');if(r2)SESSION=JSON.parse(r2);}catch(e){}
+}
+function esc(s){var d=document.createElement('div');d.textContent=String(s||'');return d.innerHTML;}
+function fmt(n){return n!=null?'$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';}
+function showImg(src){document.getElementById('img-overlay-src').src=src;document.getElementById('img-overlay').classList.add('open');}
+
+function switchTab(tab){
+  ACTIVE_TAB=tab;
+  ['details','finance','payments','audit'].forEach(function(t){
+    var c=document.getElementById('tab-'+t+'-content');
+    if(c) c.style.display=tab===t?'':'none';
+    var btn=document.getElementById('tab-'+t);
+    if(btn){
+      btn.style.borderBottomColor=tab===t?'var(--gold)':'transparent';
+      btn.style.color=tab===t?'var(--gold-light)':'var(--muted)';
+    }
+  });
+  if(tab==='finance')  renderFinanceTab();
+  if(tab==='payments') loadPaymentsTab();
+  if(tab==='audit')    loadAuditTab();
+}
+
+async function checkHex(){
+  if(!SESSION) return;
+  try{
+    var d=await fetch('/api/me',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password})});
+    var j=await d.json();
+    if(j.valid && j.isHexarchy){IS_HEX=true; document.getElementById('edit-btn').style.display='inline-block';}
+  }catch(e){}
+}
+
+async function loadProject(){
+  var url='/api/projects/'+PROJ_ID+(SESSION?'?res_id='+SESSION.resId:'');
+  try{
+    var d=await fetch(url).then(function(r){return r.json();});
+    PROJ=d.project;
+    document.getElementById('page-title').textContent=PROJ.title||'Project';
+    document.title=(PROJ.title||'Project')+' — Arkology';
+    renderDetails();
+  }catch(e){
+    document.getElementById('tab-details-content').innerHTML='<div style="color:#e07070;padding:40px">Failed to load project.</div>';
+  }
+}
+
+function renderDetails(){
+  var p=PROJ;
+  var gallery=(p.gallery||'').split(',').filter(Boolean);
+  var html='';
+  // Banner
+  if(p.banner){
+    html+='<div style="width:100%;aspect-ratio:16/9;max-height:380px;overflow:hidden;border-radius:4px;margin-bottom:24px">'
+      +'<img src="/api/projects/media/'+esc(p.banner)+'" style="width:100%;height:100%;object-fit:cover;display:block"></div>';
+  }
+  // Stats
+  html+='<div class="stat-pills">';
+  html+=pill('Total Cost',fmt(p.total_cost));
+  html+=pill('Cost / sq-ft / mo','$'+Number(p.monthly_sqft_cost).toFixed(4));
+  html+=pill('Paid',fmt(p.paid_amount)+' ('+p.pct_paid+'%)');
+  if(p.resident_monthly!=null&&p.resident_monthly>0) html+=pill('Your Monthly',fmt(p.resident_monthly)+' ('+Number(p.resident_sqft||0).toLocaleString()+' sq-ft)');
+  html+='</div>';
+  // Progress
+  html+='<div style="font-family:\'Josefin Sans\',sans-serif;font-size:.46rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Funding Progress</div>';
+  html+='<div class="progress-bar"><div class="progress-fill" style="width:'+Math.min(p.pct_paid,100)+'%"></div></div>';
+  html+='<div style="font-size:.74rem;color:var(--muted);margin-bottom:24px">'+p.pct_paid.toFixed(1)+'% funded — '+fmt(p.paid_amount)+' of '+fmt(p.total_cost)+'</div>';
+  // Description
+  if(p.description){
+    html+='<div class="section-label">About This Project</div>';
+    html+='<div style="font-size:.9rem;line-height:1.8;color:var(--cream);white-space:pre-wrap;margin-bottom:24px">'+esc(p.description)+'</div>';
+  }
+  // Gallery
+  if(gallery.length){
+    html+='<div class="section-label">Gallery</div><div class="gallery-row">';
+    gallery.forEach(function(g){html+='<img src="/api/projects/media/'+esc(g)+'" onclick="showImg(this.src)" loading="lazy">';});
+    html+='</div>';
+  }
+  // Video
+  if(p.video){
+    html+='<div class="section-label">Video</div>';
+    html+='<video controls style="width:100%;max-height:360px;border-radius:3px;margin-bottom:24px;background:#000"><source src="/api/projects/media/'+esc(p.video)+'" type="video/mp4"></video>';
+  }
+  // PDF
+  if(p.pdf){
+    html+='<div class="section-label">Document</div>';
+    html+='<a href="/api/projects/media/'+esc(p.pdf)+'" target="_blank" style="display:inline-block;padding:10px 18px;border:1px solid var(--border);border-radius:2px;color:var(--gold);font-family:Josefin Sans,sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;text-decoration:none;margin-bottom:24px">📄 View Document</a>';
+  }
+  document.getElementById('tab-details-content').innerHTML=html;
+}
+
+function pill(label,val){
+  return '<div class="stat-pill"><div class="stat-pill-label">'+esc(label)+'</div><div class="stat-pill-val">'+esc(val)+'</div></div>';
+}
+
+// ── Finance Tab ────────────────────────────────────────────────────────────────
+function renderFinanceTab(){
+  var wrap=document.getElementById('tab-finance-content');
+  if(!SESSION){
+    wrap.innerHTML='<div style="color:var(--muted);font-style:italic;padding:40px;text-align:center">Log in via <a href="/citizen-portal" style="color:var(--gold)">Citizen Portal</a> to finance this project.</div>';
+    return;
+  }
+  if(!PROJ){wrap.innerHTML='<div style="color:var(--muted);padding:40px">Loading…</div>';return;}
+  var monthly=PROJ.resident_monthly||0;
+  var html='<div style="font-family:\'Playfair Display\',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:16px">Finance This Project</div>';
+  html+='<div style="font-size:.84rem;color:var(--cream);margin-bottom:20px">Your monthly contribution based on your sq-ft ownership: <strong style="color:var(--gold-light)">'+fmt(monthly)+'/mo</strong></div>';
+  if(!monthly){html+='<div class="err" style="display:block">Unable to calculate your share. Ensure you are logged in and have sq-ft on record.</div>';wrap.innerHTML=html;return;}
+  html+='<div style="font-family:\'Josefin Sans\',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:12px">Select Payment Period</div>';
+  html+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:24px" id="month-picker">';
+  [1,3,6,12].forEach(function(m){
+    html+='<button class="month-btn'+(m===1?' selected':'')+'" id="mbtn-'+m+'" onclick="selectMonths('+m+')">'
+      +'<div style="font-size:1.1rem;margin-bottom:4px">'+m+'</div>'
+      +'<div style="font-size:.44rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Month'+(m>1?'s':'')+'</div>'
+      +'<div style="color:var(--gold-light);font-family:\'Playfair Display\',serif">'+fmt(monthly*m)+'</div>'
+      +'</button>';
+  });
+  html+='</div>';
+  html+='<div id="payment-wrap"></div>';
+  wrap.innerHTML=html;
+  initPayment(1);
+}
+
+function selectMonths(m){
+  SELECTED_MONTHS=m;
+  document.querySelectorAll('.month-btn').forEach(function(b){b.classList.remove('selected');});
+  var btn=document.getElementById('mbtn-'+m);
+  if(btn)btn.classList.add('selected');
+  initPayment(m);
+}
+
+async function initPayment(months){
+  var wrap=document.getElementById('payment-wrap');
+  if(!wrap)return;
+  wrap.innerHTML='<div style="color:var(--muted);font-style:italic;padding:20px;text-align:center">Generating payment…</div>';
+  if(VERIFY_INTERVAL){clearInterval(VERIFY_INTERVAL);VERIFY_INTERVAL=null;}
+  try{
+    var d=await fetch('/api/projects/init-payment',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({projectId:PROJ_ID,residentId:SESSION.resId,password:SESSION.password,months:months})
+    }).then(function(r){return r.json();});
+    if(d.error){wrap.innerHTML='<div class="err" style="display:block">'+esc(d.error)+'</div>';return;}
+    PAYMENT_ID=d.paymentId;
+    renderQR(d, months);
+  }catch(e){wrap.innerHTML='<div class="err" style="display:block">Connection error: '+esc(e.message)+'</div>';}
+}
+
+function renderQR(payData, months){
+  var wrap=document.getElementById('payment-wrap');if(!wrap)return;
+  var uri='bitcoincash:'+payData.bchAddress.replace('bitcoincash:','')+'?amount='+payData.amountBch.toFixed(8);
+  var html='<div style="border:1px solid var(--border);border-radius:4px;padding:20px;background:rgba(201,168,76,.02);max-width:480px;margin:0 auto;text-align:center">'
+    +'<div style="font-family:\'Josefin Sans\',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px">Send BCH to</div>'
+    +'<div style="font-family:\'Playfair Display\',serif;font-size:1.6rem;color:var(--gold-light);margin-bottom:4px">'+payData.amountBch.toFixed(8)+' BCH</div>'
+    +'<div style="font-size:.78rem;color:var(--muted);margin-bottom:14px">'+fmt(payData.amountUsd)+' — '+months+' month'+(months>1?'s':'')+'</div>'
+    +'<div style="font-size:.6rem;color:var(--muted);word-break:break-all;margin-bottom:14px">'+esc(payData.bchAddress)+'</div>'
+    +'<div id="qr-render" style="display:flex;justify-content:center;margin-bottom:16px"></div>'
+    +'<div id="pay-ok" class="ok" style="display:none"></div>'
+    +'<div id="pay-err" class="err" style="display:none"></div>'
+    +'<button onclick="checkPayment()" style="padding:10px 24px;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a;border:none;border-radius:2px;font-family:\'Josefin Sans\',sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">✓ I Have Paid — Verify</button>'
+    +'</div>';
+  wrap.innerHTML=html;
+  if(typeof QRCode!=='undefined'){
+    var el=document.getElementById('qr-render');
+    var qrEl=document.createElement('div');el.appendChild(qrEl);
+    new QRCode(qrEl,{text:uri,width:200,height:200,colorDark:'#c9a84c',colorLight:'#0a0e1a',correctLevel:QRCode.CorrectLevel.M});
+    setTimeout(function(){var img=qrEl.querySelector('img,canvas');if(img)img.style.cssText='border:3px solid var(--gold);border-radius:4px';},100);
+  }
+  // Auto-poll every 30s
+  VERIFY_INTERVAL=setInterval(function(){checkPayment(true);},30000);
+}
+
+async function checkPayment(silent){
+  if(!PAYMENT_ID)return;
+  if(!silent){var ok=document.getElementById('pay-ok');var err=document.getElementById('pay-err');if(ok)ok.style.display='none';if(err)err.style.display='none';}
+  try{
+    var d=await fetch('/api/projects/verify-payment',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({paymentId:PAYMENT_ID})
+    }).then(function(r){return r.json();});
+    if(d.verified){
+      if(VERIFY_INTERVAL){clearInterval(VERIFY_INTERVAL);VERIFY_INTERVAL=null;}
+      showReceipt(d);
+    } else if(!silent){
+      var err=document.getElementById('pay-err');
+      if(err){err.textContent=d.message||'Payment not detected yet. Please wait 1-2 minutes after sending and try again.';err.style.display='';}
+    }
+  }catch(e){if(!silent){var err2=document.getElementById('pay-err');if(err2){err2.textContent='Verification error: '+e.message;err2.style.display='';}}}
+}
+
+function showReceipt(d){
+  var wrap=document.getElementById('payment-wrap');if(!wrap)return;
+  var dateStr=new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  wrap.innerHTML='<div class="receipt-wrap" id="receipt-el">'
+    +'<div style="font-family:\'Josefin Sans\',sans-serif;font-size:.44rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:12px">⬡ Arkology — Official Receipt</div>'
+    +'<div style="font-family:\'Playfair Display\',serif;font-size:1.4rem;color:var(--gold-light);margin-bottom:4px">Payment Confirmed</div>'
+    +'<div style="font-size:.78rem;color:var(--muted);margin-bottom:20px">'+dateStr+'</div>'
+    +'<div style="text-align:left;background:rgba(10,14,26,.6);border:1px solid var(--border);border-radius:3px;padding:14px;margin-bottom:20px">'
+      +'<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(201,168,76,.08);font-size:.8rem"><span style="color:var(--muted)">Project</span><span style="color:var(--cream)">'+esc(d.projectTitle||PROJ.title||'')+'</span></div>'
+      +'<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(201,168,76,.08);font-size:.8rem"><span style="color:var(--muted)">Period</span><span style="color:var(--cream)">'+d.months+' month'+(d.months>1?'s':'')+'</span></div>'
+      +'<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(201,168,76,.08);font-size:.8rem"><span style="color:var(--muted)">Amount (USD)</span><span style="color:var(--gold-light);font-family:\'Playfair Display\',serif">'+fmt(d.amountUsd)+'</span></div>'
+      +'<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(201,168,76,.08);font-size:.8rem"><span style="color:var(--muted)">Amount (BCH)</span><span style="color:var(--gold-light)">'+Number(d.amountBch).toFixed(8)+' BCH</span></div>'
+      +'<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:.7rem"><span style="color:var(--muted)">TX Hash</span><span style="color:var(--muted);font-size:.62rem;max-width:200px;word-break:break-all">'+esc(d.txhash||'verified')+'</span></div>'
+    +'</div>'
+    +'<div style="color:#6fcf97;font-size:.84rem;margin-bottom:16px">✓ Transaction verified on blockchain</div>'
+    +'<button onclick="saveReceiptJPG()" style="padding:10px 22px;background:transparent;border:1px solid var(--gold);border-radius:2px;color:var(--gold);font-family:\'Josefin Sans\',sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">💾 Save as JPG</button>'
+    +'</div>';
+  // Reload project stats
+  loadProject();
+}
+
+async function saveReceiptJPG(){
+  var el=document.getElementById('receipt-el');
+  if(!el){alert('Receipt not found');return;}
+  // Use html2canvas if available, else fallback to print
+  try{
+    if(typeof html2canvas==='undefined'){
+      // Fallback: open print dialog
+      var w=window.open('','_blank');
+      w.document.write('<html><head><title>Receipt</title><style>body{background:#0a0e1a;color:#e8dcc8;font-family:serif;padding:20px}</style></head><body>'+el.outerHTML+'<scr'+'ipt>window.onload=function(){window.print();}<\/scr'+'ipt></body></html>');
+      w.document.close();
+      return;
+    }
+    html2canvas(el,{backgroundColor:'#0a0e1a',scale:2}).then(function(canvas){
+      var link=document.createElement('a');
+      link.download='arkology-payment-receipt.jpg';
+      link.href=canvas.toDataURL('image/jpeg',0.95);
+      link.click();
+    });
+  }catch(e){window.print();}
+}
+
+// ── Edit Modal ─────────────────────────────────────────────────────────────────
+function openEdit(){
+  if(!PROJ)return;
+  E_BANNER=null;E_VIDEO=null;E_PDF=null;E_GAL=[];
+  document.getElementById('e-title').value=PROJ.title||'';
+  document.getElementById('e-bch').value=PROJ.bch_address||'';
+  document.getElementById('e-desc').value=PROJ.description||'';
+  document.getElementById('e-banner-preview').innerHTML='';
+  document.getElementById('e-gal-thumbs').innerHTML='';
+  document.getElementById('e-vid-status').textContent=PROJ.video?'Saved: '+PROJ.video:'';
+  document.getElementById('e-pdf-status').textContent=PROJ.pdf?'Saved: '+PROJ.pdf:'';
+  document.getElementById('e-err').style.display='none';
+  document.getElementById('e-ok').style.display='none';
+  document.getElementById('e-btn').disabled=false;
+  document.getElementById('e-btn').textContent='Save Changes';
+  document.getElementById('modal-edit').classList.add('open');
+}
+function eHandle(ev,type){
+  var f=ev.target.files[0];ev.target.value='';if(!f)return;
+  var maxMB=type==='video'?20:type==='pdf'?10:5;
+  if(f.size>maxMB*1024*1024){alert('Max '+maxMB+'MB');return;}
+  var r=new FileReader();r.onload=function(e){
+    if(type==='banner'){E_BANNER=e.target.result;document.getElementById('e-banner-preview').innerHTML='<img src="'+E_BANNER+'" style="height:36px;border-radius:2px;border:1px solid var(--border)">';}
+    else if(type==='video'){E_VIDEO=e.target.result;document.getElementById('e-vid-status').textContent=f.name;}
+    else if(type==='pdf'){E_PDF=e.target.result;document.getElementById('e-pdf-status').textContent=f.name;}
+  };r.readAsDataURL(f);
+}
+function eHandleGallery(ev){
+  Array.from(ev.target.files).slice(0,5).forEach(function(f){
+    if(f.size>5*1024*1024){alert('Max 5MB');return;}
+    var r=new FileReader();
+    r.onload=function(e){
+      compressImg(e.target.result).then(function(c64){
+        GALLERY_IMGS.push(c64);
+        var img=document.createElement('img');
+        img.src=c64;img.style.cssText='height:60px;border-radius:2px;border:1px solid var(--border);cursor:zoom-in';
+        img.onclick=function(){showImg(c64);};
+        document.getElementById('gallery-preview').appendChild(img);
+      });
+    };r.readAsDataURL(f);
+  });ev.target.value='';
+}
+async function submitEdit(){
+  if(!SESSION)return;
+  var btn=document.getElementById('e-btn');btn.disabled=true;btn.textContent='Saving…';
+  var ok=document.getElementById('e-ok');var err=document.getElementById('e-err');
+  ok.style.display='none';err.style.display='none';
+  var d=await fetch('/api/projects/update',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({projectId:PROJ_ID,residentId:SESSION.resId,password:SESSION.password,
+      title:document.getElementById('e-title').value.trim(),
+      description:document.getElementById('e-desc').value.trim(),
+      bchAddress:document.getElementById('e-bch').value.trim(),
+      banner:E_BANNER||'',gallery:E_GAL,video:E_VIDEO||'',pdf:E_PDF||''})
+  }).then(function(r){return r.json();});
+  if(d.error){err.textContent=d.error;err.style.display='';}
+  else{ok.textContent='Saved!';ok.style.display='';E_BANNER=null;E_VIDEO=null;E_PDF=null;E_GAL=[];
+    setTimeout(function(){document.getElementById('modal-edit').classList.remove('open');loadProject();},900);}
+  btn.disabled=false;btn.textContent='Save Changes';
+}
+
+// ── Payments Tab ───────────────────────────────────────────────────────────────
+var ALL_PAYMENTS=[];
+
+async function loadPaymentsTab(){
+  var wrap=document.getElementById('tab-payments-content');
+  wrap.innerHTML='<div style="color:var(--muted);font-style:italic;padding:20px">Loading payments…</div>';
+  try{
+    var d=await fetch('/api/projects/'+PROJ_ID+'/payments').then(function(r){return r.json();});
+    ALL_PAYMENTS=d.payments||[];
+    renderPaymentsTab(ALL_PAYMENTS);
+  }catch(e){wrap.innerHTML='<div style="color:#e07070;padding:20px">Failed to load.</div>';}
+}
+
+function renderPaymentsTab(payments){
+  var wrap=document.getElementById('tab-payments-content');
+  var total=payments.reduce(function(s,p){return s+(p.amount_usd||0);},0);
+  var projTitle=PROJ?PROJ.title:'';
+  var TH='font-family:\'Josefin Sans\',sans-serif;font-size:.44rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:9px 10px;border-bottom:1px solid var(--border);white-space:nowrap';
+  var html='<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:18px">'
+    +'<div style="font-family:\'Playfair Display\',serif;font-size:1rem;color:var(--gold-light)">Payment History</div>'
+    +'<div style="display:flex;gap:8px;align-items:center">'
+      +'<input type="number" id="pay-search-res" placeholder="Search by Res #" min="1" style="width:140px;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:7px 10px;color:var(--cream);font-family:\'Spectral\',serif;font-size:.84rem;outline:none" oninput="filterPayments()">'
+      +'<button onclick="document.getElementById(\'pay-search-res\').value=\'\';renderPaymentsTab(ALL_PAYMENTS)" style="padding:7px 13px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:\'Josefin Sans\',sans-serif;font-size:.52rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">Clear</button>'
+    +'</div>'
+    +'</div>';
+  if(!payments.length){wrap.innerHTML=html+'<div style="color:var(--muted);font-style:italic;padding:16px 0">No verified payments yet.</div>';return;}
+  html+='<div style="font-size:.76rem;color:var(--muted);margin-bottom:12px">'
+    +payments.length+' payment'+(payments.length!==1?'s':'')
+    +' &bull; Total: <strong style="color:var(--gold-light)">$'+Number(total).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+'</strong>'
+    +'</div>';
+  html+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.8rem">'
+    +'<thead><tr>'
+    +'<th style="'+TH+';text-align:left">Timestamp</th>'
+    +'<th style="'+TH+';text-align:right">Amount</th>'
+    +'<th style="'+TH+';text-align:left">Project Paid Towards</th>'
+    +'<th style="'+TH+';text-align:center">Res #</th>'
+    +'<th style="'+TH+';text-align:left">Resident</th>'
+    +'<th style="'+TH+';text-align:center">Months</th>'
+    +'</tr></thead><tbody>';
+  payments.forEach(function(p,i){
+    var rowBg=i%2===0?'rgba(201,168,76,.015)':'transparent';
+    html+='<tr style="background:'+rowBg+';border-bottom:1px solid rgba(201,168,76,.05)">'
+      +'<td style="padding:9px 10px;color:var(--muted);font-size:.72rem;white-space:nowrap">'+esc((p.paid_at||'').slice(0,19).replace('T',' '))+'</td>'
+      +'<td style="padding:9px 10px;text-align:right;font-family:\'Playfair Display\',serif;color:var(--gold-light);white-space:nowrap">$'+Number(p.amount_usd).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+'</td>'
+      +'<td style="padding:9px 10px;color:var(--cream);font-size:.78rem;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+esc(p.project_title||projTitle)+'">'+esc(p.project_title||projTitle)+'</td>'
+      +'<td style="padding:9px 10px;text-align:center"><span style="display:inline-block;padding:2px 8px;border:1px solid rgba(201,168,76,.25);border-radius:2px;font-family:\'Josefin Sans\',sans-serif;font-size:.54rem;letter-spacing:.08em;color:var(--gold-light)">'+esc(p.res_id)+'</span></td>'
+      +'<td style="padding:9px 10px;color:var(--cream);font-size:.78rem">'+esc(p.res_name||'')+'</td>'
+      +'<td style="padding:9px 10px;text-align:center;color:var(--cream)">'+esc(p.months)+'</td>'
+      +'</tr>';
+  });
+  html+='</tbody></table></div>';
+  wrap.innerHTML=html;
+}
+
+function filterPayments(){
+  var val=document.getElementById('pay-search-res').value.trim();
+  if(!val){renderPaymentsTab(ALL_PAYMENTS);return;}
+  var rid=parseInt(val);
+  renderPaymentsTab(ALL_PAYMENTS.filter(function(p){return p.res_id===rid;}));
+}
+
+// ── Audit Tab ───────────────────────────────────────────────────────────────────
+async function loadAuditTab(){
+  var wrap=document.getElementById('tab-audit-content');
+  wrap.innerHTML='<div style="color:var(--muted);font-style:italic;padding:20px">Loading audit log…</div>';
+  try{
+    var d=await fetch('/api/projects/'+PROJ_ID+'/audit').then(function(r){return r.json();});
+    renderAuditTab(d.entries||[]);
+  }catch(e){wrap.innerHTML='<div style="color:#e07070;padding:20px">Failed to load.</div>';}
+}
+
+function renderAuditTab(entries){
+  var wrap=document.getElementById('tab-audit-content');
+  if(!entries.length){wrap.innerHTML='<div style="color:var(--muted);font-style:italic;padding:20px">No audit entries yet.</div>';return;}
+  var html='<div style="font-family:\'Playfair Display\',serif;font-size:1rem;color:var(--gold-light);margin-bottom:14px">Project Audit Log</div>';
+  html+='<div style="display:grid;grid-template-columns:130px 1fr 140px 140px;gap:4px;padding:5px 10px;font-family:\'Josefin Sans\',sans-serif;font-size:.42rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border);margin-bottom:4px"><span>Date</span><span>Action</span><span>Before</span><span>After</span></div>';
+  html+=entries.map(function(e){
+    return '<div style="display:grid;grid-template-columns:130px 1fr 140px 140px;gap:4px;padding:8px 10px;border-top:1px solid rgba(201,168,76,.05);font-size:.76rem;align-items:start">'
+      +'<div style="font-size:.64rem;color:var(--muted)">'+(e.created_at||'').slice(0,16)+'</div>'
+      +'<div><div style="color:var(--cream)">'+esc(e.action)+'</div><div style="font-size:.62rem;color:var(--muted)">'+esc(e.actor_name||'Res #'+e.actor_res)+' &bull; '+esc(e.field_name)+'</div></div>'
+      +'<div style="font-size:.7rem;color:#e07070;word-break:break-all">'+esc(String(e.value_before||'').slice(0,40))+'</div>'
+      +'<div style="font-size:.7rem;color:#6fcf97;word-break:break-all">'+esc(String(e.value_after||'').slice(0,40))+'</div>'
+      +'</div>';
+  }).join('');
+  wrap.innerHTML=html;
+}
+
+loadSession();
+checkHex();
+loadProject();
+</script>
+</body>
+</html>

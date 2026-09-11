@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ark — Jury Duty</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Josefin+Sans:wght@300;400;600&family=Spectral:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0a0e1a;--navy-mid:#111827;--card:#151b28;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#f0e8d5;--muted:#6b7a9c;--border:rgba(201,168,76,.25);--green:#6fcf97;--red:#e07070}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{min-height:100vh;background:var(--navy);color:var(--cream)}
+body{font-family:'Spectral',serif;padding:0 0 60px}
+.wrap{max-width:1060px;margin:0 auto;padding:0 20px}
+.hdr{padding:32px 0 24px;border-bottom:1px solid var(--border);margin-bottom:28px;display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.hdr-left{display:flex;align-items:center;gap:16px}
+.hdr-hex{font-size:2.2rem;line-height:1}
+.hdr-title{font-family:'Playfair Display',serif;font-size:1.6rem;font-weight:900;color:var(--gold-light);letter-spacing:.04em;line-height:1}
+.hdr-sub{font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin-top:5px}
+.hdr-home{font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-decoration:none;transition:color .2s}
+.hdr-home:hover{color:var(--gold-light)}
+.loading{text-align:center;padding:60px;color:var(--muted);font-style:italic}
+.cl-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+.cl-toolbar input,.cl-toolbar select{background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.85rem;outline:none}
+.cl-toolbar input:focus,.cl-toolbar select:focus{border-color:var(--gold)}
+.cl-toolbar input[type=search]{flex:1;min-width:180px}
+.cl-count-note{font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-left:auto}
+.auth-fail{max-width:500px;margin:60px auto;padding:28px;border:1px solid rgba(224,112,112,.3);border-radius:4px;background:rgba(224,112,112,.05);text-align:center}
+.auth-fail h3{font-family:'Playfair Display',serif;color:var(--red);font-size:1.1rem;margin-bottom:12px}
+.auth-fail p{color:var(--muted);font-size:.85rem;line-height:1.6}
+.role-badge{display:inline-block;padding:4px 12px;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.15em;text-transform:uppercase;margin-bottom:16px}
+.role-badge.hexarchy{background:rgba(201,168,76,.15);color:var(--gold-light);border:1px solid rgba(201,168,76,.3)}
+.role-badge.judge{background:rgba(176,122,207,.15);color:#c89edb;border:1px solid rgba(176,122,207,.3)}
+.role-badge.deputy{background:rgba(111,207,151,.1);color:var(--green);border:1px solid rgba(111,207,151,.25)}
+.role-badge.citizen{background:rgba(107,143,212,.1);color:#8eaceb;border:1px solid rgba(107,143,212,.25)}
+.btn{padding:10px 18px;border:none;border-radius:2px;font-family:'Spectral',serif;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold-light));color:var(--navy);font-weight:700}
+.btn-gold:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.btn-ghost:hover{border-color:var(--gold-light);color:var(--gold-light)}
+.btn-danger{background:rgba(224,112,112,.15);border:1px solid rgba(224,112,112,.3);color:var(--red)}
+
+/* 4 main category buttons */
+.cat-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:28px}
+@media(max-width:700px){.cat-grid{grid-template-columns:repeat(2,1fr)}}
+.cat-btn{padding:24px 14px;border:1px solid var(--border);border-radius:4px;background:linear-gradient(160deg,rgba(26,36,64,.88),rgba(17,24,39,.94));cursor:pointer;text-align:center;transition:all .3s;position:relative;overflow:hidden}
+.cat-btn::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:0;transition:opacity .3s}
+.cat-btn:hover{border-color:var(--gold-light);box-shadow:0 0 24px rgba(201,168,76,.2);transform:translateY(-2px)}
+.cat-btn:hover::before{opacity:1}
+.cat-btn.active{border-color:var(--gold-light);box-shadow:0 0 16px rgba(201,168,76,.15)}
+.cat-btn.active::before{opacity:1}
+.cat-icon{font-size:1.5rem;margin-bottom:6px}
+.cat-title{font-family:'Playfair Display',serif;font-size:.88rem;color:var(--gold-light);margin-bottom:4px}
+.cat-count{font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+@keyframes catFlash{0%,100%{border-color:rgba(224,112,112,.8);box-shadow:0 0 18px rgba(224,112,112,.35)}50%{border-color:rgba(224,112,112,.25);box-shadow:0 0 6px rgba(224,112,112,.1)}}
+.cat-btn.flash-alert{animation:catFlash 1.2s ease-in-out infinite}
+.cat-btn.locked{opacity:.45;cursor:not-allowed;pointer-events:none}
+
+/* Panels */
+.panel{display:none}
+.panel.active{display:block}
+
+/* Case cards */
+.case-card{background:linear-gradient(160deg,rgba(26,36,64,.88),rgba(17,24,39,.94));border:1px solid var(--border);border-radius:4px;padding:20px;margin-bottom:14px;position:relative;overflow:hidden}
+.case-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.5}
+.case-card.open-case{border-left:3px solid var(--red)}
+.case-card.resolved-case{border-left:3px solid var(--green)}
+.case-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+.case-id{font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.case-type-badge{padding:3px 10px;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.1em;text-transform:uppercase}
+.case-type-badge.criminal{background:rgba(224,112,112,.1);color:var(--red);border:1px solid rgba(224,112,112,.2)}
+.case-type-badge.civil{background:rgba(107,143,212,.1);color:#8eaceb;border:1px solid rgba(107,143,212,.2)}
+.case-type-badge.military{background:rgba(201,168,76,.1);color:var(--gold-light);border:1px solid rgba(201,168,76,.2)}
+.status-badge{padding:3px 10px;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.1em;text-transform:uppercase}
+.status-open{background:rgba(224,112,112,.1);color:var(--red);border:1px solid rgba(224,112,112,.2)}
+.status-resolved{background:rgba(111,207,151,.1);color:var(--green);border:1px solid rgba(111,207,151,.2)}
+
+.case-detail{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+@media(max-width:600px){.case-detail{grid-template-columns:1fr}}
+.detail-item{padding:8px 12px;border:1px solid rgba(201,168,76,.06);border-radius:2px;background:rgba(10,14,26,.3)}
+.detail-label{font-family:'Josefin Sans',sans-serif;font-size:.46rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin-bottom:2px}
+.detail-val{font-size:.82rem;color:var(--cream)}
+
+.desc-box{padding:12px;border-left:2px solid rgba(201,168,76,.15);margin-bottom:12px;font-size:.8rem;color:var(--muted);line-height:1.6;font-style:italic}
+
+.juror-grid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.juror-chip{padding:4px 10px;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.08em;background:rgba(26,36,64,.7);border:1px solid rgba(201,168,76,.12);color:var(--cream)}
+.juror-chip.voted{border-color:rgba(111,207,151,.3);color:var(--green)}
+.juror-chip.me{border-color:rgba(201,168,76,.5);color:var(--gold-light);font-weight:600}
+
+/* Vote panel */
+.vote-panel{padding:16px;border:1px solid rgba(201,168,76,.15);border-radius:3px;background:rgba(10,14,26,.4);margin-top:12px}
+.vote-title{font-family:'Playfair Display',serif;font-size:.95rem;color:var(--gold-light);margin-bottom:12px}
+.vote-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.vote-btn{padding:12px 24px;border:2px solid transparent;border-radius:3px;font-family:'Playfair Display',serif;font-size:.85rem;font-weight:700;cursor:pointer;transition:all .25s}
+.vote-guilty{background:rgba(224,112,112,.1);border-color:rgba(224,112,112,.3);color:var(--red)}
+.vote-guilty:hover,.vote-guilty.selected{background:rgba(224,112,112,.25);border-color:var(--red);box-shadow:0 0 12px rgba(224,112,112,.2)}
+.vote-not-guilty{background:rgba(111,207,151,.1);border-color:rgba(111,207,151,.3);color:var(--green)}
+.vote-not-guilty:hover,.vote-not-guilty.selected{background:rgba(111,207,151,.2);border-color:var(--green);box-shadow:0 0 12px rgba(111,207,151,.2)}
+.sent-fields{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid rgba(201,168,76,.08)}
+.sent-field{flex:1;min-width:140px}
+.sent-field label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
+.sent-field input{width:100%;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:8px 10px;color:var(--cream);font-family:'Spectral',serif;font-size:.85rem;outline:none}
+.vote-submit{margin-top:14px}
+
+/* Result bar */
+.result-bar{padding:14px 16px;border-radius:3px;margin-top:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.result-guilty{background:rgba(224,112,112,.08);border:1px solid rgba(224,112,112,.2)}
+.result-not-guilty{background:rgba(111,207,151,.06);border:1px solid rgba(111,207,151,.15)}
+.result-ruling{font-family:'Playfair Display',serif;font-size:1rem;font-weight:700}
+.result-detail{font-size:.78rem;color:var(--muted)}
+
+/* Modal / Form */
+.modal-bg{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:100;align-items:flex-start;justify-content:center;padding:40px 20px;overflow-y:auto}
+.modal-bg.active{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:4px;padding:28px;width:100%;max-width:660px;position:relative}
+.modal-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:16px}
+.field{margin-bottom:12px}
+.field label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
+.field input,.field select,.field textarea{width:100%;background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.85rem;outline:none}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--gold)}
+.field textarea{min-height:80px;resize:vertical}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:500px){.field-row{grid-template-columns:1fr}}
+.field-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+@media(max-width:500px){.field-row-3{grid-template-columns:1fr}}
+.modal-actions{display:flex;gap:10px;margin-top:16px}
+.modal-actions .btn{flex:1}
+.err{color:var(--red);font-size:.78rem;padding:8px;display:none}
+.pool-display{margin:12px 0;padding:12px;border:1px solid rgba(201,168,76,.12);border-radius:3px;background:rgba(10,14,26,.3)}
+.pool-title{font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:8px}
+.pool-list{display:flex;flex-wrap:wrap;gap:6px}
+.pool-chip{padding:4px 10px;border-radius:2px;font-size:.75rem;background:rgba(26,36,64,.7);border:1px solid rgba(111,207,151,.2);color:var(--green)}
+
+/* Image upload */
+.img-upload-area{margin:12px 0}
+.img-thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.img-thumb{width:70px;height:70px;object-fit:cover;border-radius:3px;border:1px solid var(--border)}
+.img-thumb-wrap{position:relative}
+.img-remove{position:absolute;top:-6px;right:-6px;width:18px;height:18px;background:var(--red);color:#fff;border:none;border-radius:50%;font-size:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1}
+
+/* Case images display */
+.case-images{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.case-img{width:90px;height:90px;object-fit:cover;border-radius:3px;border:1px solid var(--border);cursor:pointer;transition:transform .2s}
+.case-img:hover{transform:scale(1.05)}
+.img-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.85);z-index:200;align-items:center;justify-content:center;cursor:pointer}
+.img-overlay.active{display:flex}
+.img-overlay img{max-width:90vw;max-height:90vh;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div class="hdr-left">
+      <div class="hdr-hex">⚖️</div>
+      <div>
+        <div class="hdr-title">Jury Duty</div>
+        <div class="hdr-sub">Ark Community · Justice Department</div>
+      </div>
+    </div>
+    <a href="/citizen-portal" class="hdr-home">← Citizen Portal</a>
+  </header>
+
+  <div id="page-loading" class="loading">Verifying authorization…</div>
+  <div id="page-fail" style="display:none"></div>
+  <div id="page-content" style="display:none">
+    <div id="role-display" style="margin-bottom:16px"></div>
+
+    <!-- 4 MAIN BUTTONS -->
+    <div class="cat-grid">
+      <div class="cat-btn" id="cat-new-case" onclick="showPanel('new-case')">
+        <div class="cat-icon">📋</div>
+        <div class="cat-title">New Case</div>
+        <div class="cat-count">Create a new jury case</div>
+      </div>
+      <div class="cat-btn" id="cat-criminal" onclick="showPanel('criminal')">
+        <div class="cat-icon">🔒</div>
+        <div class="cat-title">Criminal</div>
+        <div class="cat-count" id="count-criminal">—</div>
+      </div>
+      <div class="cat-btn" id="cat-civil" onclick="showPanel('civil')">
+        <div class="cat-icon">📜</div>
+        <div class="cat-title">Civil</div>
+        <div class="cat-count" id="count-civil">—</div>
+      </div>
+      <div class="cat-btn" id="cat-military" onclick="showPanel('military')">
+        <div class="cat-icon">🎖️</div>
+        <div class="cat-title">Military</div>
+        <div class="cat-count" id="count-military">—</div>
+      </div>
+      <div class="cat-btn" id="cat-case-law" onclick="showPanel('case-law')">
+        <div class="cat-icon">📚</div>
+        <div class="cat-title">Case Law</div>
+        <div class="cat-count" id="count-case-law">—</div>
+      </div>
+    </div>
+
+    <!-- NEW CASE PANEL -->
+    <div class="panel" id="panel-new-case"></div>
+
+    <!-- CRIMINAL CASES PANEL -->
+    <div class="panel" id="panel-criminal"></div>
+
+    <!-- CIVIL CASES PANEL -->
+    <div class="panel" id="panel-civil"></div>
+
+    <!-- MILITARY CASES PANEL -->
+    <div class="panel" id="panel-military"></div>
+
+    <!-- CASE LAW PANEL -->
+    <div class="panel" id="panel-case-law"></div>
+  </div>
+</div>
+
+<!-- New Case Modal -->
+<div class="modal-bg" id="modal-new-case" onclick="if(event.target===this)closeNewCase()">
+  <div class="modal">
+    <div class="modal-title">Create New Jury Case</div>
+    <div class="field">
+      <label>Case Type</label>
+      <select id="nc-type" onchange="ncTypeChange()">
+        <option value="Criminal">Criminal</option>
+        <option value="Civil">Civil</option>
+        <option value="Military">Military</option>
+      </select>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Defendant / Subject Res#</label>
+        <input type="number" id="nc-def-res" min="1" placeholder="Res#" oninput="ncLookupDef()">
+      </div>
+      <div class="field">
+        <label>Defendant / Subject Name</label>
+        <input type="text" id="nc-def-name" placeholder="Auto-filled or type name">
+      </div>
+    </div>
+    <!-- Crime Dropdown (Criminal only) -->
+    <div class="field" id="nc-crime-wrap">
+      <label>Crime Committed</label>
+      <select id="nc-crime" onchange="ncCrimeChange()">
+        <option value="">— Select Crime (optional) —</option>
+        <optgroup label="Serious Offenses">
+          <option value="Damaging the steel structure|1200|60000">Damaging the steel structure</option>
+          <option value="Murder|360|120000">Murder</option>
+          <option value="Attempted Murder|120|30000">Attempted Murder</option>
+          <option value="Rape|120|30000">Rape</option>
+          <option value="Child Rape|240|60000">Child Rape</option>
+          <option value="Arson|60|30000">Arson</option>
+          <option value="Serious Assault|108|36000">Serious Assault (3rd offense)</option>
+          <option value="Tax Evasion ($10K+)|36|36000">Tax Evasion ($10K+)</option>
+          <option value="Sale of Drugs|36|36000">Sale of Drugs</option>
+          <option value="Property Damage|36|18000">Property Damage</option>
+          <option value="Grand Theft ($1000+)|18|0">Grand Theft ($1000+)</option>
+          <option value="Incitement to murder|9|0">Incitement to Murder</option>
+          <option value="Resisting Arrest|9|0">Resisting Arrest</option>
+          <option value="Deputy Abuse of Power|12|0">Deputy Abuse of Power</option>
+        </optgroup>
+        <optgroup label="Minor Offenses">
+          <option value="Tax Evasion ($1K-$10K)|9|9000">Tax Evasion ($1K–$10K)</option>
+          <option value="Minor Assault|9|9000">Minor Assault</option>
+          <option value="Public Sexual Immorality|9|9000">Public Sexual Immorality</option>
+          <option value="Prostitution|3|9000">Prostitution</option>
+          <option value="Petty Theft (less than $1000)|3|3600">Petty Theft (less than $1000)</option>
+          <option value="Possession or Use of Drugs|3|3600">Possession or Use of Drugs</option>
+          <option value="Trespassing|3|2400">Trespassing</option>
+          <option value="Harassment|3|2400">Harassment</option>
+          <option value="Noise Disturbance|1|1200">Noise Disturbance</option>
+          <option value="Public Nuisance|1|1200">Public Nuisance</option>
+          <option value="Public Filth|0|0">Public Filth</option>
+          <option value="Reporting Frivolous Complaints|1|2400">Reporting Frivolous Complaints</option>
+        </optgroup>
+      </select>
+    </div>
+    <div class="field-row" id="nc-penalty-row">
+      <div class="field" id="nc-jail-wrap">
+        <label>Maximum Jail Time (months)</label>
+        <input type="number" id="nc-max-jail" min="0" step="0.5" value="0">
+      </div>
+      <div class="field" id="nc-fine-wrap">
+        <label>Maximum Fine ($K)</label>
+        <input type="number" id="nc-max-fine" min="0" step="0.001" value="0">
+      </div>
+    </div>
+    <div class="field">
+      <label>Case Description</label>
+      <textarea id="nc-desc" placeholder="Describe the charges or nature of the case…"></textarea>
+    </div>
+    <div class="field-row-3">
+      <div class="field">
+        <label>Date (optional)</label>
+        <input type="date" id="nc-date">
+      </div>
+      <div class="field">
+        <label>Time (optional)</label>
+        <input type="time" id="nc-time">
+      </div>
+      <div class="field">
+        <label>Location (optional)</label>
+        <input type="text" id="nc-location" placeholder="e.g. Courtroom A">
+      </div>
+    </div>
+
+    <!-- Image Upload -->
+    <div class="img-upload-area">
+      <label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.52rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:6px">Evidence Images (up to 6 JPGs)</label>
+      <input type="file" id="nc-img-input" accept="image/jpeg,image/jpg" multiple style="display:none" onchange="ncHandleImages(event)">
+      <button class="btn btn-ghost" onclick="document.getElementById('nc-img-input').click()" id="nc-img-btn">+ Add Images</button>
+      <div class="img-thumbs" id="nc-img-thumbs"></div>
+    </div>
+
+    <!-- Jury Pool -->
+    <div class="pool-display" id="nc-pool-display" style="display:none">
+      <div class="pool-title">Selected Jury Pool (6 Jurors)</div>
+      <div class="pool-list" id="nc-pool-list"></div>
+    </div>
+    <button class="btn btn-ghost" id="nc-select-btn" onclick="ncSelectPool()" style="margin-bottom:12px">🎲 Select Random Jury Pool</button>
+
+    <div class="err" id="nc-err"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeNewCase()">Cancel</button>
+      <button class="btn btn-gold" id="nc-submit" onclick="ncSubmit()">Create Case</button>
+    </div>
+  </div>
+</div>
+
+<!-- Image overlay -->
+<div class="img-overlay" id="img-overlay" onclick="this.classList.remove('active')">
+  <img id="img-overlay-src" src="">
+</div>
+
+<!-- Add Case Law Modal (judges only) -->
+<div class="modal-bg" id="modal-case-law" onclick="if(event.target===this)closeCaseLaw()">
+  <div class="modal">
+    <div class="modal-title">Add Case Law</div>
+    <div class="field-row">
+      <div class="field">
+        <label>Case #</label>
+        <input type="text" id="cl-num" placeholder="e.g. 2026-014">
+      </div>
+      <div class="field">
+        <label>Case Name</label>
+        <input type="text" id="cl-name" placeholder="e.g. Ark v. Smith">
+      </div>
+    </div>
+    <div class="field">
+      <label>Crime</label>
+      <input type="text" id="cl-crime" placeholder="e.g. Grand Theft">
+    </div>
+    <div class="field">
+      <label>Case Law Text</label>
+      <textarea id="cl-text" rows="12" maxlength="12000" style="min-height:220px;resize:vertical" oninput="clCount()" placeholder="Full text of the ruling, precedent, and reasoning…"></textarea>
+      <div style="text-align:right;font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.08em;color:var(--muted);margin-top:4px"><span id="cl-count">0</span> / 12,000</div>
+    </div>
+    <div class="err" id="cl-err"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeCaseLaw()">Cancel</button>
+      <button class="btn btn-gold" id="cl-submit" onclick="clSubmit()">Save Case Law</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var _sess = null;
+try { _sess = JSON.parse(ArkSession.getItem('ark_portal_session')); } catch(e){}
+var _urlP = new URLSearchParams(window.location.search);
+var RES_ID = _sess ? String(_sess.resId) : _urlP.get('resId');
+var PW = _sess ? _sess.password : _urlP.get('pw');
+var ROLE = '';
+var IS_JUDGE_OR_HEX = false;
+var IS_JUDGE = false;
+var CASE_LAW = [];
+var CL_FILTER = {q:'', crime:'', sort:'date-desc'};
+var CASE_LAW_LOADED = false;
+var IS_DEPUTY = false;
+var ALL_CASES = [];
+var SELECTED_POOL = [];
+var UPLOADED_IMAGES = []; // filenames
+
+function esc(s){if(!s)return'';var d=document.createElement('div');d.textContent=String(s);return d.innerHTML}
+
+async function init() {
+  if (!RES_ID || !PW) { showFail('Missing credentials. Please access this page from the Citizen Portal.'); return; }
+  try {
+    var r = await fetch('/api/jury/auth-check', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(RES_ID), password: PW})
+    });
+    var d = await r.json();
+    document.getElementById('page-loading').style.display='none';
+    if (!d.authorized) { showFail(d.error || 'Not authorized.'); return; }
+    ROLE = d.role;
+    IS_JUDGE_OR_HEX = d.is_judge_or_hex;
+    IS_DEPUTY = d.is_deputy;
+    document.getElementById('page-content').style.display='';
+    var roleClass = ROLE.toLowerCase().replace(/\s+/g,'');
+    document.getElementById('role-display').innerHTML =
+      '<span class="role-badge '+roleClass+'">'+esc(ROLE)+' Access</span>' +
+      (IS_JUDGE_OR_HEX ? ' <span style="font-size:.7rem;color:var(--muted);font-style:italic">— Can create cases &amp; view all</span>' :
+       IS_DEPUTY ? ' <span style="font-size:.7rem;color:var(--muted);font-style:italic">— Can view all cases (read-only)</span>' :
+       ' <span style="font-size:.7rem;color:var(--muted);font-style:italic">— Juror access to assigned cases</span>');
+    // Lock "New Case" for non judge/hex
+    if (!IS_JUDGE_OR_HEX) {
+      document.getElementById('cat-new-case').classList.add('locked');
+    }
+    loadCases();
+    loadCaseLaw();
+  } catch(e) { showFail('Connection error.'); }
+}
+
+function showFail(msg) {
+  document.getElementById('page-loading').style.display='none';
+  var el = document.getElementById('page-fail'); el.style.display='';
+  el.innerHTML = '<div class="auth-fail"><h3>Access Denied</h3><p>'+esc(msg)+'</p><a href="/citizen-portal" class="btn btn-ghost" style="display:inline-block;margin-top:16px">← Citizen Portal</a></div>';
+}
+
+async function loadCases() {
+  try {
+    var r = await fetch('/api/jury/cases', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(RES_ID), password: PW})
+    });
+    var d = await r.json();
+    ALL_CASES = d.cases || [];
+    updateCounts();
+    // Render whichever panel is active
+    var active = document.querySelector('.panel.active');
+    if (active) {
+      var id = active.id.replace('panel-','');
+      renderCaseList(id);
+    }
+  } catch(e) { console.error(e); }
+}
+
+function updateCounts() {
+  var crim = ALL_CASES.filter(function(c){return c.case_type==='Criminal'});
+  var civil = ALL_CASES.filter(function(c){return c.case_type==='Civil'});
+  var mil = ALL_CASES.filter(function(c){return c.case_type==='Military'});
+  var crimOpen = crim.filter(function(c){return c.status==='Open' && c.is_juror && !c.my_vote});
+  var civilOpen = civil.filter(function(c){return c.status==='Open' && c.is_juror && !c.my_vote});
+  var milOpen = mil.filter(function(c){return c.status==='Open' && c.is_juror && !c.my_vote});
+  document.getElementById('count-criminal').textContent = crim.length + ' case'+(crim.length!==1?'s':'');
+  document.getElementById('count-civil').textContent = civil.length + ' case'+(civil.length!==1?'s':'');
+  document.getElementById('count-military').textContent = mil.length + ' case'+(mil.length!==1?'s':'');
+  // Flash if user has unvoted open cases
+  var el;
+  el = document.getElementById('cat-criminal');
+  if (crimOpen.length > 0) el.classList.add('flash-alert'); else el.classList.remove('flash-alert');
+  el = document.getElementById('cat-civil');
+  if (civilOpen.length > 0) el.classList.add('flash-alert'); else el.classList.remove('flash-alert');
+  el = document.getElementById('cat-military');
+  if (milOpen.length > 0) el.classList.add('flash-alert'); else el.classList.remove('flash-alert');
+}
+
+function showPanel(id) {
+  document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('active')});
+  document.querySelectorAll('.cat-btn').forEach(function(b){b.classList.remove('active')});
+  var panel = document.getElementById('panel-'+id);
+  panel.classList.add('active');
+  var btn = document.getElementById('cat-'+id.replace(' ','-'));
+  if(btn) btn.classList.add('active');
+  if (id === 'new-case') {
+    if (!IS_JUDGE_OR_HEX) return;
+    openNewCase();
+  } else if (id === 'case-law') {
+    renderCaseLaw();
+  } else {
+    renderCaseList(id);
+  }
+}
+
+// ── RENDER CASE LIST ──────────────────────────────────────────────────────────
+
+function renderCaseList(caseType) {
+  var typeMap = {'criminal':'Criminal','civil':'Civil','military':'Military'};
+  var type = typeMap[caseType] || caseType;
+  var cases = ALL_CASES.filter(function(c){return c.case_type === type});
+  var panel = document.getElementById('panel-'+caseType);
+  if (!cases.length) {
+    panel.innerHTML = '<div class="loading">No '+type+' cases on file.</div>';
+    return;
+  }
+  var html = '';
+  cases.forEach(function(c) {
+    var isOpen = c.status === 'Open';
+    var hasVoted = !!c.my_vote;
+    html += '<div class="case-card '+(isOpen?'open-case':'resolved-case')+'">';
+    // Header
+    html += '<div class="case-header">';
+    html += '<div><div class="case-id">Case #'+c.case_id+'</div>';
+    html += '<span class="case-type-badge '+c.case_type.toLowerCase()+'">'+esc(c.case_type)+'</span> ';
+    html += '<span class="status-badge '+(isOpen?'status-open':'status-resolved')+'">'+esc(c.status)+'</span>';
+    html += '</div>';
+    html += '<div style="text-align:right;font-family:Josefin Sans,sans-serif;font-size:.5rem;letter-spacing:.1em;color:var(--muted)">Created: '+esc(c.created_at||'—')+'</div>';
+    html += '</div>';
+    // Details
+    html += '<div class="case-detail">';
+    html += '<div class="detail-item"><div class="detail-label">Defendant / Subject</div><div class="detail-val">'+esc(c.defendant_name||'—')+(c.defendant_res_id?' <span style="color:var(--muted);font-size:.75rem">(Res#'+c.defendant_res_id+')</span>':'')+'</div></div>';
+    if (c.crime_name) {
+      html += '<div class="detail-item"><div class="detail-label">Crime</div><div class="detail-val">'+esc(c.crime_name)+'</div></div>';
+    }
+    if (c.case_type === 'Criminal') {
+      html += '<div class="detail-item"><div class="detail-label">Max Jail</div><div class="detail-val">'+c.max_jail_months+' month'+(c.max_jail_months!==1?'s':'')+'</div></div>';
+      html += '<div class="detail-item"><div class="detail-label">Max Fine</div><div class="detail-val">$'+Number(c.max_fine).toLocaleString('en-US',{minimumFractionDigits:2})+'</div></div>';
+    } else if (c.case_type === 'Civil') {
+      html += '<div class="detail-item"><div class="detail-label">Max Fine</div><div class="detail-val">$'+Number(c.max_fine).toLocaleString('en-US',{minimumFractionDigits:2})+'</div></div>';
+    }
+    if (c.case_date || c.case_time || c.case_location) {
+      var sched = [c.case_date,c.case_time,c.case_location].filter(Boolean).join(' · ');
+      html += '<div class="detail-item"><div class="detail-label">Scheduled</div><div class="detail-val">'+esc(sched)+'</div></div>';
+    }
+    html += '</div>';
+    // Description
+    if (c.description) {
+      html += '<div class="desc-box">'+esc(c.description)+'</div>';
+    }
+    // Images
+    if (c.images) {
+      var imgs = c.images.split(',').filter(Boolean);
+      if (imgs.length) {
+        html += '<div class="case-images">';
+        imgs.forEach(function(fname){
+          html += '<img class="case-img" src="/api/jury/image/'+esc(fname)+'" onclick="showImageOverlay(\'/api/jury/image/'+esc(fname)+'\')" alt="Evidence">';
+        });
+        html += '</div>';
+      }
+    }
+    // Juror chips
+    html += '<div style="margin-bottom:4px"><span style="font-family:Josefin Sans,sans-serif;font-size:.46rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)">Jurors</span></div>';
+    html += '<div class="juror-grid">';
+    var votedIds = (c.votes||[]).map(function(v){return v.juror_res_id});
+    for (var i=1;i<=6;i++){
+      var jid = c['juror'+i];
+      if(!jid) continue;
+      var isMe = jid === parseInt(RES_ID);
+      var jVoted = votedIds.indexOf(jid)>=0;
+      html += '<div class="juror-chip'+(jVoted?' voted':'')+(isMe?' me':'')+'">Res#'+jid+(isMe?' (You)':'')+(jVoted?' ✓':'')+'</div>';
+    }
+    html += '</div>';
+
+    // VOTE PANEL — only for jurors on open cases who haven't voted
+    if (isOpen && c.is_juror && !hasVoted && !IS_JUDGE_OR_HEX && !IS_DEPUTY) {
+      html += renderVotePanel(c);
+    } else if (isOpen && c.is_juror && !hasVoted && (IS_JUDGE_OR_HEX || IS_DEPUTY)) {
+      // Check: is this user actually a juror? If yes, they CAN vote even if they are an official
+      html += renderVotePanel(c);
+    }
+    // Show "already voted" indicator
+    if (c.my_vote) {
+      html += '<div style="padding:10px 14px;border:1px solid rgba(111,207,151,.2);border-radius:3px;background:rgba(111,207,151,.04);margin-top:10px;font-size:.8rem;color:var(--green)">';
+      html += '✓ You voted: <strong>'+esc(c.my_vote.verdict)+'</strong>';
+      if (c.my_vote.verdict==='Guilty' && c.case_type==='Criminal') html += ' — '+c.my_vote.sentence_months+' months, $'+Number(c.my_vote.fine_amount).toFixed(2)+' fine';
+      if (c.my_vote.verdict==='Guilty' && c.case_type==='Civil') html += ' — $'+Number(c.my_vote.fine_amount).toFixed(2)+' fine';
+      html += '</div>';
+    }
+    // Officials who aren't jurors see view-only message
+    if (isOpen && !c.is_juror && (IS_JUDGE_OR_HEX || IS_DEPUTY)) {
+      html += '<div style="padding:8px 12px;border:1px solid rgba(201,168,76,.15);border-radius:2px;background:rgba(201,168,76,.04);margin-top:10px;font-size:.75rem;color:var(--muted);font-style:italic">You are viewing this case as '+esc(ROLE)+'. Only assigned jurors can vote.</div>';
+    }
+    // Judge/Hex can manually resolve open cases
+    if (isOpen && IS_JUDGE_OR_HEX) {
+      html += '<div style="margin-top:12px;padding:12px;border:1px solid rgba(201,168,76,.15);border-radius:3px;background:rgba(10,14,26,.4)">';
+      html += '<div style="font-family:Playfair Display,serif;font-size:.85rem;color:var(--gold-light);margin-bottom:8px">⚖️ Judicial Override — Resolve Case</div>';
+      html += '<div style="display:flex;gap:8px;flex-wrap:wrap">';
+      html += '<button class="btn btn-ghost" style="border-color:rgba(111,207,151,.4);color:var(--green)" onclick="resolveCase('+c.case_id+',\'Not Guilty\')">✓ Dismiss / Not Guilty</button>';
+      html += '<button class="btn btn-danger" onclick="openResolveGuilty('+c.case_id+','+c.max_jail_months+','+c.max_fine+',\''+c.case_type+'\')">⚖️ Guilty — Set Sentence</button>';
+      html += '</div></div>';
+    }
+
+    // RESULT — for resolved cases
+    if (!isOpen && c.final_ruling) {
+      var isGuilty = c.final_ruling === 'Guilty' || c.final_ruling === 'Operation Approved';
+      html += '<div class="result-bar '+(isGuilty?'result-guilty':'result-not-guilty')+'">';
+      html += '<span class="result-ruling" style="color:'+(isGuilty?'var(--red)':'var(--green)')+'">'+esc(c.final_ruling)+'</span>';
+      html += '<span class="result-detail">Guilty: '+c.guilty_count+' · Not Guilty: '+c.not_guilty_count+'</span>';
+      if (c.case_type==='Criminal' && c.final_ruling==='Guilty') {
+        html += '<span class="result-detail">Sentence: '+c.final_sentence_months+' months · Fine: $'+Number(c.final_fine).toFixed(2)+'</span>';
+      }
+      if (c.case_type==='Civil' && c.final_ruling==='Guilty') {
+        html += '<span class="result-detail">Fine: $'+Number(c.final_fine).toFixed(2)+'</span>';
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+  });
+  panel.innerHTML = html;
+}
+
+// ── CASE LAW ──────────────────────────────────────────────────────────────────
+
+async function loadCaseLaw() {
+  try {
+    var r = await fetch('/api/jury/case-law/list', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(RES_ID), password: PW})
+    });
+    var d = await r.json();
+    if (d.error) { CASE_LAW = []; }
+    else { CASE_LAW = d.cases || []; IS_JUDGE = !!d.is_judge; }
+    CASE_LAW_LOADED = true;
+    var cnt = document.getElementById('count-case-law');
+    if (cnt) cnt.textContent = CASE_LAW.length + (CASE_LAW.length === 1 ? ' entry' : ' entries');
+  } catch(e) { CASE_LAW = []; CASE_LAW_LOADED = true; }
+}
+
+async function renderCaseLaw() {
+  var panel = document.getElementById('panel-case-law');
+  if (!CASE_LAW_LOADED) { panel.innerHTML = '<div class="loading">Loading case law…</div>'; await loadCaseLaw(); }
+  var html = '';
+  if (IS_JUDGE) {
+    html += '<div style="margin-bottom:16px"><button class="btn btn-gold" onclick="openCaseLaw()">+ Add Case Law</button></div>';
+  }
+  if (!CASE_LAW.length) {
+    html += '<div class="loading">No case law on file yet.' + (IS_JUDGE ? '' : ' Only Judges can add entries.') + '</div>';
+    panel.innerHTML = html;
+    return;
+  }
+  // Distinct crimes present in the entries, for the filter dropdown
+  var crimes = [];
+  CASE_LAW.forEach(function(cl){ var c=(cl.crime||'').trim(); if(c && crimes.indexOf(c)<0) crimes.push(c); });
+  crimes.sort(function(a,b){return a.localeCompare(b)});
+  var crimeOpts = '<option value="">All crimes</option>';
+  crimes.forEach(function(c){ crimeOpts += '<option value="'+esc(c)+'">'+esc(c)+'</option>'; });
+  var hasBlank = CASE_LAW.some(function(cl){ return !(cl.crime||'').trim(); });
+  if (hasBlank) crimeOpts += '<option value="__none__">(No crime listed)</option>';
+
+  html += '<div class="cl-toolbar">' +
+    '<input type="search" id="cl-search" placeholder="Search case #, name, crime, or text…" oninput="renderCaseLawList()">' +
+    '<select id="cl-filter-crime" onchange="renderCaseLawList()">'+crimeOpts+'</select>' +
+    '<select id="cl-sort" onchange="renderCaseLawList()">' +
+      '<option value="date-desc">Newest first</option>' +
+      '<option value="date-asc">Oldest first</option>' +
+    '</select>' +
+    '<span class="cl-count-note" id="cl-result-count"></span>' +
+  '</div>';
+  html += '<div id="cl-list"></div>';
+  panel.innerHTML = html;
+  // Restore any prior filter state (e.g. after adding an entry re-renders this)
+  if (CL_FILTER.q)     document.getElementById('cl-search').value = CL_FILTER.q;
+  if (CL_FILTER.crime) { var cs=document.getElementById('cl-filter-crime'); if([].some.call(cs.options,function(o){return o.value===CL_FILTER.crime})) cs.value = CL_FILTER.crime; }
+  if (CL_FILTER.sort)  document.getElementById('cl-sort').value = CL_FILTER.sort;
+  renderCaseLawList();
+}
+
+function renderCaseLawList() {
+  var q = (document.getElementById('cl-search').value || '').trim().toLowerCase();
+  var crime = document.getElementById('cl-filter-crime').value;
+  var sort = document.getElementById('cl-sort').value;
+  CL_FILTER = {q: document.getElementById('cl-search').value, crime: crime, sort: sort};
+  var list = CASE_LAW.filter(function(cl) {
+    if (crime === '__none__') { if ((cl.crime||'').trim()) return false; }
+    else if (crime) { if ((cl.crime||'').trim() !== crime) return false; }
+    if (q) {
+      var hay = [cl.case_num, cl.case_name, cl.crime, cl.law_text, cl.created_by_name]
+        .map(function(v){return String(v||'').toLowerCase()}).join(' ');
+      if (hay.indexOf(q) < 0) return false;
+    }
+    return true;
+  });
+  list.sort(function(a,b) {
+    // created_at is 'YYYY-MM-DD HH:MM:SS'; fall back to id for stable ordering
+    var av = (a.created_at||'')+String(a.id).padStart(10,'0');
+    var bv = (b.created_at||'')+String(b.id).padStart(10,'0');
+    return sort === 'date-asc' ? (av<bv?-1:av>bv?1:0) : (av>bv?-1:av<bv?1:0);
+  });
+
+  var cnt = document.getElementById('cl-result-count');
+  if (cnt) cnt.textContent = list.length + (list.length === 1 ? ' entry' : ' entries');
+
+  if (!list.length) {
+    document.getElementById('cl-list').innerHTML = '<div class="loading" style="padding:36px">No case law matches your filters.</div>';
+    return;
+  }
+  var html = '';
+  list.forEach(function(cl) {
+    html += '<div class="case-card">';
+    html += '<div class="case-header">';
+    html += '<div><div class="case-id">Case #'+esc(cl.case_num)+'</div>';
+    html += '<div style="font-family:Playfair Display,serif;font-size:1rem;color:var(--gold-light);margin-top:4px">'+esc(cl.case_name)+'</div>';
+    if (cl.crime) html += '<span class="case-type-badge criminal" style="margin-top:6px;display:inline-block">'+esc(cl.crime)+'</span>';
+    html += '</div>';
+    html += '<div style="text-align:right;font-family:Josefin Sans,sans-serif;font-size:.5rem;letter-spacing:.1em;color:var(--muted)">'+esc(cl.created_by_name||'')+'<br>'+esc((cl.created_at||'').slice(0,10))+'</div>';
+    html += '</div>';
+    html += '<div style="margin-top:10px;padding:12px 14px;border:1px solid rgba(201,168,76,.08);border-radius:3px;background:rgba(10,14,26,.3);white-space:pre-wrap;font-size:.86rem;line-height:1.6;color:var(--cream)">'+esc(cl.law_text)+'</div>';
+    html += '</div>';
+  });
+  document.getElementById('cl-list').innerHTML = html;
+}
+
+function openCaseLaw() {
+  if (!IS_JUDGE) return;
+  document.getElementById('cl-num').value = '';
+  document.getElementById('cl-name').value = '';
+  document.getElementById('cl-crime').value = '';
+  document.getElementById('cl-text').value = '';
+  document.getElementById('cl-err').style.display = 'none';
+  clCount();
+  document.getElementById('modal-case-law').classList.add('active');
+}
+function closeCaseLaw() { document.getElementById('modal-case-law').classList.remove('active'); }
+function clCount() {
+  var n = document.getElementById('cl-text').value.length;
+  document.getElementById('cl-count').textContent = n.toLocaleString();
+}
+
+async function clSubmit() {
+  var err = document.getElementById('cl-err');
+  err.style.display = 'none';
+  var num  = document.getElementById('cl-num').value.trim();
+  var name = document.getElementById('cl-name').value.trim();
+  var crime = document.getElementById('cl-crime').value.trim();
+  var text = document.getElementById('cl-text').value.trim();
+  if (!num)  { err.textContent = 'Case # is required.'; err.style.display=''; return; }
+  if (!name) { err.textContent = 'Case name is required.'; err.style.display=''; return; }
+  if (!text) { err.textContent = 'Case law text is required.'; err.style.display=''; return; }
+  if (text.length > 12000) { err.textContent = 'Case law text exceeds 12,000 characters.'; err.style.display=''; return; }
+  var btn = document.getElementById('cl-submit'); btn.disabled = true;
+  try {
+    var r = await fetch('/api/jury/case-law/add', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: parseInt(RES_ID), password: PW,
+        caseNum: num, caseName: name, crime: crime, lawText: text})
+    });
+    var d = await r.json();
+    if (d.error) { err.textContent = d.error; err.style.display=''; return; }
+    closeCaseLaw();
+    CASE_LAW_LOADED = false;
+    await loadCaseLaw();
+    renderCaseLaw();
+  } catch(e) { err.textContent = 'Connection error.'; err.style.display=''; }
+  finally { btn.disabled = false; }
+}
+
+function renderVotePanel(c) {
+  var cid = c.case_id;
+  var html = '<div class="vote-panel" id="vote-panel-'+cid+'">';
+  html += '<div class="vote-title">Cast Your Vote</div>';
+  html += '<div class="vote-row">';
+  html += '<button class="vote-btn vote-guilty" id="vg-'+cid+'" onclick="selectVerdict('+cid+',\'Guilty\')">Guilty</button>';
+  html += '<button class="vote-btn vote-not-guilty" id="vng-'+cid+'" onclick="selectVerdict('+cid+',\'Not Guilty\')">Not Guilty</button>';
+  html += '</div>';
+  // Sentence/fine fields (shown only when Guilty selected)
+  html += '<div class="sent-fields" id="sent-fields-'+cid+'" style="display:none">';
+  if (c.case_type === 'Criminal') {
+    html += '<div class="sent-field"><label>Prison Sentence (months, max '+c.max_jail_months+')</label>';
+    html += '<input type="number" id="sent-months-'+cid+'" min="0" max="'+c.max_jail_months+'" step="0.5" value="0"></div>';
+    html += '<div class="sent-field"><label>Fine Amount ($, max $'+Number(c.max_fine).toFixed(2)+')</label>';
+    html += '<input type="number" id="sent-fine-'+cid+'" min="0" max="'+c.max_fine+'" step="0.01" value="0"></div>';
+  } else if (c.case_type === 'Civil') {
+    html += '<div class="sent-field"><label>Fine Amount ($, max $'+Number(c.max_fine).toFixed(2)+')</label>';
+    html += '<input type="number" id="sent-fine-'+cid+'" min="0" max="'+c.max_fine+'" step="0.01" value="0"></div>';
+  }
+  // Military has no sentence/fine fields
+  html += '</div>';
+  html += '<div class="err" id="vote-err-'+cid+'"></div>';
+  html += '<div class="vote-submit"><button class="btn btn-gold" id="vote-submit-'+cid+'" onclick="submitVote('+cid+')" disabled>Submit Vote</button></div>';
+  html += '</div>';
+  return html;
+}
+
+var SELECTED_VERDICTS = {};
+
+function selectVerdict(caseId, verdict) {
+  SELECTED_VERDICTS[caseId] = verdict;
+  var gBtn = document.getElementById('vg-'+caseId);
+  var ngBtn = document.getElementById('vng-'+caseId);
+  var sentFields = document.getElementById('sent-fields-'+caseId);
+  var submitBtn = document.getElementById('vote-submit-'+caseId);
+  gBtn.classList.remove('selected'); ngBtn.classList.remove('selected');
+  if (verdict==='Guilty') { gBtn.classList.add('selected'); if(sentFields) sentFields.style.display=''; }
+  else { ngBtn.classList.add('selected'); if(sentFields) sentFields.style.display='none'; }
+  submitBtn.disabled = false;
+}
+
+async function submitVote(caseId) {
+  var verdict = SELECTED_VERDICTS[caseId];
+  if (!verdict) return;
+  var errEl = document.getElementById('vote-err-'+caseId);
+  errEl.style.display='none';
+  var sentMonths = 0, fineAmt = 0;
+  if (verdict === 'Guilty') {
+    var mEl = document.getElementById('sent-months-'+caseId);
+    var fEl = document.getElementById('sent-fine-'+caseId);
+    if (mEl) sentMonths = parseFloat(mEl.value) || 0;
+    if (fEl) fineAmt = parseFloat(fEl.value) || 0;
+  }
+  if (!confirm('Submit your vote as "'+verdict+'"? This cannot be changed.')) return;
+  var submitBtn = document.getElementById('vote-submit-'+caseId);
+  submitBtn.disabled = true; submitBtn.textContent = 'Submitting…';
+  try {
+    var r = await fetch('/api/jury/vote', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId:parseInt(RES_ID), password:PW, caseId:caseId,
+                            verdict:verdict, sentenceMonths:sentMonths, fineAmount:fineAmt})
+    });
+    var d = await r.json();
+    if (d.error) { errEl.textContent=d.error; errEl.style.display=''; submitBtn.disabled=false; submitBtn.textContent='Submit Vote'; return; }
+    if (d.resolved) {
+      alert('All jurors have voted. Case #'+caseId+' is now resolved: '+d.case.final_ruling);
+    } else {
+      alert('Vote submitted successfully.');
+    }
+    loadCases();
+  } catch(e) { errEl.textContent='Connection error'; errEl.style.display=''; submitBtn.disabled=false; submitBtn.textContent='Submit Vote'; }
+}
+
+// ── NEW CASE MODAL ────────────────────────────────────────────────────────────
+
+function openNewCase() {
+  SELECTED_POOL = [];
+  UPLOADED_IMAGES = [];
+  document.getElementById('nc-type').value = 'Criminal';
+  document.getElementById('nc-def-res').value = '';
+  document.getElementById('nc-def-name').value = '';
+  document.getElementById('nc-crime').value = '';
+  document.getElementById('nc-max-jail').value = '0';
+  document.getElementById('nc-max-fine').value = '0';
+  document.getElementById('nc-desc').value = '';
+  document.getElementById('nc-date').value = '';
+  document.getElementById('nc-time').value = '';
+  document.getElementById('nc-location').value = '';
+  document.getElementById('nc-pool-display').style.display = 'none';
+  document.getElementById('nc-pool-list').innerHTML = '';
+  document.getElementById('nc-img-thumbs').innerHTML = '';
+  document.getElementById('nc-err').style.display = 'none';
+  ncTypeChange();
+  document.getElementById('modal-new-case').classList.add('active');
+}
+function closeNewCase() { document.getElementById('modal-new-case').classList.remove('active'); }
+
+function ncTypeChange() {
+  var t = document.getElementById('nc-type').value;
+  document.getElementById('nc-jail-wrap').style.display = t==='Criminal'?'':'none';
+  document.getElementById('nc-fine-wrap').style.display = t==='Military'?'none':'';
+  document.getElementById('nc-crime-wrap').style.display = t==='Criminal'?'':'none';
+  if (t==='Military') { document.getElementById('nc-max-jail').value='0'; document.getElementById('nc-max-fine').value='0'; }
+  if (t==='Civil') { document.getElementById('nc-max-jail').value='0'; document.getElementById('nc-crime').value=''; }
+}
+
+function ncCrimeChange() {
+  var val = document.getElementById('nc-crime').value;
+  if (!val) return;
+  var parts = val.split('|');
+  if (parts.length < 3) return;
+  var jailMonths = parseFloat(parts[1]) || 0;
+  var fineKDollars = parseFloat(parts[2]) / 1000 || 0; // stored as dollars, display as $K
+  document.getElementById('nc-max-jail').value = jailMonths;
+  document.getElementById('nc-max-fine').value = fineKDollars;
+  // Auto-fill description with crime name
+  var existingDesc = document.getElementById('nc-desc').value.trim();
+  if (!existingDesc) {
+    document.getElementById('nc-desc').value = parts[0];
+  }
+}
+
+var _ncLookupTimer = null;
+function ncLookupDef() {
+  clearTimeout(_ncLookupTimer);
+  _ncLookupTimer = setTimeout(async function(){
+    var resId = document.getElementById('nc-def-res').value;
+    if (!resId) { document.getElementById('nc-def-name').value=''; return; }
+    try {
+      var r = await fetch('/api/jury/lookup-resident', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({targetResId: parseInt(resId)})
+      });
+      var d = await r.json();
+      if (d.found) document.getElementById('nc-def-name').value = d.name;
+      else document.getElementById('nc-def-name').value = '(Not found)';
+    } catch(e){}
+  }, 400);
+}
+
+async function ncSelectPool() {
+  var btn = document.getElementById('nc-select-btn');
+  btn.disabled = true; btn.textContent = 'Selecting…';
+  var defRes = document.getElementById('nc-def-res').value;
+  try {
+    var r = await fetch('/api/jury/select-pool', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId:parseInt(RES_ID), password:PW, defendantResId:defRes||null})
+    });
+    var d = await r.json();
+    if (d.error) { alert(d.error); btn.disabled=false; btn.textContent='🎲 Select Random Jury Pool'; return; }
+    SELECTED_POOL = d.pool || [];
+    if (SELECTED_POOL.length < 6) {
+      alert('Only '+SELECTED_POOL.length+' eligible jurors found. Need at least 6. Check jury pool eligibility criteria (age 20-70, passed immigration interview, alive, willing).');
+      btn.disabled=false; btn.textContent='🎲 Select Random Jury Pool'; return;
+    }
+    document.getElementById('nc-pool-display').style.display='';
+    var html = '';
+    SELECTED_POOL.forEach(function(j){
+      html += '<div class="pool-chip">Res#'+j.res_id+' — '+esc(j.name)+'</div>';
+    });
+    document.getElementById('nc-pool-list').innerHTML = html;
+  } catch(e) { alert('Connection error'); }
+  btn.disabled=false; btn.textContent='🎲 Re-Roll Jury Pool';
+}
+
+async function ncHandleImages(event) {
+  var files = event.target.files;
+  if (!files || !files.length) return;
+  var remaining = 6 - UPLOADED_IMAGES.length;
+  if (remaining <= 0) { alert('Maximum 6 images per case.'); return; }
+  for (var i=0; i<Math.min(files.length, remaining); i++) {
+    var file = files[i];
+    if (!file.type.match(/image\/jpe?g/i)) { alert('Only JPG files allowed.'); continue; }
+    try {
+      var dataUrl = await readFileAsDataURL(file);
+      var r = await fetch('/api/jury/upload-image', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({residentId:parseInt(RES_ID), password:PW, imageData:dataUrl})
+      });
+      var d = await r.json();
+      if (d.success) {
+        UPLOADED_IMAGES.push(d.filename);
+        renderImageThumbs();
+      } else { alert(d.error || 'Upload failed'); }
+    } catch(e) { alert('Upload error'); }
+  }
+  event.target.value = '';
+}
+
+function readFileAsDataURL(file) {
+  return new Promise(function(res,rej) {
+    var r = new FileReader();
+    r.onload = function(){res(r.result)};
+    r.onerror = function(){rej(new Error('Read failed'))};
+    r.readAsDataURL(file);
+  });
+}
+
+function renderImageThumbs() {
+  var html = '';
+  UPLOADED_IMAGES.forEach(function(fname, idx){
+    html += '<div class="img-thumb-wrap">';
+    html += '<img class="img-thumb" src="/api/jury/image/'+esc(fname)+'">';
+    html += '<button class="img-remove" onclick="removeImage('+idx+')" title="Remove">×</button>';
+    html += '</div>';
+  });
+  document.getElementById('nc-img-thumbs').innerHTML = html;
+  if (UPLOADED_IMAGES.length >= 6) document.getElementById('nc-img-btn').style.display='none';
+  else document.getElementById('nc-img-btn').style.display='';
+}
+
+function removeImage(idx) {
+  UPLOADED_IMAGES.splice(idx, 1);
+  renderImageThumbs();
+}
+
+async function ncSubmit() {
+  var errEl = document.getElementById('nc-err');
+  errEl.style.display='none';
+  var caseType = document.getElementById('nc-type').value;
+  var defRes = document.getElementById('nc-def-res').value;
+  var defName = document.getElementById('nc-def-name').value.trim();
+  var maxJail = parseFloat(document.getElementById('nc-max-jail').value) || 0;
+  var maxFineK = parseFloat(document.getElementById('nc-max-fine').value) || 0;
+  var maxFine = maxFineK * 1000; // convert $K to dollars
+  var desc = document.getElementById('nc-desc').value.trim();
+  var crimeVal = document.getElementById('nc-crime') ? document.getElementById('nc-crime').value : '';
+  var crimeName = crimeVal ? crimeVal.split('|')[0] : '';
+  if (!desc) { errEl.textContent='Case description is required.'; errEl.style.display=''; return; }
+  if (!defRes && !defName) { errEl.textContent='Defendant Res# or name required.'; errEl.style.display=''; return; }
+  if (SELECTED_POOL.length !== 6) { errEl.textContent='You must select a jury pool of 6 jurors first.'; errEl.style.display=''; return; }
+  var jurorIds = SELECTED_POOL.map(function(j){return j.res_id});
+  var btn = document.getElementById('nc-submit');
+  btn.disabled=true; btn.textContent='Creating…';
+  try {
+    var r = await fetch('/api/jury/create-case', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId:parseInt(RES_ID), password:PW, case:{
+        caseType: caseType, defendantResId: defRes ? parseInt(defRes) : null,
+        defendantName: defName, maxJailMonths: maxJail, maxFine: maxFine,
+        description: desc, caseDate: document.getElementById('nc-date').value,
+        caseTime: document.getElementById('nc-time').value,
+        caseLocation: document.getElementById('nc-location').value.trim(),
+        jurors: jurorIds, images: UPLOADED_IMAGES.join(','),
+        crimeName: crimeName
+      }})
+    });
+    var d = await r.json();
+    if (d.error) { errEl.textContent=d.error; errEl.style.display=''; btn.disabled=false; btn.textContent='Create Case'; return; }
+    alert('Case #'+d.case_id+' created successfully! The 6 selected jurors will see this case in their Jury Duty portal.');
+    closeNewCase();
+    loadCases();
+    showPanel(caseType.toLowerCase());
+  } catch(e) { errEl.textContent='Connection error'; errEl.style.display=''; }
+  btn.disabled=false; btn.textContent='Create Case';
+}
+
+function showImageOverlay(src) {
+  document.getElementById('img-overlay-src').src = src;
+  document.getElementById('img-overlay').classList.add('active');
+}
+
+// ── RESOLVE CASE (Judge/Hex override) ────────────────────────────────────────
+function openResolveGuilty(caseId, maxJail, maxFine, caseType) {
+  var jailPrompt = '';
+  if (caseType === 'Criminal') {
+    var months = prompt('Enter sentence in months (max '+maxJail+'):', maxJail);
+    if (months === null) return;
+    jailPrompt = parseFloat(months) || 0;
+  }
+  var fineVal = 0;
+  if (caseType !== 'Military') {
+    var fineStr = prompt('Enter fine amount in $ (max $'+maxFine+'):', maxFine);
+    if (fineStr === null) return;
+    fineVal = parseFloat(fineStr) || 0;
+  }
+  resolveCase(caseId, 'Guilty', jailPrompt, fineVal);
+}
+
+async function resolveCase(caseId, verdict, sentenceMonths, fineAmount) {
+  sentenceMonths = sentenceMonths || 0;
+  fineAmount = fineAmount || 0;
+  if (!confirm('Resolve Case #'+caseId+' as "'+verdict+'"? This will add to criminal records and cannot be undone.')) return;
+  try {
+    var r = await fetch('/api/jury/resolve-case', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({residentId:parseInt(RES_ID), password:PW, caseId:caseId,
+                            verdict:verdict, sentenceMonths:sentenceMonths, fineAmount:fineAmount})
+    });
+    var d = await r.json();
+    if (d.error) { alert('Error: '+d.error); return; }
+    alert('Case #'+caseId+' resolved as "'+verdict+'" and added to criminal records.');
+    loadCases();
+  } catch(e) { alert('Connection error'); }
+}
+
+init();
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

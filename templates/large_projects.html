@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Large Public Projects — Arkology</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0a0e1a;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#e8dcc8;--muted:#7a8099;--border:rgba(201,168,76,.2);--green:#6fcf97}
+body{background:var(--navy);color:var(--cream);font-family:'Spectral',serif;min-height:100vh;padding-bottom:60px}
+.page-header{background:linear-gradient(180deg,rgba(17,24,39,.98),rgba(10,14,26,.92));border-bottom:1px solid var(--border);padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:100;backdrop-filter:blur(8px)}
+.back-btn{padding:6px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;text-decoration:none}
+.content{max-width:920px;margin:0 auto;padding:32px 18px}
+.section-label{font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin-bottom:14px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.project-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.project-card{border:1px solid var(--border);border-radius:4px;overflow:hidden;background:linear-gradient(160deg,rgba(17,24,39,.9),rgba(10,14,26,.9));cursor:pointer;transition:all .22s;position:relative}
+.project-card:hover{border-color:var(--gold);transform:translateY(-2px);box-shadow:0 8px 32px rgba(0,0,0,.4)}
+.project-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.card-banner{width:100%;height:140px;object-fit:cover;display:block;background:rgba(201,168,76,.04)}
+.card-body{padding:16px}
+.card-title{font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light);margin-bottom:10px}
+.stat-row{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid rgba(201,168,76,.06);font-size:.76rem}
+.stat-val{font-family:'Playfair Display',serif;color:var(--gold-light)}
+.progress-bar{height:8px;background:rgba(255,255,255,.06);border-radius:4px;overflow:hidden;margin:10px 0 4px}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-light));border-radius:4px;transition:width .6s}
+.add-btn{padding:8px 18px;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a;border:none;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.84);z-index:1000;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto}
+.modal-bg.open{display:flex}
+.modal{background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid var(--border);border-radius:5px;width:100%;max-width:640px;padding:28px 24px;margin:auto;position:relative}
+.modal-close{position:absolute;top:14px;right:16px;background:none;border:none;color:var(--muted);font-size:1.1rem;cursor:pointer}
+.field{margin-bottom:12px}
+.field label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.13em;text-transform:uppercase;color:var(--gold);margin-bottom:5px}
+.field input,.field textarea,.field select{width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ok{padding:8px 12px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:#6fcf97;font-size:.8rem;margin-bottom:10px}
+.err{padding:8px 12px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.8rem;margin-bottom:10px}
+@keyframes projBlink{0%,100%{border-color:rgba(224,112,112,.8);box-shadow:0 0 14px rgba(224,48,48,.4)}50%{border-color:rgba(224,112,112,.15);box-shadow:none}}
+.project-card.tax-alert{animation:projBlink 1.2s ease-in-out infinite!important}
+</style>
+</head>
+<body>
+<div class="page-header">
+  <a href="/citizen-portal" class="back-btn">← Citizen Portal</a>
+  <div style="font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light)">Large Public Projects</div>
+  <button id="add-btn" style="display:none" class="add-btn" onclick="openAdd()">+ Add Project</button>
+</div>
+
+<div class="content">
+  <div class="section-label">Current Public Projects</div>
+  <div class="project-grid" id="grid">
+    <div style="color:var(--muted);font-style:italic;padding:20px">Loading...</div>
+  </div>
+</div>
+
+<!-- Add Project Modal -->
+<div class="modal-bg" id="modal-add">
+  <div class="modal">
+    <button class="modal-close" onclick="document.getElementById('modal-add').classList.remove('open')">✕</button>
+    <div style="font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:16px">Add Public Project</div>
+    <div class="field"><label>Title</label><input id="a-title" maxlength="120"></div>
+    <div class="field"><label>Total Cost (USD)</label><input id="a-cost" type="number" min="0" step="100"></div>
+    <div class="field"><label>Description (3600 chars)</label><textarea id="a-desc" rows="5" maxlength="3600" style="resize:vertical"></textarea></div>
+    <div class="field"><label>Banner (16:9, JPG/PNG)</label>
+      <input type="file" id="a-banner-input" accept="image/*" style="display:none" onchange="aHandleFile(event,'banner')">
+      <div style="display:flex;gap:8px;align-items:center;margin-top:4px">
+        <button type="button" onclick="document.getElementById('a-banner-input').click()" style="padding:6px 12px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.54rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">+ Banner</button>
+        <div id="a-banner-preview"></div>
+      </div>
+    </div>
+    <div class="err" id="a-err" style="display:none"></div><div class="ok" id="a-ok" style="display:none"></div>
+    <div style="display:flex;gap:10px;margin-top:8px">
+      <button onclick="document.getElementById('modal-add').classList.remove('open')" style="padding:9px 18px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;cursor:pointer">Cancel</button>
+      <button onclick="submitAdd()" id="a-btn" class="add-btn">Create Project</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/qrcode.min.js"></script>
+<script>
+var SESSION=null, IS_HEX=false;
+var A_BANNER=null;
+
+function loadSession(){
+  try{var r=ArkSession.getItem('ark_portal_session');if(r){SESSION=JSON.parse(r);return;}}catch(e){}
+  try{var r2=ArkSession.getItem('ark_portal_session');if(r2)SESSION=JSON.parse(r2);}catch(e){}
+}
+function esc(s){var d=document.createElement('div');d.textContent=String(s||'');return d.innerHTML;}
+function fmt(n){return n!=null?'$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';}
+
+async function checkHex(){
+  if(!SESSION)return;
+  try{
+    var d=await fetch('/api/me',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password})});
+    var j=await d.json();
+    if(j.valid && j.isHexarchy){IS_HEX=true;}
+  }catch(e){}
+  if(IS_HEX) document.getElementById('add-btn').style.display='';
+}
+
+async function loadProjects(){
+  try{
+    var d=await fetch('/api/projects/list').then(function(r){return r.json();});
+    renderGrid(d.projects||[]);
+  }catch(e){document.getElementById('grid').innerHTML='<div style="color:#e07070">Failed to load.</div>';}
+}
+
+function renderGrid(projects){
+  var grid=document.getElementById('grid');
+  if(!projects.length){grid.innerHTML='<div style="color:var(--muted);font-style:italic;padding:20px">No public projects yet.</div>';return;}
+  var resId=SESSION?SESSION.resId:null;
+  grid.innerHTML=projects.map(function(p){
+    var monthlyPerSqft=p.monthly_sqft_cost||0;
+    var banner=p.banner?'<img class="card-banner" src="/api/projects/media/'+esc(p.banner)+'" alt="'+esc(p.title)+'">'
+      :'<div class="card-banner" style="display:flex;align-items:center;justify-content:center;font-size:2rem;color:var(--muted)">🏗️</div>';
+    return '<div class="project-card" data-project-id="'+p.id+'" onclick="window.location.href=\'/large-projects/'+p.id+'\'">'
+      +banner
+      +'<div class="card-body">'
+      +'<div class="card-title">'+esc(p.title)+'</div>'
+      +'<div class="progress-bar"><div class="progress-fill" style="width:'+Math.min(p.pct_paid,100)+'%"></div></div>'
+      +'<div style="font-size:.68rem;color:var(--muted);margin-bottom:8px">'+p.pct_paid.toFixed(1)+'% funded</div>'
+      +'<div class="stat-row"><span>Total Cost</span><span class="stat-val">'+fmt(p.total_cost)+'</span></div>'
+      +'<div class="stat-row"><span>Cost / sq-ft / mo</span><span class="stat-val">$'+Number(monthlyPerSqft).toFixed(4)+'</span></div>'
+      +'<div class="stat-row"><span>Paid to Date</span><span class="stat-val">'+fmt(p.paid_amount)+'</span></div>'
+      +'</div></div>';
+  }).join('');
+}
+
+function openAdd(){
+  A_BANNER=null;
+  document.getElementById('a-title').value='';
+  document.getElementById('a-cost').value='';
+  document.getElementById('a-desc').value='';
+  document.getElementById('a-banner-preview').innerHTML='';
+  document.getElementById('a-err').style.display='none';
+  document.getElementById('a-ok').style.display='none';
+  document.getElementById('modal-add').classList.add('open');
+}
+function aHandleFile(ev,type){
+  var f=ev.target.files[0];ev.target.value='';if(!f||f.size>5*1024*1024){if(f)alert('Max 5MB');return;}
+  var r=new FileReader();r.onload=function(e){
+    A_BANNER=e.target.result;
+    document.getElementById('a-banner-preview').innerHTML='<img src="'+A_BANNER+'" style="height:36px;border-radius:2px;border:1px solid var(--border)">';
+  };r.readAsDataURL(f);
+}
+async function submitAdd(){
+  if(!SESSION)return;
+  var title=document.getElementById('a-title').value.trim();
+  var cost=parseFloat(document.getElementById('a-cost').value)||0;
+  var desc=document.getElementById('a-desc').value.trim();
+  if(!title||!cost){var err=document.getElementById('a-err');err.textContent='Title and cost are required.';err.style.display='';return;}
+  var btn=document.getElementById('a-btn');btn.disabled=true;btn.textContent='Saving…';
+  var d=await fetch('/api/projects/create',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password,title:title,totalCost:cost,description:desc,banner:A_BANNER||''})
+  }).then(function(r){return r.json();});
+  btn.disabled=false;btn.textContent='Create Project';
+  if(d.error){var err=document.getElementById('a-err');err.textContent=d.error;err.style.display='';}
+  else{document.getElementById('modal-add').classList.remove('open');window.location.href='/large-projects/'+d.projectId;}
+}
+
+loadSession();
+checkHex();
+loadProjects().then(checkProjectTaxAlert);
+
+async function checkProjectTaxAlert(){
+  if(!SESSION)return;
+  try{
+    var d=await fetch('/api/projects/my-debt',{method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password})
+    }).then(function(r){return r.json();});
+    var owed=d.owed_project_ids||[];
+    if(!owed.length)return;
+    document.querySelectorAll('.project-card[data-project-id]').forEach(function(card){
+      if(owed.indexOf(parseInt(card.getAttribute('data-project-id')))>=0){
+        card.classList.add('tax-alert');
+      }
+    });
+  }catch(e){}
+}
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

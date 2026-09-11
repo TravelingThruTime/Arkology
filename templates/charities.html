@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ark — Charities</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Spectral:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0a0e1a;--navy-mid:#111827;--navy-light:#1a2440;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#f0e8d5;--muted:#6b7a9c;--border:rgba(201,168,76,.25);--ok:#2ecc71}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--navy);color:var(--cream);font-family:'Spectral',serif;min-height:100vh}
+.wrap{max-width:700px;margin:0 auto;padding:20px 16px 60px}
+.hdr{display:flex;justify-content:space-between;align-items:center;padding:16px 0;border-bottom:1px solid var(--border);margin-bottom:20px}
+.hdr-left{display:flex;align-items:center;gap:12px}
+.hdr-icon{font-size:1.6rem}
+.hdr-title{font-family:'Playfair Display',serif;font-size:1.2rem;letter-spacing:.08em;color:var(--gold-light)}
+.hdr-sub{font-size:.68rem;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
+.home-link{font-size:.72rem;color:var(--muted);text-decoration:none;letter-spacing:.1em;transition:color .2s}
+.home-link:hover{color:var(--gold-light)}
+
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:24px}
+.scard{background:linear-gradient(160deg,rgba(26,36,64,.9),rgba(17,24,39,.95));border:1px solid var(--border);border-radius:4px;padding:14px 12px;text-align:center}
+.scard-label{font-size:.58rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.scard-val{font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--gold-light)}
+
+.charity-card{background:linear-gradient(160deg,rgba(26,36,64,.9),rgba(17,24,39,.95));border:1px solid var(--border);border-radius:4px;padding:18px;margin-bottom:12px;position:relative;overflow:hidden}
+.charity-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.5}
+.charity-rank{position:absolute;top:10px;right:14px;font-family:'Playfair Display',serif;font-size:1.6rem;color:rgba(201,168,76,.15);font-weight:700}
+.charity-id{font-family:'Josefin Sans',sans-serif;font-size:.56rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);opacity:.7;margin-bottom:3px}
+.charity-name{font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light);margin-bottom:4px;letter-spacing:.04em}
+.charity-desc{font-size:.72rem;color:var(--muted);font-style:italic;font-weight:300;line-height:1.6;margin-bottom:10px}
+.charity-stats{display:flex;flex-wrap:wrap;gap:8px}
+.charity-stat{flex:1;min-width:80px;background:rgba(10,14,26,.5);border:1px solid rgba(201,168,76,.1);border-radius:3px;padding:8px;text-align:center}
+.charity-stat-label{font-size:.5rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.charity-stat-val{font-family:'Playfair Display',serif;font-size:.85rem;color:var(--cream)}
+.charity-stat-val.gold{color:var(--gold-light)}
+
+.loading{text-align:center;padding:40px;color:var(--muted);font-style:italic}
+.note{text-align:center;font-size:.65rem;color:var(--muted);margin-top:20px;letter-spacing:.08em;font-style:italic}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div class="hdr-left">
+      <div class="hdr-icon">💝</div>
+      <div>
+        <div class="hdr-title">Ark Charities</div>
+        <div class="hdr-sub">Community-Funded Organizations</div>
+      </div>
+    </div>
+    <a href="/" class="home-link">← Registry</a>
+  </header>
+
+  <div class="summary" id="summary"></div>
+  <div id="charity-list"><div class="loading">Loading charities…</div></div>
+  <div class="note">Charity budgets are determined by election ratings. Elections are held annually.</div>
+  <div class="note" style="margin-top:6px">UBI and Charity payments go out on the <strong style="color:var(--cream)">1st of every month</strong>.</div>
+</div>
+
+<script>
+fetch('/api/charities')
+  .then(r => r.json())
+  .then(data => {
+    if (data.error) { document.getElementById('charity-list').innerHTML = '<div class="loading">' + data.error + '</div>'; return; }
+
+    // Summary
+    const sumEl = document.getElementById('summary');
+    sumEl.innerHTML =
+      '<div class="scard"><div class="scard-label">Charities</div><div class="scard-val">' + data.charities.length + '</div></div>' +
+      '<div class="scard"><div class="scard-label">Total Employees</div><div class="scard-val">' + data.total_employees + '</div></div>' +
+      '<div class="scard"><div class="scard-label">Monthly Budget</div><div class="scard-val">$' + Number(data.total_budget).toLocaleString(undefined,{minimumFractionDigits:2}) + '</div></div>' +
+      '<div class="scard"><div class="scard-label">Total Ratings</div><div class="scard-val">' + data.total_ratings + '</div></div>';
+
+    // Charity cards
+    const list = document.getElementById('charity-list');
+    list.innerHTML = '';
+    data.charities.forEach((c, i) => {
+      const pct = data.total_ratings > 0 ? ((c.rating / data.total_ratings) * 100).toFixed(1) : '0.0';
+      const monthly = data.total_ratings > 0 ? (c.rating / data.total_ratings * data.total_budget).toFixed(2) : '0.00';
+      list.innerHTML +=
+        '<div class="charity-card">' +
+          '<div class="charity-rank">#' + (i+1) + '</div>' +
+          '<div class="charity-id">Charity ID #' + c.id + '</div>' +
+          '<div class="charity-name">' + esc(c.name) + '</div>' +
+          '<div class="charity-desc">' + esc(c.description || 'No description available.') + '</div>' +
+          '<div class="charity-stats">' +
+            '<div class="charity-stat"><div class="charity-stat-label">Employees</div><div class="charity-stat-val">' + c.employees + '</div></div>' +
+            '<div class="charity-stat"><div class="charity-stat-label">Rating</div><div class="charity-stat-val gold">' + c.rating + '</div></div>' +
+            '<div class="charity-stat"><div class="charity-stat-label">% of Total</div><div class="charity-stat-val gold">' + pct + '%</div></div>' +
+            '<div class="charity-stat"><div class="charity-stat-label">Monthly $</div><div class="charity-stat-val gold">$' + Number(monthly).toLocaleString(undefined,{minimumFractionDigits:2}) + '</div></div>' +
+          '</div>' +
+          (c.bch && c.bch.startsWith('bitcoincash:')
+            ? '<div style="margin-top:10px;padding:8px 10px;background:rgba(10,14,26,.5);border:1px solid rgba(201,168,76,.1);border-radius:3px;word-break:break-all;font-family:monospace;font-size:.62rem;color:var(--muted);letter-spacing:.02em"><span style="color:var(--gold);font-family:\'Josefin Sans\',sans-serif;letter-spacing:.14em;text-transform:uppercase;font-size:.5rem">BCH Address</span><br>' + esc(c.bch) + '</div>'
+            : '<div style="margin-top:10px;padding:8px 10px;background:rgba(224,112,112,.04);border:1px solid rgba(224,112,112,.15);border-radius:3px;font-size:.62rem;color:#e07070;font-style:italic">No BCH address on file</div>') +
+        '</div>';
+    });
+  })
+  .catch(e => { document.getElementById('charity-list').innerHTML = '<div class="loading">Failed to load charities.</div>'; });
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

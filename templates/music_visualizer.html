@@ -1,0 +1,2208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPECTRA — Music Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--a:#00dcff;--a2:#ff2060;--g:#00ff9f;--mu:#3a5060;--bd:rgba(0,220,255,0.16);
+  --panel:rgba(4,9,18,0.95);--panelB:rgba(6,12,22,0.96)}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;
+  font-family:'Share Tech Mono',monospace;color:#b0d8e8}
+
+#plasma,#viz{position:fixed;inset:0;width:100%;height:100%}
+#plasma{z-index:0}#viz{z-index:1}
+#bf{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;
+  background:radial-gradient(ellipse at center,rgba(0,220,255,0.08) 0%,transparent 68%);
+  transition:opacity .07s}
+
+/* Header */
+#hdr{position:fixed;top:0;left:0;right:0;z-index:40;height:46px;
+  display:flex;align-items:center;justify-content:space-between;padding:0 14px;
+  background:linear-gradient(to bottom,rgba(0,0,0,0.9) 55%,transparent)}
+.logo{font-family:'Bebas Neue',sans-serif;font-size:1.6rem;letter-spacing:.22em;
+  background:linear-gradient(90deg,var(--a),#8040ff,var(--a2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 9px rgba(0,220,255,0.5));flex-shrink:0}
+#mq{flex:1;overflow:hidden;padding:0 12px;display:flex;align-items:center}
+#mqi{white-space:nowrap;font-size:.62rem;letter-spacing:.12em;color:var(--a);
+  text-shadow:0 0 8px var(--a);display:inline-block;animation:mq 22s linear infinite}
+@keyframes mq{0%{transform:translateX(80%)}100%{transform:translateX(-100%)}}
+#fps{font-size:.52rem;color:var(--mu);letter-spacing:.08em;flex-shrink:0;margin-right:10px}
+/* Modes row */
+.modes-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.modes{display:flex;gap:2px;flex-wrap:wrap;justify-content:flex-end}
+.mb{background:transparent;border:1px solid var(--bd);color:var(--mu);
+  font-family:'Share Tech Mono',monospace;font-size:.52rem;letter-spacing:.08em;
+  padding:3px 7px;cursor:pointer;text-transform:uppercase;transition:all .15s;white-space:nowrap}
+.mb:hover{border-color:var(--a);color:var(--a)}
+.mb.on{background:rgba(0,220,255,0.12);border-color:var(--a);color:var(--a);
+  box-shadow:0 0 7px rgba(0,220,255,0.25)}
+/* Stack badge */
+#stk{font-size:.5rem;color:var(--a);letter-spacing:.1em;text-align:right;
+  transition:all .2s;opacity:.7}
+#stk.multi{opacity:1;color:var(--g);text-shadow:0 0 6px var(--g)}
+
+/* Drop zone */
+#dz{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at center,rgba(0,6,16,0.93) 0%,rgba(0,0,0,0.97) 100%);
+  transition:opacity .4s}
+#dz.gone{opacity:0;pointer-events:none}
+.dro{position:relative;width:210px;height:210px;display:flex;align-items:center;justify-content:center}
+.drr{position:absolute;inset:0;border-radius:50%}
+.drr1{border:1.5px solid rgba(0,220,255,.72);animation:spin 9s linear infinite;
+  box-shadow:0 0 26px rgba(0,220,255,.18),inset 0 0 26px rgba(0,220,255,.05)}
+.drr2{inset:13px;border:1px dashed rgba(255,32,96,.38);animation:spin 5s linear infinite reverse}
+.drr3{inset:27px;border:1px solid rgba(120,55,255,.28);animation:spin 13s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.dri{font-size:3.6rem;z-index:1;animation:bob 2.8s ease-in-out infinite;filter:drop-shadow(0 0 16px var(--a))}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+.drt{margin-top:24px;text-align:center}
+.drt h2{font-family:'Bebas Neue',sans-serif;font-size:2.1rem;letter-spacing:.25em;
+  background:linear-gradient(90deg,var(--a),var(--a2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.drt p{font-size:.6rem;color:var(--mu);letter-spacing:.12em;margin-top:5px}
+.ubtn{margin-top:16px;border:1px solid var(--a2);color:var(--a2);background:transparent;
+  font-family:'Share Tech Mono',monospace;font-size:.65rem;letter-spacing:.14em;
+  padding:8px 26px;cursor:pointer;text-transform:uppercase;transition:all .2s;
+  clip-path:polygon(7px 0%,100% 0%,calc(100% - 7px) 100%,0% 100%)}
+.ubtn:hover{background:var(--a2);color:#fff}
+#fi{display:none}
+
+/* Controls */
+#ctrl{position:fixed;bottom:0;left:232px;right:232px;z-index:40;
+  background:linear-gradient(to top,rgba(0,0,0,0.96) 70%,rgba(0,0,0,0));
+  border-top:1px solid var(--bd);backdrop-filter:blur(14px);
+  padding:7px 14px 9px;display:flex;align-items:center;gap:14px}
+.pcol{display:flex;flex-direction:column;align-items:center;gap:4px;flex-shrink:0}
+.pbtn{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--a);
+  background:rgba(0,220,255,0.07);color:var(--a);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;font-size:.95rem;transition:all .17s;
+  box-shadow:0 0 11px rgba(0,220,255,0.13)}
+.pbtn:hover{background:rgba(0,220,255,0.19);box-shadow:0 0 22px rgba(0,220,255,.35);transform:scale(1.07)}
+.pbtn:disabled{opacity:.25;cursor:default;transform:none}
+.tdsp{font-size:.54rem;color:var(--mu);letter-spacing:.06em;white-space:nowrap}
+.slg{display:grid;grid-template-columns:repeat(8,1fr);gap:4px 11px;flex:1}
+.cg{display:flex;flex-direction:column;gap:3px}
+.cl{font-size:.48rem;letter-spacing:.09em;color:var(--mu);text-transform:uppercase;
+  display:flex;justify-content:space-between}
+.cl span{color:var(--a)}
+input[type=range]{-webkit-appearance:none;width:100%;height:2px;
+  background:rgba(255,255,255,.07);border-radius:2px;outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:9px;height:9px;
+  border-radius:50%;background:var(--a);box-shadow:0 0 5px var(--a);transition:transform .12s}
+input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.4)}
+input[type=range]::-webkit-slider-runnable-track{
+  background:linear-gradient(to right,var(--a) var(--p,50%),rgba(255,255,255,.07) var(--p,50%));
+  height:2px;border-radius:2px}
+
+/* Library */
+#lib{position:fixed;bottom:0;left:0;width:228px;z-index:40;
+  background:var(--panel);border-top:1px solid var(--bd);border-right:1px solid var(--bd);
+  backdrop-filter:blur(18px);display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;justify-content:space-between;
+  padding:7px 10px;border-bottom:1px solid var(--bd);flex-shrink:0;cursor:pointer;user-select:none}
+.ph:hover{background:rgba(0,220,255,0.04)}
+.pht{font-size:.58rem;letter-spacing:.14em;color:var(--a);text-transform:uppercase}
+.phc{font-size:.48rem;color:var(--mu)}
+.phbtn{background:transparent;border:none;color:var(--a);cursor:pointer;font-size:.7rem;padding:0 3px;opacity:.7}
+.phbtn:hover{opacity:1}
+#lib-body{flex:1;overflow-y:auto;max-height:240px}
+#lib-body::-webkit-scrollbar{width:3px}
+#lib-body::-webkit-scrollbar-thumb{background:var(--bd)}
+.song-item{display:flex;align-items:center;padding:5px 10px;gap:7px;cursor:pointer;
+  transition:background .14s;border-bottom:1px solid rgba(0,220,255,.05)}
+.song-item:hover{background:rgba(0,220,255,0.06)}
+.song-item.playing{background:rgba(0,220,255,0.11)}
+.si-dot{width:5px;height:5px;border-radius:50%;background:var(--mu);flex-shrink:0}
+.song-item.playing .si-dot{background:var(--g);box-shadow:0 0 5px var(--g);animation:pulse .8s ease-in-out infinite alternate}
+@keyframes pulse{from{opacity:.5}to{opacity:1}}
+.si-name{flex:1;font-size:.53rem;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#c0d8e8}
+.si-dur{font-size:.48rem;color:var(--mu);flex-shrink:0}
+.si-add{background:transparent;border:none;color:var(--mu);cursor:pointer;font-size:.7rem;padding:0 2px;opacity:0;transition:opacity .15s;flex-shrink:0}
+.song-item:hover .si-add{opacity:.8}
+.si-add:hover{color:var(--a);opacity:1!important}
+#lib-footer{padding:6px 10px;border-top:1px solid var(--bd);flex-shrink:0}
+.lib-add-btn{width:100%;background:transparent;border:1px solid var(--bd);color:var(--mu);
+  font-family:'Share Tech Mono',monospace;font-size:.53rem;letter-spacing:.1em;
+  padding:5px;cursor:pointer;text-transform:uppercase;transition:all .15s}
+.lib-add-btn:hover{border-color:var(--a);color:var(--a)}
+#fi2{display:none}
+
+/* Playlists */
+#plp{position:fixed;bottom:0;right:0;width:228px;z-index:40;
+  background:var(--panelB);border-top:1px solid var(--bd);border-left:1px solid var(--bd);
+  backdrop-filter:blur(18px);display:flex;flex-direction:column}
+#pl-body{flex:1;overflow-y:auto;max-height:280px}
+#pl-body::-webkit-scrollbar{width:3px}
+#pl-body::-webkit-scrollbar-thumb{background:var(--bd)}
+.pl-item{border-bottom:1px solid rgba(0,220,255,.06)}
+.pl-head{display:flex;align-items:center;padding:5px 8px;gap:6px;cursor:pointer;transition:background .14s;user-select:none}
+.pl-head:hover{background:rgba(0,220,255,.06)}
+.pl-head.active-pl{background:rgba(0,220,255,.1)}
+.pl-icon{font-size:.58rem;color:var(--mu);flex-shrink:0;transition:transform .2s}
+.pl-icon.open{transform:rotate(90deg)}
+.pl-name{flex:1;font-size:.55rem;letter-spacing:.08em;color:#c0d8e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-count{font-size:.46rem;color:var(--mu);flex-shrink:0}
+.pl-play,.pl-del{background:transparent;border:none;cursor:pointer;font-size:.58rem;padding:0 2px}
+.pl-play{color:var(--a);opacity:.6}.pl-play:hover{opacity:1}
+.pl-del{color:var(--a2);opacity:0;transition:opacity .15s}.pl-head:hover .pl-del{opacity:.7}.pl-del:hover{opacity:1!important}
+.pl-songs{display:none;padding:0 0 4px 18px;background:rgba(0,0,0,.2)}
+.pl-songs.open{display:block}
+.pl-song{display:flex;align-items:center;gap:5px;padding:3px 8px 3px 0;font-size:.48rem;color:var(--mu);cursor:pointer;transition:color .13s}
+.pl-song:hover{color:#c0d8e8}
+.pl-song-dot{width:3px;height:3px;border-radius:50%;background:var(--mu);flex-shrink:0}
+.pl-song-name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-song-rm{background:transparent;border:none;color:var(--a2);cursor:pointer;font-size:.53rem;opacity:0;transition:opacity .13s}
+.pl-song:hover .pl-song-rm{opacity:.7}
+#pl-footer{padding:6px 10px;border-top:1px solid var(--bd);flex-shrink:0}
+.pl-new-btn{width:100%;background:transparent;border:1px solid var(--bd);color:var(--mu);
+  font-family:'Share Tech Mono',monospace;font-size:.53rem;letter-spacing:.1em;
+  padding:5px;cursor:pointer;text-transform:uppercase;transition:all .15s}
+.pl-new-btn:hover{border-color:var(--a2);color:var(--a2)}
+
+/* Add-to-playlist popup */
+#atp{position:fixed;z-index:60;background:rgba(4,9,18,.97);border:1px solid var(--bd);
+  padding:8px;min-width:160px;display:none;backdrop-filter:blur(16px)}
+.atp-title{font-size:.5rem;color:var(--mu);letter-spacing:.1em;padding-bottom:5px;
+  border-bottom:1px solid var(--bd);margin-bottom:5px}
+.atp-item{padding:4px 6px;font-size:.53rem;color:#b0d8e8;cursor:pointer;transition:background .13s;white-space:nowrap}
+.atp-item:hover{background:rgba(0,220,255,.1);color:var(--a)}
+.atp-new{color:var(--a2)!important}
+
+/* ── Photon System ── */
+#ph-wrap{position:fixed;left:0;top:46px;z-index:39;width:232px}
+#ph-btn{width:100%;padding:9px 14px;background:rgba(4,9,18,.93);
+  border:none;border-bottom:1px solid var(--bd);border-right:1px solid var(--bd);
+  color:#b0d8e8;font-family:'Share Tech Mono',monospace;font-size:.72rem;
+  letter-spacing:.18em;text-align:left;cursor:pointer;display:flex;align-items:center;
+  gap:10px;transition:background .15s;text-transform:uppercase;backdrop-filter:blur(14px)}
+#ph-btn:hover{background:rgba(0,220,255,.06)}
+#ph-btn.active{background:rgba(0,220,255,.11);color:var(--a)}
+.ph-ind{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--mu);
+  background:transparent;flex-shrink:0;transition:all .22s}
+#ph-btn.active .ph-ind{background:var(--g);border-color:var(--g);box-shadow:0 0 9px var(--g)}
+#ph-panel{background:rgba(3,7,16,.97);border-right:1px solid var(--bd);
+  backdrop-filter:blur(18px);display:none;max-height:54vh;overflow-y:auto}
+#ph-panel::-webkit-scrollbar{width:3px}
+#ph-panel::-webkit-scrollbar-thumb{background:var(--bd)}
+#ph-panel.open{display:block}
+.ph-sec{padding:7px 10px;border-bottom:1px solid rgba(0,220,255,.07)}
+.ph-lbl{font-size:.48rem;color:var(--mu);letter-spacing:.12em;text-transform:uppercase;
+  margin-bottom:5px;display:flex;align-items:center;justify-content:space-between}
+.ph-cnt-row{display:flex;gap:3px}
+.ph-cnt{flex:1;padding:4px 2px;background:transparent;border:1px solid var(--bd);
+  color:var(--mu);font-family:'Share Tech Mono',monospace;font-size:.6rem;
+  cursor:pointer;letter-spacing:.05em;transition:all .14s}
+.ph-cnt:hover{border-color:var(--a);color:var(--a)}
+.ph-cnt.on{background:rgba(0,220,255,.12);border-color:var(--a);color:var(--a)}
+#ph-cv{display:block;width:100%;cursor:default;border-bottom:1px solid rgba(0,220,255,.08)}
+#ph-lights{display:flex;gap:5px;padding:8px 10px}
+.ph-light{flex:1;height:22px;border-radius:3px;border:1px solid rgba(255,255,255,.1);
+  opacity:.18;transition:opacity .06s,box-shadow .06s,transform .06s}
+.ph-light.on{opacity:1;transform:scaleY(1.08)}
+.ph-thresh-row{display:flex;gap:4px}
+.ph-tb{flex:1;padding:3px;background:transparent;border:1px solid var(--bd);
+  color:var(--mu);font-family:'Share Tech Mono',monospace;font-size:.5rem;
+  cursor:pointer;letter-spacing:.06em;text-transform:uppercase;transition:all .14s}
+.ph-tb:hover{border-color:var(--a);color:var(--a)}
+.ph-tb.on{background:rgba(0,220,255,.1);border-color:var(--a);color:var(--a)}
+#ph-bands{padding:4px 0 8px}
+.ph-band-row{display:flex;align-items:center;gap:7px;padding:4px 10px}
+.ph-swatch{width:20px;height:20px;border-radius:3px;flex-shrink:0;cursor:pointer;
+  position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.2)}
+.ph-swatch input[type=color]{position:absolute;inset:-5px;width:calc(100% + 10px);
+  height:calc(100% + 10px);opacity:0;cursor:pointer;border:none;padding:0}
+.ph-bname{font-size:.48rem;letter-spacing:.06em;width:36px;flex-shrink:0;font-family:'Share Tech Mono',monospace}
+.ph-ebar{flex:1;height:6px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;position:relative}
+.ph-efill{height:100%;width:0%;border-radius:3px;transition:width .05s}
+.ph-thresh-hint{font-size:.44rem;color:var(--mu);padding:4px 10px;letter-spacing:.07em;font-style:italic}
+
+/* ── Photon display button row ── */
+.ph-btn-row{display:flex;gap:0}
+#ph-btn{flex:1;padding:9px 10px;background:rgba(4,9,18,.93);
+  border:none;border-bottom:1px solid var(--bd);border-right:1px solid var(--bd);
+  color:#b0d8e8;font-family:'Share Tech Mono',monospace;font-size:.68rem;
+  letter-spacing:.14em;text-align:left;cursor:pointer;display:flex;align-items:center;
+  gap:8px;transition:background .15s;text-transform:uppercase;backdrop-filter:blur(14px)}
+#ph-btn:hover{background:rgba(0,220,255,.06)}
+#ph-btn.active{background:rgba(0,220,255,.11);color:var(--a)}
+#ph-disp-btn{flex-shrink:0;width:72px;padding:9px 6px;
+  background:rgba(4,9,18,.93);border:none;border-bottom:1px solid var(--bd);
+  border-right:1px solid var(--bd);
+  color:var(--mu);font-family:'Share Tech Mono',monospace;font-size:.58rem;
+  letter-spacing:.1em;cursor:pointer;display:flex;flex-direction:column;
+  align-items:center;gap:3px;transition:all .15s;text-transform:uppercase;
+  backdrop-filter:blur(14px)}
+#ph-disp-btn:hover{background:rgba(0,220,255,.06);color:#b0d8e8}
+#ph-disp-btn.on{background:rgba(0,255,159,.08);color:var(--g);border-bottom-color:var(--g)}
+.ph-disp-dot{width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor;
+  transition:all .2s;flex-shrink:0}
+#ph-disp-btn.on .ph-disp-dot{background:var(--g);border-color:var(--g);
+  box-shadow:0 0 7px var(--g)}
+.ph-ind{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--mu);
+  background:transparent;flex-shrink:0;transition:all .22s}
+#ph-btn.active .ph-ind{background:var(--a);border-color:var(--a);box-shadow:0 0 7px var(--a)}
+
+/* per-band manual threshold sliders */
+.ph-bthresh-wrap{display:none;padding:2px 10px 4px;
+  border-top:1px dashed rgba(0,220,255,.1)}
+#ph-panel.manual-mode .ph-bthresh-wrap{display:block}
+.ph-bthresh-lbl{font-size:.42rem;color:var(--mu);letter-spacing:.08em;margin-bottom:2px}
+.ph-bthresh-sl{-webkit-appearance:none;width:100%;height:2px;border-radius:2px;outline:none;cursor:pointer;background:rgba(255,255,255,.07)}
+.ph-bthresh-sl::-webkit-slider-thumb{-webkit-appearance:none;width:8px;height:8px;border-radius:50%;transition:transform .12s}
+.ph-bthresh-sl:hover::-webkit-slider-thumb{transform:scale(1.4)}
+
+/* ── Seek bar ── */
+#seek-wrap{position:fixed;bottom:62px;left:228px;right:228px;z-index:41;
+  height:14px;display:flex;align-items:center;padding:0 6px;
+  background:transparent;pointer-events:auto}
+#seek{-webkit-appearance:none;width:100%;height:2px;background:rgba(255,255,255,.08);
+  border-radius:2px;outline:none;cursor:pointer}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;
+  border-radius:50%;background:var(--a);box-shadow:0 0 6px var(--a);transition:transform .1s}
+#seek:hover::-webkit-slider-thumb{transform:scale(1.5)}
+#seek::-webkit-slider-runnable-track{
+  background:linear-gradient(to right,var(--a) var(--sp,0%),rgba(255,255,255,.08) var(--sp,0%));
+  height:2px;border-radius:2px}
+
+/* ── Rainbow flash overlay ── */
+#rb-overlay{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0}
+
+body.drag-over #dz{background:radial-gradient(ellipse at center,rgba(0,30,55,.95) 0%,rgba(0,0,0,.98) 100%)}
+body.drag-over .drr1{box-shadow:0 0 55px rgba(0,220,255,.5),inset 0 0 45px rgba(0,220,255,.1);border-color:rgba(0,220,255,.88)}
+</style>
+</head>
+<body>
+
+<canvas id="plasma"></canvas>
+<canvas id="viz"></canvas>
+<div id="bf"></div>
+<div id="rb-overlay"></div>
+
+<div id="hdr">
+  <div class="logo">SPECTRA</div>
+  <div id="mq"><span id="mqi">DROP A TRACK TO BEGIN &nbsp;·&nbsp; SPECTRA MUSIC VISUALIZER &nbsp;·&nbsp;</span></div>
+  <span id="fps">-- FPS</span>
+  <div class="modes-wrap">
+    <div id="stk">1 LAYER</div>
+    <div class="modes">
+      <button class="mb on" data-m="bars">BARS</button>
+      <button class="mb" data-m="scope">SCOPE</button>
+      <button class="mb" data-m="radial">RADIAL</button>
+      <button class="mb" data-m="milk">MILK</button>
+      <button class="mb" data-m="cosmos">COSMOS</button>
+      <button class="mb" data-m="tunnel">TUNNEL</button>
+      <button class="mb" data-m="clouds">CLOUDS</button>
+      <button class="mb" data-m="storm">STORM</button>
+      <button class="mb" data-m="globe">GLOBE</button>
+      <button class="mb" data-m="rainbow">RAINBOW</button>
+      <button class="mb" data-m="helix">HELIX</button>
+      <button class="mb" data-m="aurora">AURORA</button>
+    </div>
+  </div>
+</div>
+
+<div id="dz" class="gone">
+  <div class="dro">
+    <div class="drr drr1"></div><div class="drr drr2"></div><div class="drr drr3"></div>
+    <div class="dri">♫</div>
+  </div>
+  <div class="drt"><h2>DROP YOUR TRACK</h2><p>DRAG AUDIO HERE · OR CLICK BELOW</p></div>
+  <button class="ubtn" id="bb">CHOOSE FILE</button>
+  <input type="file" id="fi" accept="audio/*" multiple>
+</div>
+
+<!-- Seek bar sits just above the controls -->
+<div id="seek-wrap">
+  <input type="range" id="seek" min="0" max="1000" value="0" step="1">
+</div>
+
+<div id="ctrl">
+  <div class="pcol">
+    <button class="pbtn" id="pb" disabled>▶</button>
+    <div class="tdsp" id="td">0:00 / 0:00</div>
+    <button onclick="document.getElementById('dz').classList.toggle('gone')" title="Upload Track" style="margin-top:6px;padding:4px 10px;background:rgba(0,220,255,.1);border:1px solid rgba(0,220,255,.4);border-radius:3px;color:rgba(0,220,255,.85);font-family:inherit;font-size:.55rem;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;white-space:nowrap">⬆ Upload</button>
+  </div>
+  <div class="slg">
+    <div class="cg"><div class="cl">AMP <span id="vs">80</span></div><input type="range" id="ss" min="10" max="300" value="80"></div>
+    <div class="cg"><div class="cl">HUE <span id="vh">0</span></div><input type="range" id="sh" min="0" max="360" value="0"></div>
+    <div class="cg"><div class="cl">SPD <span id="vsp">50</span></div><input type="range" id="ssp" min="1" max="100" value="50"></div>
+    <div class="cg"><div class="cl">GLOW <span id="vg">55</span></div><input type="range" id="sg" min="0" max="200" value="55"></div>
+    <div class="cg"><div class="cl">PLASMA <span id="vp">45</span></div><input type="range" id="spl" min="0" max="200" value="45"></div>
+    <div class="cg"><div class="cl">SYM <span id="vsm">1</span>x</div><input type="range" id="ssm" min="1" max="8" value="1" step="1"></div>
+    <div class="cg"><div class="cl">TRAIL <span id="vt">30</span></div><input type="range" id="st" min="0" max="92" value="30"></div>
+    <div class="cg"><div class="cl">ZOOM <span id="vz">55</span></div><input type="range" id="sz" min="10" max="100" value="55"></div>
+  </div>
+</div>
+
+<!-- Photon Panel -->
+<div id="ph-wrap">
+  <div class="ph-btn-row">
+    <button id="ph-btn">
+      <div class="ph-ind"></div>⬡ PHOTON EDIT
+    </button>
+    <button id="ph-disp-btn" title="Show lights on visualizer">
+      <div class="ph-disp-dot"></div>DISPLAY
+    </button>
+  </div>
+  <div id="ph-panel">
+    <div class="ph-sec">
+      <div class="ph-lbl">FREQUENCY BANDS</div>
+      <div class="ph-cnt-row">
+        <button class="ph-cnt on" data-n="4">4</button>
+        <button class="ph-cnt" data-n="6">6</button>
+        <button class="ph-cnt" data-n="8">8</button>
+        <button class="ph-cnt" data-n="12">12</button>
+      </div>
+    </div>
+    <canvas id="ph-cv" height="80"></canvas>
+    <div id="ph-lights"></div>
+    <div class="ph-sec">
+      <div class="ph-lbl">THRESHOLD &nbsp;<span id="ph-tmode-lbl" style="color:var(--g)">AUTO</span></div>
+      <div class="ph-thresh-row">
+        <button class="ph-tb on" data-t="auto">AUTO</button>
+        <button class="ph-tb" data-t="manual">MANUAL</button>
+      </div>
+      <div class="ph-thresh-hint" id="ph-thresh-hint">Adapts to dynamics · drag band sliders below in manual</div>
+    </div>
+    <div class="ph-sec" style="padding:6px 10px">
+      <button id="ph-shuffle-btn" style="width:100%;background:transparent;border:1px solid var(--bd);color:var(--mu);font-family:'Share Tech Mono',monospace;font-size:.53rem;letter-spacing:.12em;padding:5px;cursor:pointer;text-transform:uppercase;transition:all .15s" onmouseover="this.style.borderColor='var(--a)';this.style.color='var(--a)'" onmouseout="this.style.borderColor='var(--bd)';this.style.color='var(--mu)'">⇄ SHUFFLE LIGHT POSITIONS</button>
+    </div>
+    <div class="ph-lbl" style="padding:4px 10px 2px">BAND COLORS &amp; THRESHOLDS</div>
+    <div id="ph-bands"></div>
+  </div>
+</div>
+
+<div id="lib">
+  <div class="ph" id="lib-hdr"><span class="pht">LIBRARY</span><span class="phc" id="lib-count">0 TRACKS</span><button class="phbtn" id="lib-tog">▼</button></div>
+  <div id="lib-body"></div>
+  <div id="lib-footer"><button class="lib-add-btn" id="lib-add">+ ADD TRACKS</button><input type="file" id="fi2" accept="audio/*" multiple></div>
+</div>
+
+<div id="plp">
+  <div class="ph" id="pl-hdr"><span class="pht">PLAYLISTS</span><span class="phc" id="pl-count">0 LISTS</span><button class="phbtn" id="pl-tog">▼</button></div>
+  <div id="pl-body"></div>
+  <div id="pl-footer"><button class="pl-new-btn" id="pl-new">+ NEW PLAYLIST</button></div>
+</div>
+
+<div id="atp"><div class="atp-title">ADD TO PLAYLIST</div><div id="atp-list"></div></div>
+
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════
+//  AUDIO
+// ═══════════════════════════════════════════
+let audioCtx, analyser, source, activeBuf;
+let playing = false, startT = 0, pauseOff = 0;
+const FFT = 2048;
+const fdata = new Uint8Array(FFT), tdata = new Uint8Array(FFT);
+const smoothF = new Float32Array(FFT);
+
+async function loadAndPlay(url, offset = 0) {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = FFT; analyser.smoothingTimeConstant = 0.80;
+    analyser.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === 'suspended') await audioCtx.resume();
+  const ab = await fetch(url).then(r => r.arrayBuffer());
+  const buf = await audioCtx.decodeAudioData(ab);
+  activeBuf = buf; playBuf(offset); return buf.duration;
+}
+
+function playBuf(offset = 0) {
+  if (source) { source.onended = null; try { source.stop(); } catch(e){} }
+  source = audioCtx.createBufferSource();
+  source.buffer = activeBuf; source.connect(analyser);
+  source.start(0, offset);
+  startT = audioCtx.currentTime - offset;
+  playing = true;
+  document.getElementById('pb').textContent = '⏸';
+  source.onended = () => { if (playing) { playing = false; pauseOff = 0; document.getElementById('pb').textContent = '▶'; onSongEnd(); } };
+}
+
+function togglePlay() {
+  if (!activeBuf) return;
+  if (playing) { pauseOff = audioCtx.currentTime - startT; source.onended = null; source.stop(); playing = false; document.getElementById('pb').textContent = '▶'; }
+  else playBuf(pauseOff);
+}
+const fmt = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; };
+
+// ═══════════════════════════════════════════
+//  LIBRARY & PLAYLISTS
+// ═══════════════════════════════════════════
+let library = [], playlists = [], lidSeq = 0, plidSeq = 0;
+let currentLibId = null, activePlaylist = null;
+
+// Server-backed: upload file, return entry id
+async function uploadAndAdd(file, autoPlay) {
+  if (file.size > 10*1024*1024) { alert('"' + file.name + '" exceeds 10 MB limit.'); return null; }
+  if (!file.type.startsWith('audio/')) return null;
+  const fd = new FormData(); fd.append('file', file);
+  let resp; try { resp = await fetch('/api/music/upload', {method:'POST',body:fd}); } catch(e) { alert('Upload failed: '+e); return null; }
+  const d = await resp.json(); if (d.error) { alert('Upload error: '+d.error); return null; }
+  const existing = library.find(s => s.filename === d.filename);
+  if (existing) { if(autoPlay) playSong(existing.id); return existing.id; }
+  const id = ++lidSeq;
+  const entry = { id, name: d.name, filename: d.filename, url: d.url, duration: d.duration || 0 };
+  library.push(entry);
+  if (!entry.duration) { const tmp=new Audio(entry.url); tmp.addEventListener('loadedmetadata',()=>{entry.duration=tmp.duration;renderLibrary();},{once:true}); }
+  renderLibrary(); if(autoPlay) playSong(id); return id;
+}
+
+function addToLibrary(file) { uploadAndAdd(file, false); return null; }
+
+function onSongEnd() {
+  if (!activePlaylist) return;
+  const pl = playlists.find(p => p.id === activePlaylist.id);
+  if (!pl || !pl.songIds.length) return;
+  let next = activePlaylist.idx + 1;
+  if (next >= pl.songIds.length) next = 0;
+  activePlaylist.idx = next;
+  const entry = library.find(s => s.id === pl.songIds[next]);
+  if (entry) playSong(entry.id);
+}
+
+async function playSong(libId) {
+  const entry = library.find(s => s.id === libId);
+  if (!entry) return;
+  currentLibId = libId; pauseOff = 0;
+  const dur = await loadAndPlay(entry.url, 0);
+  if (dur) entry.duration = dur;
+  document.getElementById('mqi').textContent = `♫  ${entry.name.toUpperCase()}  ·  SPECTRA VISUALIZER  ·  ♫  ${entry.name.toUpperCase()}  ·`;
+  document.getElementById('dz').classList.add('gone');
+  document.getElementById('pb').disabled = false;
+  renderLibrary();
+}
+
+let libOpen = true;
+function renderLibrary() {
+  const body = document.getElementById('lib-body');
+  document.getElementById('lib-count').textContent = `${library.length} TRACK${library.length!==1?'S':''}`;
+  body.innerHTML = '';
+  if (!libOpen) { body.style.display = 'none'; return; }
+  body.style.display = '';
+  library.forEach(s => {
+    const row = document.createElement('div');
+    row.className = 'song-item' + (s.id === currentLibId ? ' playing' : '');
+    row.innerHTML = `<div class="si-dot"></div><div class="si-name" title="${s.name}">${s.name}</div><div class="si-dur">${s.duration?fmt(s.duration):'--:--'}</div><button class="si-add" data-id="${s.id}" title="Add to playlist">+</button><button class="si-del" data-id="${s.id}" title="Delete song" style="background:transparent;border:none;color:rgba(255,50,80,.5);font-size:.7rem;cursor:pointer;padding:0 3px;line-height:1" onclick="event.stopPropagation();deleteTrack(${s.id})">✕</button>`;
+    row.addEventListener('click', e => { if (e.target.classList.contains('si-add')) return; activePlaylist = null; playSong(s.id); });
+    row.querySelector('.si-add').addEventListener('click', e => { e.stopPropagation(); showATP(s.id, e.target); });
+    body.appendChild(row);
+  });
+}
+
+document.getElementById('lib-hdr').addEventListener('click', e => {
+  if (e.target.closest('#lib-hdr')) { libOpen = !libOpen; document.getElementById('lib-tog').textContent = libOpen?'▼':'▲'; renderLibrary(); }
+});
+
+let plOpen = true;
+const plExpanded = new Set();
+function renderPlaylists() {
+  document.getElementById('pl-count').textContent = `${playlists.length} LIST${playlists.length!==1?'S':''}`;
+  const body = document.getElementById('pl-body');
+  body.innerHTML = '';
+  if (!plOpen) { body.style.display = 'none'; return; }
+  body.style.display = '';
+  playlists.forEach(pl => {
+    const item = document.createElement('div'); item.className = 'pl-item';
+    const isExp = plExpanded.has(pl.id), isAct = activePlaylist && activePlaylist.id === pl.id;
+    item.innerHTML = `<div class="pl-head${isAct?' active-pl':''}"><span class="pl-icon${isExp?' open':''}">▶</span><span class="pl-name">${pl.name}</span><span class="pl-count">${pl.songIds.length}</span><button class="pl-play">▶</button><button class="pl-del">✕</button></div><div class="pl-songs${isExp?' open':''}">${pl.songIds.map((sid,idx)=>{const s=library.find(x=>x.id===sid);return s?`<div class="pl-song" data-pl="${pl.id}" data-idx="${idx}"><div class="pl-song-dot"></div><span class="pl-song-name">${s.name}</span><button class="pl-song-rm" data-pl="${pl.id}" data-sid="${sid}">✕</button></div>`:''}).join('')}${!pl.songIds.length?'<div style="font-size:.46rem;color:var(--mu);padding:4px 0">EMPTY</div>':''}</div>`;
+    item.querySelector('.pl-head').addEventListener('click', e => { if(e.target.classList.contains('pl-play')||e.target.classList.contains('pl-del'))return; if(isExp)plExpanded.delete(pl.id);else plExpanded.add(pl.id); renderPlaylists(); });
+    item.querySelector('.pl-play').addEventListener('click', e => { e.stopPropagation(); if(!pl.songIds.length)return; activePlaylist={id:pl.id,idx:0}; playSong(pl.songIds[0]); renderPlaylists(); });
+    item.querySelector('.pl-del').addEventListener('click', e => { e.stopPropagation(); if(!confirm(`Delete "${pl.name}"?`))return; playlists=playlists.filter(p=>p.id!==pl.id); if(activePlaylist&&activePlaylist.id===pl.id)activePlaylist=null; plExpanded.delete(pl.id); renderPlaylists(); });
+    item.querySelectorAll('.pl-song').forEach(row => { row.addEventListener('click', e => { if(e.target.classList.contains('pl-song-rm'))return; const pid=+row.dataset.pl,idx=+row.dataset.idx,thisPl=playlists.find(p=>p.id===pid); if(!thisPl)return; activePlaylist={id:pid,idx}; playSong(thisPl.songIds[idx]); renderPlaylists(); }); });
+    item.querySelectorAll('.pl-song-rm').forEach(btn => { btn.addEventListener('click', e => { e.stopPropagation(); const pid=+btn.dataset.pl,sid=+btn.dataset.sid,thisPl=playlists.find(p=>p.id===pid); if(thisPl)thisPl.songIds=thisPl.songIds.filter(x=>x!==sid); renderPlaylists(); }); });
+    body.appendChild(item);
+  });
+}
+
+document.getElementById('pl-hdr').addEventListener('click', e => { if(e.target.closest('#pl-hdr')){plOpen=!plOpen;document.getElementById('pl-tog').textContent=plOpen?'▼':'▲';renderPlaylists();} });
+document.getElementById('pl-new').addEventListener('click', () => { const name=prompt('Playlist name:',`Mix ${playlists.length+1}`); if(!name)return; playlists.push({id:++plidSeq,name,songIds:[]}); plExpanded.add(plidSeq); renderPlaylists(); });
+
+let atpTargetId = null;
+function showATP(songId, anchor) {
+  atpTargetId = songId;
+  const popup = document.getElementById('atp'), list = document.getElementById('atp-list');
+  list.innerHTML = '';
+  const mkCreate = () => { const d=document.createElement('div');d.className='atp-item atp-new';d.textContent='+ NEW PLAYLIST';d.addEventListener('click',()=>{closeATP();const name=prompt('Playlist name:','New Mix');if(!name)return;playlists.push({id:++plidSeq,name,songIds:[songId]});plExpanded.add(plidSeq);renderPlaylists();});return d; };
+  playlists.forEach(pl => { const d=document.createElement('div');d.className='atp-item';d.textContent=pl.name;d.addEventListener('click',()=>{if(!pl.songIds.includes(songId))pl.songIds.push(songId);renderPlaylists();closeATP();});list.appendChild(d); });
+  list.appendChild(mkCreate());
+  const rect = anchor.getBoundingClientRect();
+  popup.style.display = 'block';
+  popup.style.bottom = (window.innerHeight - rect.top + 4) + 'px';
+  popup.style.left = rect.left + 'px';
+}
+function closeATP() { document.getElementById('atp').style.display = 'none'; }
+document.addEventListener('click', e => { if (!document.getElementById('atp').contains(e.target) && !e.target.classList.contains('si-add')) closeATP(); });
+
+// ═══════════════════════════════════════════
+//  CANVAS
+// ═══════════════════════════════════════════
+const viz = document.getElementById('viz'), vx = viz.getContext('2d');
+const plc = document.getElementById('plasma'), px = plc.getContext('2d');
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+let CW = 0, CH = 0;
+
+function resize() {
+  CW = window.innerWidth; CH = window.innerHeight;
+  viz.width = plc.width = CW*DPR; viz.height = plc.height = CH*DPR;
+  viz.style.width = plc.style.width = CW+'px'; viz.style.height = plc.style.height = CH+'px';
+  vx.setTransform(1,0,0,1,0,0); vx.scale(DPR,DPR);
+  px.setTransform(1,0,0,1,0,0); px.scale(DPR,DPR);
+}
+window.addEventListener('resize', resize); resize();
+
+// ═══════════════════════════════════════════
+//  MODE SYSTEM — stackable Set
+// ═══════════════════════════════════════════
+const activeModes = new Set(['bars']);
+let stackCount = 1;
+const RENDER_ORDER = ['storm','aurora','milk','clouds','tunnel','cosmos','radial','rainbow','helix','bars','scope','globe'];
+
+function updateModeUI() {
+  stackCount = activeModes.size;
+  const stk = document.getElementById('stk');
+  stk.textContent = stackCount === 1 ? '1 LAYER' : `${stackCount} LAYERS — OPTIMIZING`;
+  stk.className = stackCount > 1 ? 'multi' : '';
+  document.querySelectorAll('.mb').forEach(b => b.classList.toggle('on', activeModes.has(b.dataset.m)));
+}
+
+document.querySelectorAll('.mb').forEach(b => {
+  b.addEventListener('click', () => {
+    const m = b.dataset.m;
+    if (activeModes.has(m)) { if (activeModes.size > 1) activeModes.delete(m); }
+    else activeModes.add(m);
+    updateModeUI();
+  });
+});
+
+// ═══════════════════════════════════════════
+//  PARAMS
+// ═══════════════════════════════════════════
+const P = { s:80, h:0, sp:50, g:55, pl:45, sm:1, tr:30, z:55 };
+[['ss','vs','s'],['sh','vh','h'],['ssp','vsp','sp'],['sg','vg','g'],
+ ['spl','vp','pl'],['ssm','vsm','sm'],['st','vt','tr'],['sz','vz','z']
+].forEach(([id,vid,k]) => {
+  const el = document.getElementById(id), vl = document.getElementById(vid);
+  el.addEventListener('input', () => { P[k]=+el.value; vl.textContent=el.value; tfill(el); });
+  tfill(el);
+});
+function tfill(el) { el.style.setProperty('--p',((+el.value - +el.min)/(+el.max - +el.min)*100).toFixed(1)+'%'); }
+// Normalized glow 0-1 from slider 0-200
+const gw = () => P.g / 100;
+
+// ═══════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════
+const hsl = (h,s,l,a=1) => `hsla(${((h+P.h)%360+360)%360},${s}%,${l}%,${a})`;
+const avg = (a,b) => { let s=0; for(let i=a;i<b&&i<fdata.length;i++)s+=fdata[i]; return s/(b-a)/255; };
+
+function hslToRgb(h,s,l){
+  let r,g,b;
+  if(!s){r=g=b=l;}else{const q=l<.5?l*(1+s):l+s-l*s,p=2*l-q;r=h2r(p,q,h+1/3);g=h2r(p,q,h);b=h2r(p,q,h-1/3);}
+  return[r*255|0,g*255|0,b*255|0];
+}
+function h2r(p,q,t){if(t<0)t+=1;if(t>1)t-=1;if(t<1/6)return p+(q-p)*6*t;if(t<.5)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p;}
+
+function updateSmoothF() { for(let i=0;i<FFT;i++) smoothF[i]=smoothF[i]*.62+fdata[i]*.38; }
+
+// ═══════════════════════════════════════════
+//  BEAT & PEAKS
+// ═══════════════════════════════════════════
+let beatE = 0, bflT = 0;
+const bfl = document.getElementById('bf');
+function beatTick() {
+  const b = avg(0,5);
+  if (b > beatE*1.5 && b > .2) bflT = 1;
+  beatE = beatE*.88 + b*.12; bflT *= .78;
+  bfl.style.opacity = bflT * .45;
+}
+
+const peaks = new Float32Array(256), pkv = new Float32Array(256);
+function updPeaks(vals, n) {
+  for (let i=0;i<n;i++) {
+    if(vals[i]>peaks[i]){peaks[i]=vals[i];pkv[i]=0;}
+    else{pkv[i]+=.45;peaks[i]=Math.max(0,peaks[i]-pkv[i]);}
+  }
+}
+
+// ═══════════════════════════════════════════
+//  PHOTON SYSTEM
+// ═══════════════════════════════════════════
+let phBandCount = 4;
+let phColors = ['#ff2060','#ff8800','#ffee00','#00ff88','#00aaff','#8833ff','#ff0099','#00ffee','#ff4400','#aaff00','#0055ff','#ff00cc'];
+let phThreshMode = 'auto';
+let phManualThresholds = new Array(12).fill(0.55);
+let phBandEnergy = new Array(12).fill(0); // peak-based fast envelope (drives solid line + trigger)
+let phBandAvg    = new Array(12).fill(0); // avg-based slow envelope (drives RMS threshold)
+let phBandRMS    = new Array(12).fill(0.02); // long-term avg of AVERAGE energy
+let phLightOn    = new Array(12).fill(false);
+let phPanelOpen  = false;
+let phDisplayOn  = false;
+let phDispOS = null, phDispOSCtx = null, phDispW = 0, phDispH = 0;
+let phLightCells = [], phLightFlash = new Array(12).fill(0);
+
+function hexToRgba(hex, a) {
+  const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a.toFixed(3)})`;
+}
+
+function phBandRanges(n) {
+  const bins = FFT / 4;
+  return Array.from({length:n}, (_,i) => {
+    const f0 = Math.floor(Math.pow(i/n, 1.7) * bins);
+    const f1 = Math.floor(Math.pow((i+1)/n, 1.7) * bins);
+    return [f0, Math.max(f0+1, f1)];
+  });
+}
+
+function photonTick() {
+  if (!analyser || !playing) return;
+  const ranges = phBandRanges(phBandCount);
+  for (let i = 0; i < phBandCount; i++) {
+    const [a, b] = ranges[i];
+    let peak = 0, sum = 0;
+    for (let j = a; j < b; j++) { if (fdata[j] > peak) peak = fdata[j]; sum += fdata[j]; }
+    const rawPeak = peak / 255;
+    const rawAvg  = sum / (b - a) / 255;
+
+    // Peak energy — fast attack, medium release (drives trigger + solid line)
+    phBandEnergy[i] = rawPeak > phBandEnergy[i]
+      ? phBandEnergy[i] * 0.50 + rawPeak * 0.50  // fast attack
+      : phBandEnergy[i] * 0.80 + rawPeak * 0.20; // medium release
+
+    // Average energy — slow smooth (feeds RMS, NOT the peak)
+    phBandAvg[i] = phBandAvg[i] * 0.88 + rawAvg * 0.12;
+
+    // Asymmetric RMS: rises 2× faster than it falls so the dotted line
+    // climbs quickly when energy surges but decays at the controlled rate
+    const fallDecay = phLightOn[i] ? 0.9960 : 0.990;
+    const riseDecay = phLightOn[i] ? 0.992  : 0.980; // 2× faster attack
+    phBandRMS[i] = phBandAvg[i] > phBandRMS[i]
+      ? phBandRMS[i] * riseDecay + phBandAvg[i] * (1 - riseDecay)
+      : phBandRMS[i] * fallDecay + phBandAvg[i] * (1 - fallDecay);
+
+    const thresh = phThreshMode === 'auto'
+      ? Math.max(0.015, phBandRMS[i] * 1.3)
+      : phManualThresholds[i];
+    phLightOn[i] = phBandEnergy[i] > thresh;
+  }
+  updatePhotonLightsDOM();
+  if (phPanelOpen) drawPhotonCanvas();
+  if (phDisplayOn) tickPhLightCells();
+}
+
+function updatePhotonLightsDOM() {
+  const wrap = document.getElementById('ph-lights');
+  if (!wrap || wrap.children.length !== phBandCount) return;
+  for (let i = 0; i < phBandCount; i++) {
+    const el = wrap.children[i];
+    const on = phLightOn[i];
+    el.classList.toggle('on', on);
+    el.style.boxShadow = on
+      ? `0 0 18px 5px ${phColors[i]}88, inset 0 0 8px ${phColors[i]}66`
+      : 'none';
+  }
+}
+
+function drawPhotonCanvas() {
+  const cv = document.getElementById('ph-cv');
+  if (!cv) return;
+  const cw2 = cv.offsetWidth, ch2 = cv.height;
+  if (cv.width !== cw2) cv.width = cw2;
+  const c2 = cv.getContext('2d');
+  c2.clearRect(0, 0, cw2, ch2);
+  const ranges = phBandRanges(phBandCount);
+  const bw = cw2 / phBandCount;
+  const gap = Math.max(2, bw * 0.12);
+
+  for (let i = 0; i < phBandCount; i++) {
+    const [a, b] = ranges[i];
+    const zonW = bw - gap;
+    const subBins = b - a;
+    const sbW = zonW / subBins;
+
+    // FFT bars — each bar's height matches the raw bin so the dotted
+    // line visually aligns with what triggers the light
+    for (let j = 0; j < subBins; j++) {
+      const v = smoothF[a + j] / 255;
+      const bh = v * ch2 * 0.85;
+      const x = i * bw + gap/2 + j * sbW;
+      c2.fillStyle = phLightOn[i] ? phColors[i] + 'cc' : phColors[i] + '44';
+      c2.fillRect(x, ch2 - bh, Math.max(1, sbW - 0.5), bh);
+    }
+
+    // Solid energy-level line — shows where phBandEnergy (peak-based) sits.
+    // This is what the trigger actually compares against the dashed threshold.
+    const energyY = ch2 - phBandEnergy[i] * ch2 * 0.85;
+    c2.strokeStyle = phLightOn[i] ? phColors[i] + 'ff' : phColors[i] + '88';
+    c2.lineWidth = phLightOn[i] ? 2 : 1;
+    c2.setLineDash([]);
+    c2.beginPath();
+    c2.moveTo(i * bw + gap/2, energyY);
+    c2.lineTo(i * bw + zonW + gap/2, energyY);
+    c2.stroke();
+
+    // Dashed threshold line — when the solid line crosses this, light fires
+    const thresh = phThreshMode === 'auto'
+      ? Math.max(0.015, phBandRMS[i] * 1.3)
+      : phManualThresholds[i];
+    const ty = ch2 - thresh * ch2 * 0.85;
+    c2.strokeStyle = phColors[i] + (phLightOn[i] ? 'ff' : '99');
+    c2.lineWidth = 1;
+    c2.setLineDash([3, 3]);
+    c2.beginPath();
+    c2.moveTo(i * bw + gap/2, ty);
+    c2.lineTo(i * bw + zonW + gap/2, ty);
+    c2.stroke();
+    c2.setLineDash([]);
+
+    // DOM energy bar — how close peak is to threshold
+    const efill = document.querySelectorAll('.ph-efill')[i];
+    if (efill) {
+      const norm = thresh > 0.001 ? Math.min(1, phBandEnergy[i] / thresh) : 0;
+      efill.style.width = (norm * 100).toFixed(1) + '%';
+    }
+  }
+}
+
+// ── Photon Display ──
+function initPhLightCells() {
+  // Distribute home positions in a loose grid across the full screen
+  const cols = Math.ceil(Math.sqrt(phBandCount * 1.6));
+  const rows = Math.ceil(phBandCount / cols);
+
+  phLightCells = Array.from({length: phBandCount}, (_, i) => {
+    const col = i % cols, row = Math.floor(i / cols);
+    // Each cell gets its own home spread across the screen
+    const homeX = (col + 0.5 + (Math.random()-0.5)*0.55) / cols;
+    const homeY = (row + 0.5 + (Math.random()-0.5)*0.55) / rows;
+    return {
+      x: homeX + (Math.random()-0.5)*0.1,
+      y: homeY + (Math.random()-0.5)*0.1,
+      homeX: Math.max(0.08, Math.min(0.92, homeX)),
+      homeY: Math.max(0.08, Math.min(0.92, homeY)),
+      vx: (Math.random()-.5)*0.0004,
+      vy: (Math.random()-.5)*0.0003,
+      orbitA: Math.random() * Math.PI * 2,
+      orbitR: 0.07 + Math.random() * 0.11, // orbit radius *around* home
+      orbitSpd: (Math.random()-.5) * 0.0025,
+      phase: Math.random() * Math.PI * 2,
+    };
+  });
+  phLightFlash = new Array(phBandCount).fill(0);
+}
+
+function tickPhLightCells() {
+  for (let i = 0; i < phBandCount; i++) {
+    if (phLightOn[i]) phLightFlash[i] = Math.min(1, phLightFlash[i] + 0.4);
+    // 30-frame decay: 0.857^30 ≈ 0.01 (essentially gone)
+    phLightFlash[i] *= 0.857;
+  }
+}
+
+function drawPhotonDisplay() {
+  if (!phDisplayOn) return;
+  const scale = 5;
+  const fw = Math.max(1, CW/scale|0), fh = Math.max(1, CH/scale|0);
+  if (phDispW !== fw || phDispH !== fh || !phDispOS) {
+    phDispOS = new OffscreenCanvas(fw, fh);
+    phDispOSCtx = phDispOS.getContext('2d');
+    phDispW = fw; phDispH = fh;
+  }
+  const ctx = phDispOSCtx;
+  ctx.clearRect(0, 0, fw, fh);
+  const n = Math.min(phBandCount, phLightCells.length);
+  const spd = P.sp / 100;
+
+  for (let i = 0; i < n; i++) {
+    const c = phLightCells[i];
+    const flash = phLightFlash[i];
+    const energy = phBandEnergy[i] || 0;
+    const col = phColors[i];
+
+    // Orbit around personal home — NOT screen center
+    c.orbitA += c.orbitSpd * spd;
+    const tx = c.homeX + Math.cos(c.orbitA) * c.orbitR;
+    const ty = c.homeY + Math.sin(c.orbitA) * c.orbitR * 0.65;
+    const turb = Math.sin(T * 0.22 + c.phase) * 0.00014;
+    // Weak pull toward orbit target so cells breathe, not snap
+    c.x += (tx - c.x) * 0.0012 + c.vx * spd + turb;
+    c.y += (ty - c.y) * 0.0012 + c.vy * spd + Math.cos(T*0.17+c.phase)*0.0001;
+    c.x = Math.max(0.03, Math.min(0.97, c.x));
+    c.y = Math.max(0.03, Math.min(0.97, c.y));
+
+    const cx2 = c.x * fw, cy2 = c.y * fh;
+    // 3× bigger than before: 0.055 → 0.17 base radius
+    const baseR = (0.17 + flash * 0.28 + energy * 0.22) * Math.min(fw, fh);
+
+    // 4 puffs per light
+    for (let j = 0; j < 4; j++) {
+      const ang = j * Math.PI/2 + T * 0.14 * (j%2?1:-1) + c.phase;
+      const jx = cx2 + Math.cos(ang) * baseR * (0.28 + j*0.06);
+      const jy = cy2 + Math.sin(ang) * baseR * (0.20 + j*0.04);
+      const jr = baseR * (0.70 + j*0.12) * (1 + Math.sin(T*0.6+i+j)*0.18);
+      const baseA = (0.3 + flash*0.6 + energy*0.25) * (j===0 ? 0.88 : 0.52);
+
+      const g = ctx.createRadialGradient(jx, jy, 0, jx, jy, jr);
+      if (flash > 0.25) {
+        g.addColorStop(0,    `rgba(255,255,255,${Math.min(.98, baseA*flash).toFixed(2)})`);
+        g.addColorStop(0.28, hexToRgba(col, baseA * 0.75));
+        g.addColorStop(0.7,  hexToRgba(col, baseA * 0.18));
+      } else {
+        g.addColorStop(0,    hexToRgba(col, baseA));
+        g.addColorStop(0.45, hexToRgba(col, baseA * 0.38));
+        g.addColorStop(0.85, hexToRgba(col, baseA * 0.08));
+      }
+      g.addColorStop(1, 'transparent');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(jx, jy, jr, 0, Math.PI*2); ctx.fill();
+    }
+  }
+
+  // Three-pass blur composite
+  const blurAmt = P.g/100*16 + 12;
+  vx.save();
+  vx.globalCompositeOperation = 'screen';
+  vx.filter = `blur(${blurAmt}px)`;
+  vx.globalAlpha = 0.72;
+  vx.drawImage(phDispOS, 0, 0, CW, CH);
+  vx.filter = `blur(${blurAmt*0.22}px)`;
+  vx.globalAlpha = 0.38;
+  vx.drawImage(phDispOS, 0, 0, CW, CH);
+  vx.filter = `blur(${Math.max(1, blurAmt*0.05)}px)`;
+  vx.globalAlpha = 0.18;
+  vx.drawImage(phDispOS, 0, 0, CW, CH);
+  vx.filter = 'none'; vx.globalAlpha = 1;
+  vx.globalCompositeOperation = 'source-over';
+  vx.restore();
+}
+
+function buildPhotonUI() {
+  const lightsWrap = document.getElementById('ph-lights');
+  lightsWrap.innerHTML = '';
+  for (let i = 0; i < phBandCount; i++) {
+    const el = document.createElement('div');
+    el.className = 'ph-light';
+    el.style.background = phColors[i];
+    lightsWrap.appendChild(el);
+  }
+
+  const bandsWrap = document.getElementById('ph-bands');
+  bandsWrap.innerHTML = '';
+  const NAMES = {
+    4:  ['SUB','BASS','MID','TREBLE'],
+    6:  ['SUB','BASS','LO-M','MID','HI-M','TREBL'],
+    8:  ['SUB','BASS','LO-M','MID','HI-M','PRES','BRIL','AIR'],
+    12: ['SUB','DEEP','BASS','WARM','LO-M','MID','HI-M','PRES','CRSP','BRIL','SHIM','AIR'],
+  };
+  const names = NAMES[phBandCount] || NAMES[4];
+
+  for (let i = 0; i < phBandCount; i++) {
+    const row = document.createElement('div');
+    row.className = 'ph-band-row';
+    const manualVal = Math.round(phManualThresholds[i] * 100);
+    row.innerHTML = `
+      <div class="ph-swatch" style="background:${phColors[i]}">
+        <input type="color" value="${phColors[i]}" data-i="${i}">
+      </div>
+      <div class="ph-bname" style="color:${phColors[i]}">${names[i]||i}</div>
+      <div class="ph-ebar"><div class="ph-efill" style="background:${phColors[i]}"></div></div>
+    `;
+    // Per-band manual threshold slider (visible only in manual mode via CSS)
+    const threshWrap = document.createElement('div');
+    threshWrap.className = 'ph-bthresh-wrap';
+    threshWrap.innerHTML = `
+      <div class="ph-bthresh-lbl">THRESH <span class="ph-bthresh-val">${manualVal}%</span></div>
+      <input type="range" class="ph-bthresh-sl" min="1" max="99" value="${manualVal}"
+        style="--thumb-color:${phColors[i]};accent-color:${phColors[i]}">`;
+    const sl = threshWrap.querySelector('.ph-bthresh-sl');
+    const vl = threshWrap.querySelector('.ph-bthresh-val');
+    sl.addEventListener('input', () => {
+      phManualThresholds[i] = +sl.value / 100;
+      vl.textContent = sl.value + '%';
+      if (phPanelOpen) drawPhotonCanvas(); // redraw threshold line immediately
+    });
+    // Color picker
+    row.querySelector('input[type=color]').addEventListener('input', e => {
+      const idx = +e.target.dataset.i;
+      phColors[idx] = e.target.value;
+      row.querySelector('.ph-swatch').style.background = phColors[idx];
+      row.querySelector('.ph-bname').style.color = phColors[idx];
+      row.querySelector('.ph-efill').style.background = phColors[idx];
+      sl.style.accentColor = phColors[idx];
+      const light = document.getElementById('ph-lights').children[idx];
+      if (light) light.style.background = phColors[idx];
+      // Also update display cells color live
+    });
+    bandsWrap.appendChild(row);
+    bandsWrap.appendChild(threshWrap);
+  }
+  updatePhotonLightsDOM();
+  initPhLightCells();
+}
+
+// Photon edit toggle
+document.getElementById('ph-btn').addEventListener('click', () => {
+  phPanelOpen = !phPanelOpen;
+  document.getElementById('ph-btn').classList.toggle('active', phPanelOpen);
+  document.getElementById('ph-panel').classList.toggle('open', phPanelOpen);
+  if (phPanelOpen) buildPhotonUI();
+});
+
+// Photon display toggle
+document.getElementById('ph-disp-btn').addEventListener('click', () => {
+  phDisplayOn = !phDisplayOn;
+  document.getElementById('ph-disp-btn').classList.toggle('on', phDisplayOn);
+  if (phDisplayOn && phLightCells.length !== phBandCount) initPhLightCells();
+});
+
+// Shuffle light home positions
+document.getElementById('ph-shuffle-btn').addEventListener('click', () => {
+  initPhLightCells();
+  // Brief flash on all active lights to confirm shuffle
+  for (let i = 0; i < phBandCount; i++) phLightFlash[i] = 0.6;
+});
+
+// Band count buttons
+document.querySelectorAll('.ph-cnt').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelector('.ph-cnt.on').classList.remove('on');
+    b.classList.add('on');
+    phBandCount = +b.dataset.n;
+    phBandEnergy = new Array(phBandCount).fill(0);
+    phBandRMS    = new Array(phBandCount).fill(0.01);
+    phLightOn    = new Array(phBandCount).fill(false);
+    if (phDisplayOn) initPhLightCells();
+    if (phPanelOpen) buildPhotonUI();
+  });
+});
+
+// Threshold mode buttons
+document.querySelectorAll('.ph-tb').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelector('.ph-tb.on').classList.remove('on');
+    b.classList.add('on');
+    phThreshMode = b.dataset.t;
+    const panel = document.getElementById('ph-panel');
+    panel.classList.toggle('manual-mode', phThreshMode === 'manual');
+    document.getElementById('ph-tmode-lbl').textContent = phThreshMode === 'auto' ? 'AUTO' : 'MANUAL';
+    document.getElementById('ph-tmode-lbl').style.color = phThreshMode === 'auto' ? 'var(--g)' : 'var(--a)';
+    document.getElementById('ph-thresh-hint').textContent = phThreshMode === 'auto'
+      ? 'Threshold line moves live with song dynamics'
+      : 'Drag each band\'s slider to set its trigger level';
+  });
+});
+
+// ═══════════════════════════════════════════
+//  RAINBOW VISUALIZER
+// ═══════════════════════════════════════════
+let rbHue = 0, rbSat = 0;
+
+function drawRainbow() {
+  const bass = avg(0, 6), mid = avg(6, 64), hi = avg(64, 128);
+  const spd = P.sp / 100;
+
+  // Hue spins continuously, surges forward on bass hits and beats
+  rbHue = (rbHue + (1.8 + bass * 22 + bflT * 45) * spd) % 360;
+  rbSat = rbSat * 0.88 + (75 + mid * 25) * 0.12;
+
+  // Full-screen radial gradient that rotates and breathes
+  const cx = CW / 2, cy = CH / 2;
+  const r  = Math.sqrt(cx*cx + cy*cy) * (1.05 + bass * 0.25);
+
+  // Layer 1 — large spinning radial gradient
+  const g1 = vx.createRadialGradient(
+    cx + Math.cos(rbHue * 0.017) * cx * 0.3,
+    cy + Math.sin(rbHue * 0.013) * cy * 0.3, 0,
+    cx, cy, r
+  );
+  const h1 = rbHue, h2 = (rbHue + 120) % 360, h3 = (rbHue + 240) % 360;
+  g1.addColorStop(0,   `hsla(${h1},${rbSat}%,${45 + bass*25}%,${0.55 + bflT*0.3})`);
+  g1.addColorStop(0.4, `hsla(${h2},${rbSat}%,${35 + mid*20}%,${0.45})`);
+  g1.addColorStop(0.8, `hsla(${h3},${rbSat}%,${25 + hi*15}%,${0.35})`);
+  g1.addColorStop(1,   'transparent');
+  vx.fillStyle = g1;
+  vx.fillRect(0, 0, CW, CH);
+
+  // Layer 2 — sweeping conic-like bands using stacked arcs
+  const bands = 7;
+  for (let i = 0; i < bands; i++) {
+    const bh  = (rbHue + i * (360/bands) + T * 20 * spd) % 360;
+    const bv  = smoothF[Math.floor(i * FFT/4 / bands)] / 255;
+    const ang0 = (i / bands) * Math.PI * 2 + T * 0.4 * spd;
+    const ang1 = ang0 + (Math.PI * 2 / bands) * 1.15;
+    const ri   = r * (0.15 + bv * 0.5 * (P.s/80));
+    const ro   = r * (0.7  + bv * 0.4 * (P.s/80) + bass * 0.15);
+    const gBand = vx.createRadialGradient(cx,cy, ri, cx,cy, ro);
+    gBand.addColorStop(0, `hsla(${bh},100%,${50+bv*25}%,${0.0})`);
+    gBand.addColorStop(0.4,`hsla(${bh},100%,${55+bv*25}%,${0.28 + bv*0.25 + bflT*0.18})`);
+    gBand.addColorStop(1,  'transparent');
+    vx.save();
+    vx.beginPath();
+    vx.moveTo(cx, cy);
+    vx.arc(cx, cy, ro, ang0, ang1);
+    vx.closePath();
+    vx.fillStyle = gBand;
+    vx.fill();
+    vx.restore();
+  }
+
+  // Layer 3 — beat flash colour pulse
+  if (bflT > 0.08) {
+    const pulseG = vx.createRadialGradient(cx,cy,0, cx,cy, r*0.6);
+    pulseG.addColorStop(0, `hsla(${(rbHue+60)%360},100%,75%,${bflT*0.45})`);
+    pulseG.addColorStop(1, 'transparent');
+    vx.fillStyle = pulseG;
+    vx.fillRect(0,0,CW,CH);
+  }
+
+  // Layer 4 — horizontal hue-scan line riding the waveform
+  const step = CW / (FFT/2);
+  vx.save();
+  vx.globalAlpha = 0.55 + bass * 0.3;
+  vx.lineWidth = 2 + bass * 4;
+  vx.beginPath();
+  for (let i = 0; i < FFT/2; i++) {
+    const v = (tdata[i] / 128 - 1) * CH * 0.18 * (P.s/80);
+    const scanHue = (rbHue + i * 0.25) % 360;
+    vx.strokeStyle = `hsl(${scanHue},100%,65%)`;
+    const y = CH/2 + v;
+    if (i === 0) { vx.moveTo(0, y); } else {
+      vx.lineTo(i * step, y);
+      vx.stroke();
+      vx.beginPath();
+      vx.moveTo(i * step, y);
+    }
+  }
+  vx.restore();
+}
+let pT = 0, pFrame = 0, plasmaOS = null;
+function drawPlasma(Q) {
+  pFrame++;
+  // Skip more frames when stacked
+  const skip = stackCount > 2 ? 5 : stackCount > 1 ? 4 : 3;
+  if (pFrame % skip !== 0) {
+    if (plasmaOS) { px.save(); px.imageSmoothingEnabled=true; px.drawImage(plasmaOS,0,0,CW,CH); px.restore(); }
+    return;
+  }
+  // Smaller buffer when stacked
+  const fw = stackCount > 1 ? 64 : 96, fh = stackCount > 1 ? 36 : 54;
+  if (!plasmaOS || plasmaOS.width !== fw) plasmaOS = new OffscreenCanvas(fw,fh);
+  const poc = plasmaOS.getContext('2d');
+  const id = poc.createImageData(fw,fh); const d = id.data;
+  const b=avg(0,8),m=avg(8,64);
+  for(let y=0;y<fh;y++){for(let x=0;x<fw;x++){
+    const nx=x/fw-.5,ny=y/fh-.5,dist=Math.sqrt(nx*nx+ny*ny);
+    const v=Math.sin(nx*9+pT*.75+b*5)*.28+Math.sin(ny*11-pT*.5+m*4)*.27+
+            Math.sin((nx+ny)*8+pT*.9)*.22+Math.sin(dist*14-pT*1.2+b*5.5)*.23;
+    const hue=((v*180+pT*30+P.h)%360+360)%360,lit=Math.max(0,Math.min(1,.11+v*.13+b*.09));
+    const [r,g,bb]=hslToRgb(hue/360,.85,lit),i=(y*fw+x)*4;
+    d[i]=r;d[i+1]=g;d[i+2]=bb;d[i+3]=210;
+  }}
+  poc.putImageData(id,0,0);
+  pT += .011*(P.sp/50);
+  px.save(); px.imageSmoothingEnabled=true; px.imageSmoothingQuality='low';
+  px.drawImage(plasmaOS,0,0,CW,CH); px.restore();
+}
+
+// ═══════════════════════════════════════════
+//  BARS (Winamp style)
+// ═══════════════════════════════════════════
+function drawBars(Q) {
+  const n=Math.max(32,Math.floor(96*Q)),sens=P.s/50,sym=P.sm,gw=P.g/100,zoom=P.z/100;
+  const sw=CW/sym,bw=sw/n,gap=Math.max(1.5,bw*.2),maxH=CH*.80,thresh=maxH*.3;
+  const vals = new Float32Array(n);
+  for(let i=0;i<n;i++) vals[i]=Math.min(maxH,(smoothF[Math.floor(i*FFT/4/n)]/255)*maxH*sens*zoom);
+  updPeaks(vals,n);
+  for(let s=0;s<sym;s++){
+    const ox=s*sw;
+    vx.shadowBlur=0;
+    for(let i=0;i<n;i++){
+      const bh=vals[i]; if(bh<1)continue;
+      const x=ox+i*bw+gap/2,bwi=bw-gap,frac=bh/maxH;
+      let r,g,b;
+      if(P.h===0){if(frac<.55){r=Math.round(frac/.55*255);g=255;b=0;}else{r=255;g=Math.round((1-(frac-.55)/.45)*255);b=0;}}
+      else{[r,g,b]=hslToRgb(((frac*120+P.h)%360)/360,.95,.42+frac*.26);}
+      const grad=vx.createLinearGradient(x,CH,x,CH-bh);
+      grad.addColorStop(0,`rgba(${r},${g},${b},.95)`);grad.addColorStop(.6,`rgba(${r},${g},${b},.78)`);grad.addColorStop(1,`rgba(255,255,255,.55)`);
+      vx.fillStyle=grad; vx.fillRect(x,CH-bh,bwi,bh);
+      vx.fillStyle=`rgba(${r},${g},${b},.18)`; vx.fillRect(x,CH,bwi,bh*.32);
+    }
+    if(gw>.05){
+      for(let i=0;i<n;i++){
+        const bh=vals[i]; if(bh<thresh)continue;
+        const x=ox+i*bw+gap/2,bwi=bw-gap,frac=bh/maxH;
+        let r,g,b;
+        if(P.h===0){if(frac<.55){r=Math.round(frac/.55*255);g=255;b=0;}else{r=255;g=Math.round((1-(frac-.55)/.45)*255);b=0;}}
+        else{[r,g,b]=hslToRgb(((frac*120+P.h)%360)/360,.95,.42+frac*.26);}
+        vx.shadowColor=`rgb(${r},${g},${b})`;vx.shadowBlur=gw*18*frac;
+        vx.fillStyle=`rgba(${r},${g},${b},.08)`;vx.fillRect(x,CH-bh-1,bwi,2);
+      }
+    }
+    vx.shadowBlur=0;
+    for(let i=0;i<n;i++){
+      const ph=peaks[i]; if(ph<4)continue;
+      const x=ox+i*bw+gap/2,bwi=bw-gap,pf=ph/maxH;
+      const pc=pf>.85?'#ff2020':pf>.6?'#ffea00':'#00ff9f';
+      if(gw>.1){vx.shadowColor=pc;vx.shadowBlur=gw*10;}
+      vx.fillStyle=pc; vx.fillRect(x,CH-ph-3,bwi,3);
+    }
+  }
+  vx.shadowBlur=0;
+  if (Q > 0.6) drawOscillo(true);
+}
+
+// ═══════════════════════════════════════════
+//  OSCILLOSCOPE
+// ═══════════════════════════════════════════
+function drawOscillo(mini=false) {
+  // Never draw when rainbow is active — it clashes with the hue scan line
+  if (activeModes.has('rainbow')) return;
+
+  if (mini) {
+    // ── Compact overlay used on non-scope modes ──
+    const sens=P.s/85, gw=P.g/100, oh=50, oy=CH-oh-2;
+    vx.save();
+    vx.shadowColor='#00ff9f'; vx.shadowBlur=gw*14;
+    vx.strokeStyle='rgba(0,255,159,.6)'; vx.lineWidth=1.4;
+    vx.beginPath();
+    const step=CW/(FFT/2);
+    for(let i=0;i<FFT/2;i++){const v=(tdata[i]/128-1)*oh*.42*sens,y=oy+oh/2+v;i===0?vx.moveTo(0,y):vx.lineTo(i*step,y);}
+    vx.stroke(); vx.shadowBlur=0;
+    vx.strokeStyle='rgba(0,255,159,.14)'; vx.lineWidth=.8;
+    vx.beginPath();
+    for(let i=0;i<FFT/2;i++){const v=(tdata[i]/128-1)*oh*.42*sens,y=oy+oh/2-v*.3;i===0?vx.moveTo(0,y):vx.lineTo(i*step,y);}
+    vx.stroke(); vx.restore();
+    return;
+  }
+
+  // ── Full scope mode — elaborate CRT-style display ──
+  const cy   = CH / 2;
+  const oh   = CH * 0.72;
+  const sens = P.s / 80;
+  const gw   = P.g / 100;
+  const bass = avg(0,8), mid = avg(8,64), hi = avg(64,128);
+  const step = CW / (FFT/2);
+
+  vx.save();
+
+  // Grid lines (CRT phosphor grid feel)
+  vx.strokeStyle = 'rgba(0,255,159,0.07)';
+  vx.lineWidth = 1;
+  for (let row = 0; row <= 8; row++) {
+    const y = cy - oh/2 + row * oh/8;
+    vx.beginPath(); vx.moveTo(0, y); vx.lineTo(CW, y); vx.stroke();
+  }
+  for (let col = 0; col <= 12; col++) {
+    const x = col * CW/12;
+    vx.beginPath(); vx.moveTo(x, cy-oh/2); vx.lineTo(x, cy+oh/2); vx.stroke();
+  }
+  // Centre bright line
+  vx.strokeStyle = 'rgba(0,255,159,0.18)';
+  vx.lineWidth = 1.5;
+  vx.beginPath(); vx.moveTo(0, cy); vx.lineTo(CW, cy); vx.stroke();
+
+  // Filled gradient under the waveform
+  const pts = [];
+  for (let i = 0; i < FFT/2; i++) {
+    pts.push({ x: i*step, y: cy + (tdata[i]/128-1)*oh*0.44*sens });
+  }
+  vx.beginPath();
+  vx.moveTo(0, cy);
+  pts.forEach(p => vx.lineTo(p.x, p.y));
+  vx.lineTo(CW, cy);
+  vx.closePath();
+  const fillGrad = vx.createLinearGradient(0, cy-oh/2, 0, cy+oh/2);
+  fillGrad.addColorStop(0,   `rgba(0,255,159,${0.12 + hi*0.12})`);
+  fillGrad.addColorStop(0.5, `rgba(0,200,120,${0.06 + bass*0.08})`);
+  fillGrad.addColorStop(1,   'rgba(0,255,159,0)');
+  vx.fillStyle = fillGrad;
+  vx.fill();
+
+  // Secondary harmonic — slightly thicker, lower freq content, offset
+  vx.strokeStyle = `rgba(0,180,255,${0.22 + mid*0.2})`;
+  vx.lineWidth = 1.2;
+  vx.shadowBlur = 0;
+  vx.beginPath();
+  for (let i = 0; i < FFT/2; i++) {
+    const v = (tdata[Math.min(FFT/2-1, i+4)]/128-1)*oh*0.38*sens;
+    const y = cy + v;
+    i===0 ? vx.moveTo(i*step, y) : vx.lineTo(i*step, y);
+  }
+  vx.stroke();
+
+  // Main waveform — colour shifts hue with waveform displacement (hue slider + position)
+  vx.lineWidth = 2.2 + bass*2;
+  vx.shadowColor = hsl(120, 100, 60); vx.shadowBlur = gw*18;
+  vx.beginPath();
+  pts.forEach((p, i) => {
+    // Hue tracks the waveform height: centre=green, peaks=cyan, troughs=lime
+    const disp  = (tdata[i]/128-1); // -1..1
+    const wHue  = (120 + disp*45 + P.h) % 360;
+    const alpha = 0.75 + Math.abs(disp)*0.25;
+    if (i === 0) {
+      vx.moveTo(p.x, p.y);
+    } else {
+      // Draw segment-by-segment for per-pixel colour
+      vx.strokeStyle = `hsla(${wHue},95%,62%,${alpha})`;
+      vx.beginPath();
+      vx.moveTo(pts[i-1].x, pts[i-1].y);
+      vx.lineTo(p.x, p.y);
+      vx.stroke();
+    }
+  });
+
+  // Reflection (mirrored, faded, below centre)
+  vx.shadowBlur = 0;
+  vx.strokeStyle = `rgba(0,255,159,${0.12 + bass*0.08})`;
+  vx.lineWidth = 1;
+  vx.beginPath();
+  for (let i = 0; i < FFT/2; i++) {
+    const v = (tdata[i]/128-1)*oh*0.44*sens;
+    const y = cy - v * 0.35 + oh*0.12; // flipped + offset downward
+    i===0 ? vx.moveTo(i*step, y) : vx.lineTo(i*step, y);
+  }
+  vx.stroke();
+
+  // Beat flash brightens the whole scope briefly
+  if (bflT > 0.1) {
+    vx.fillStyle = `rgba(0,255,159,${bflT*0.06})`;
+    vx.fillRect(0, cy-oh/2, CW, oh);
+  }
+
+  vx.restore();
+}
+
+// ═══════════════════════════════════════════
+//  RADIAL
+// ═══════════════════════════════════════════
+function drawRadial(Q) {
+  const cx=CW/2,cy=CH/2,sens=P.s/50,gw=P.g/100,zoom=P.z/100,sym=P.sm,spd=P.sp/100;
+  const n=Math.floor(192*Q),base=Math.min(CW,CH)*.22*zoom;
+  const bass=avg(0,6),mid=avg(6,64);
+  vx.shadowBlur=0;
+  for(let s=0;s<sym;s++){
+    const rot=s*(Math.PI*2/sym)+T*spd*.45;
+    for(let i=0;i<n;i++){
+      const val=smoothF[Math.floor(i*FFT/4/n)]/255,ang=(i/n)*Math.PI*2+rot;
+      const r2=base+val*Math.min(CW,CH)*.38*sens;
+      const hue=(i/n)*280+s*120;
+      vx.beginPath(); vx.moveTo(cx+Math.cos(ang)*base,cy+Math.sin(ang)*base); vx.lineTo(cx+Math.cos(ang)*r2,cy+Math.sin(ang)*r2);
+      vx.strokeStyle=hsl(hue,80+val*20,44+val*38,.85); vx.lineWidth=Math.max(1,(Math.PI*2*base/n)*.75);
+      if(gw>.1&&val>.35){vx.shadowColor=hsl(hue,80,60);vx.shadowBlur=gw*14*val;}else vx.shadowBlur=0;
+      vx.stroke();
+    }
+  }
+  const gr=vx.createRadialGradient(cx,cy,0,cx,cy,base*(1+bass*.5));
+  gr.addColorStop(0,hsl(30,100,80,bass*.88)); gr.addColorStop(.4,hsl(200,100,60,bass*.25)); gr.addColorStop(1,'transparent');
+  vx.fillStyle=gr; vx.shadowBlur=0; vx.beginPath(); vx.arc(cx,cy,base*(1+bass*.5),0,Math.PI*2); vx.fill();
+  vx.beginPath(); vx.arc(cx,cy,base*.62+mid*base*.42,0,Math.PI*2);
+  vx.strokeStyle=hsl(180,100,62,mid*.5); vx.lineWidth=2;
+  if(gw>.1){vx.shadowColor=hsl(180,100,70);vx.shadowBlur=gw*18;} vx.stroke(); vx.shadowBlur=0;
+}
+
+// ═══════════════════════════════════════════
+//  MILKDROP — smooth warp field
+// ═══════════════════════════════════════════
+let mfOS=null, mfData=null, mfPrev=null, mW=0, mH=0, mT=0, mFrame=0;
+
+function drawMilk(Q) {
+  // Higher base resolution — 200×112 instead of 120×68 to reduce upscale pixelation
+  const fw = Math.floor(200 * Math.max(.6, Q));
+  const fh = Math.floor(112 * Math.max(.6, Q));
+  if (mW !== fw || mH !== fh || !mfOS) {
+    mW=fw; mH=fh;
+    mfOS = new OffscreenCanvas(fw, fh);
+    mfData = new Float32Array(fw*fh*2);
+    mfPrev = new Float32Array(fw*fh*2);
+    for (let i=0; i<fw*fh; i++) { mfData[i*2]=Math.random()*360; mfData[i*2+1]=Math.random()*.3; }
+  }
+  mFrame++;
+  // Skip frames when stacked — update every 3 (solo) or 4-5 (stacked)
+  const skip = stackCount > 2 ? 5 : stackCount > 1 ? 4 : 3;
+  if (mFrame % skip === 0) {
+    mfPrev.set(mfData);
+    const bass=avg(0,6), mid=avg(6,64), hi=avg(64,128), spd=P.sp/100;
+    const poc = mfOS.getContext('2d');
+    const id = poc.createImageData(fw, fh);
+    const d = id.data;
+    const fw1 = fw-1, fh1 = fh-1;
+
+    for (let y=0; y<fh; y++) {
+      for (let x=0; x<fw; x++) {
+        const nx=x/fw-.5, ny=y/fh-.5;
+        const dist=Math.sqrt(nx*nx+ny*ny), ang=Math.atan2(ny,nx);
+        // Warp: rotate + zoom toward center
+        const warpAng = ang + mT*.3*spd + bass*2 + Math.sin(dist*8+mT)*mid;
+        const warpR   = dist * (0.97 - mid*0.02); // gentle zoom-in
+        const wx = Math.cos(warpAng)*warpR + .5;
+        const wy = Math.sin(warpAng)*warpR + .5;
+
+        // Bilinear interpolation — eliminates the blocky pixel-lookup artifact
+        const sxf = wx * fw1, syf = wy * fh1;
+        const sx0 = Math.max(0, Math.min(fw1-1, sxf|0));
+        const sy0 = Math.max(0, Math.min(fh1-1, syf|0));
+        const sx1 = sx0+1, sy1 = sy0+1;
+        const tx = sxf - sx0, ty = syf - sy0;
+        const ity = 1-ty, itx = 1-tx;
+
+        // Interpolate hue and lightness from 4 neighbors
+        const i00=(sy0*fw+sx0)*2, i10=(sy0*fw+sx1)*2;
+        const i01=(sy1*fw+sx0)*2, i11=(sy1*fw+sx1)*2;
+        // Hue: circular interpolation to avoid wrap-around jumps
+        const h00=mfPrev[i00], h10=mfPrev[i10], h01=mfPrev[i01], h11=mfPrev[i11];
+        // Simple weighted average (good enough for smooth gradients)
+        const srcHue = (h00*ity*itx + h10*ity*tx + h01*ty*itx + h11*ty*tx);
+        const srcLit = (mfPrev[i00+1]*ity*itx + mfPrev[i10+1]*ity*tx +
+                        mfPrev[i01+1]*ty*itx   + mfPrev[i11+1]*ty*tx);
+
+        const hue = (srcHue + P.h + hi*55 + spd*1.2) % 360;
+        const lit  = Math.min(.74, srcLit*.965 + bass*.08);
+        mfData[(y*fw+x)*2]   = hue;
+        const fi = Math.floor(((x/fw)*.5+(y/fh)*.5)*FFT/4);
+        mfData[(y*fw+x)*2+1] = Math.min(.74, lit + (smoothF[fi]/255)*.06*(P.s/50));
+
+        const [r,g,b] = hslToRgb(hue/360, .9, Math.max(0, Math.min(1, mfData[(y*fw+x)*2+1])));
+        const pi = (y*fw+x)*4;
+        d[pi]=r; d[pi+1]=g; d[pi+2]=b; d[pi+3]=228;
+      }
+    }
+    poc.putImageData(id, 0, 0);
+    mT += .012 * spd;
+  }
+
+  vx.save();
+  vx.imageSmoothingEnabled = true;
+  vx.imageSmoothingQuality = 'high';
+  // Always apply blur — this is the key to hiding upscale artifacts.
+  // Two passes: heavy (body smoothness) + light (detail sharpness)
+  const baseBlur = 5 + P.g/100*6;
+  vx.filter = `blur(${baseBlur}px)`;
+  vx.globalAlpha = 0.92;
+  vx.drawImage(mfOS, 0, 0, CW, CH);
+  vx.filter = `blur(${baseBlur*0.25}px)`;
+  vx.globalAlpha = 0.55;
+  vx.drawImage(mfOS, 0, 0, CW, CH);
+  vx.filter = 'none';
+  vx.globalAlpha = 1;
+  vx.restore();
+  drawRadial(Q*.7);
+}
+
+// ═══════════════════════════════════════════
+//  COSMOS PARTICLES
+// ═══════════════════════════════════════════
+let pts=[];
+function initPts(n=180){pts=Array.from({length:n},()=>({x:Math.random(),y:Math.random(),vx:(Math.random()-.5)*.0014,vy:(Math.random()-.5)*.0014,sz:Math.random()*1.7+.4,hue:Math.random()*360,e:0}));}
+initPts();
+function drawCosmos(Q) {
+  const sens=P.s/50,gw=P.g/100,spd=P.sp/500,zoom=P.z/50,bass=avg(0,8),mid=avg(8,64);
+  const n=Math.floor(pts.length*Math.max(.3,Q));
+  vx.shadowBlur=0;
+  for(let idx=0;idx<n;idx++){const p=pts[idx];if(p.e<.28)continue;const nb=pts[(idx+1)%n];const dx=(nb.x-p.x)*CW,dy=(nb.y-p.y)*CH,dist=Math.sqrt(dx*dx+dy*dy),maxD=88*zoom;if(dist<maxD){const ph=(p.hue+P.h+T*P.sp*.008)%360;vx.strokeStyle=hsl(ph,78,66,(1-dist/maxD)*p.e*.45);vx.lineWidth=.6;vx.beginPath();vx.moveTo(p.x*CW,p.y*CH);vx.lineTo(nb.x*CW,nb.y*CH);vx.stroke();}}
+  for(let idx=0;idx<n;idx++){
+    const p=pts[idx];const fq=smoothF[idx%(FFT/4)]/255;p.e=p.e*.87+fq*.13;
+    const ang=Math.atan2(p.y-.5,p.x-.5);p.vx+=Math.cos(ang+Math.PI/2)*bass*.00005*sens+(Math.random()-.5)*.00007;p.vy+=Math.sin(ang+Math.PI/2)*bass*.00005*sens+(Math.random()-.5)*.00007;p.vx+=Math.cos(ang+Math.PI)*mid*.000035;p.vy+=Math.sin(ang+Math.PI)*mid*.000035;p.vx*=.965;p.vy*=.965;p.x+=p.vx*spd*CW*.08;p.y+=p.vy*spd*CH*.08;
+    if(p.x<0||p.x>1||p.y<0||p.y>1){p.x=.4+Math.random()*.2;p.y=.4+Math.random()*.2;p.vx=(Math.random()-.5)*.0018;p.vy=(Math.random()-.5)*.0018;}
+    const px2=p.x*CW,py2=p.y*CH,sz=(p.sz+p.e*4.5)*zoom,ph=(p.hue+P.h+T*P.sp*.008)%360,lit=47+p.e*42;
+    if(p.e>.3&&gw>.08){vx.shadowColor=hsl(ph,90,lit);vx.shadowBlur=gw*12*p.e;}else vx.shadowBlur=0;
+    vx.fillStyle=hsl(ph,90,lit,.82+p.e*.18);vx.beginPath();vx.arc(px2,py2,Math.max(.4,sz),0,Math.PI*2);vx.fill();
+  }
+  vx.shadowBlur=0;
+}
+
+// ═══════════════════════════════════════════
+//  TUNNEL
+// ═══════════════════════════════════════════
+let rings=[];
+function initRings(){rings=Array.from({length:70},(_,i)=>({z:i/70,hue:i*5.1}));}
+initRings();
+function drawTunnel(Q) {
+  const cx=CW/2,cy=CH/2,sens=P.s/50,spd=P.sp/1000,gw=P.g/100,zoom=P.z/100,sym=P.sm,bass=avg(0,8),mid=avg(8,64);
+  const n=Math.floor(rings.length*Math.max(.5,Q));
+  rings.forEach(r=>{r.z-=spd*(0.22+bass*.8);if(r.z<=0)r.z+=1;r.hue=(r.hue+spd*40)%360;});
+  rings.sort((a,b)=>b.z-a.z);
+  vx.shadowBlur=0;
+  for(let ri=0;ri<n;ri++){
+    const ring=rings[ri],dep=ring.z,fi=smoothF[Math.floor(dep*FFT/4)]/255;
+    if(fi<.02&&dep>.6)continue;
+    const rad=(1-dep)*Math.min(CW,CH)*.56*zoom*(1+fi*sens*.5);
+    const hue=(ring.hue+P.h)%360,alpha=(1-dep)*(.3+fi*.48),sides=Math.max(3,sym*2+4);
+    vx.beginPath();
+    for(let i=0;i<=sides;i++){const ang=(i/sides)*Math.PI*2+T*.18*(P.sp/100);vx.lineTo(cx+Math.cos(ang)*rad*(1+Math.sin(ang*3+T)*mid*.18),cy+Math.sin(ang)*rad*(1+Math.sin(ang*3+T)*mid*.18));}
+    vx.closePath();
+    if(gw>.08&&fi>.25){vx.shadowColor=hsl(hue,88,58);vx.shadowBlur=gw*14*fi;}else vx.shadowBlur=0;
+    vx.strokeStyle=hsl(hue,82,50+fi*28,alpha);vx.lineWidth=1.4+fi*2.2;vx.stroke();
+    if(dep<.22){vx.fillStyle=hsl(hue,80,8,(0.22-dep)*.17);vx.fill();}
+  }
+  vx.shadowBlur=0;
+}
+
+// ═══════════════════════════════════════════
+//  CLOUDS  (orbital cells, color temp, internal flash)
+// ═══════════════════════════════════════════
+let cloudCells = [];
+function initClouds() {
+  cloudCells = Array.from({length:40}, (_, i) => ({
+    x: Math.random(), y: .05 + Math.random() * .9,
+    orbitR: .07 + Math.random() * .32,
+    orbitA: Math.random() * Math.PI * 2,
+    orbitSpd: (Math.random() - .5) * .0030,
+    vx: (Math.random()-.5)*.00022, vy: (Math.random()-.5)*.0001,
+    sz: .055 + Math.random() * .18,
+    phase: Math.random() * Math.PI * 2,
+    // Full random hue across entire spectrum, each cell independent
+    hue: Math.random() * 360,
+    // Each cell drifts its own hue at its own speed and direction
+    hueDrift: (Math.random() - .5) * 0.55,      // degrees/frame
+    hueDriftAcc: (Math.random() - .5) * 0.004,  // acceleration (wander)
+    dens: .24 + Math.random() * .44,
+    flashable: Math.random() < .38,
+  }));
+}
+initClouds();
+let cloudOS=null, cloudOSCtx=null, cloudOSW=0, cloudOSH=0;
+let cloudFlash=0, cloudEnergy=0;
+
+function drawClouds(Q) {
+  const bass=avg(0,8), mid=avg(8,64), hi=avg(64,128);
+  cloudEnergy = cloudEnergy * .91 + (bass*.55 + mid*.3 + hi*.15) * .09;
+  if (bflT > .72) cloudFlash = Math.min(1, cloudFlash + .75);
+  cloudFlash *= .76;
+
+  const scale = stackCount > 1 ? 8 : 5;
+  const fw = Math.max(1, CW/scale|0), fh = Math.max(1, CH/scale|0);
+  if (cloudOSW!==fw||cloudOSH!==fh||!cloudOS) {
+    cloudOS = new OffscreenCanvas(fw,fh);
+    cloudOSCtx = cloudOS.getContext('2d');
+    cloudOSW=fw; cloudOSH=fh;
+  }
+  const ctx = cloudOSCtx;
+  ctx.clearRect(0,0,fw,fh);
+  const n = Math.max(10, Math.floor(cloudCells.length * Math.max(.4,Q)));
+  const spd = P.sp/100, sens = P.s/50;
+
+  for (let i=0; i<n; i++) {
+    const c = cloudCells[i];
+
+    // Drift hue slowly and independently — wander with gentle acceleration
+    c.hueDrift += c.hueDriftAcc;
+    c.hueDrift = Math.max(-1.2, Math.min(1.2, c.hueDrift)); // clamp drift speed
+    // Occasionally nudge the acceleration to keep it wandering forever
+    if (Math.random() < 0.004) c.hueDriftAcc = (Math.random() - .5) * 0.005;
+    c.hue = (c.hue + c.hueDrift * spd + 360) % 360;
+
+    // Orbital motion
+    c.orbitA += c.orbitSpd * spd * (1 + bass * 2.5);
+    const tx = .5 + Math.cos(c.orbitA) * c.orbitR;
+    const ty = .5 + Math.sin(c.orbitA) * c.orbitR * .52;
+    const turbX = Math.sin(T*.22 + c.phase) * .00022 * (1 + mid*2);
+    const turbY = Math.cos(T*.17 + c.phase*.8) * .00012 * (1 + hi*1.5);
+    c.x += (tx - c.x) * .0018 + c.vx*spd + turbX;
+    c.y += (ty - c.y) * .0018 + c.vy*spd + turbY;
+    c.x = Math.max(.0,Math.min(1.,c.x));
+    c.y = Math.max(.02,Math.min(.98,c.y));
+
+    const freq = smoothF[Math.floor(i*FFT/4/n)] / 255;
+    const pulse = 1 + bass*.85*sens + bflT*.7 + freq*.45;
+    const cx2=c.x*fw, cy2=c.y*fh, r=c.sz*Math.min(fw,fh)*pulse;
+
+    // Cell's own wandering hue — P.h shifts all clouds together, personal hue is primary
+    const cellHue = (c.hue + P.h + 360) % 360;
+    const isFlashing = cloudFlash > .4 && c.flashable;
+    const flashBoost = isFlashing ? cloudFlash : 0;
+
+    for (let j=0; j<5; j++) {
+      const ang = j * Math.PI * 2/5 + T*.14*(j%2?1:-1) + c.phase;
+      const jx = cx2 + Math.cos(ang) * r * (.32 + j*.06);
+      const jy = cy2 + Math.sin(ang) * r * (.2 + j*.04);
+      const jr = r * (.58 + j*.11) * (1 + Math.sin(T*.6 + i + j)*.18);
+      const baseAlpha = (c.dens + freq*.3 + flashBoost*.35) * (j===0 ? .75 : .46);
+      // Hue shifts slightly across puffs for depth
+      const puffHue = (cellHue + j * 18) % 360;
+
+      const g = ctx.createRadialGradient(jx,jy,0, jx,jy,jr);
+      if (isFlashing) {
+        g.addColorStop(0, `rgba(255,255,255,${Math.min(.99, baseAlpha * cloudFlash * 1.2)})`);
+        g.addColorStop(.25, `hsla(${puffHue},70%,85%,${baseAlpha*.7})`);
+        g.addColorStop(.7,  `hsla(${(puffHue+30)%360},55%,65%,${baseAlpha*.3})`);
+      } else {
+        g.addColorStop(0,   `hsla(${puffHue},55%,82%,${baseAlpha})`);
+        g.addColorStop(.45, `hsla(${(puffHue+20)%360},45%,66%,${baseAlpha*.42})`);
+        g.addColorStop(.85, `hsla(${(puffHue+50)%360},35%,50%,${baseAlpha*.12})`);
+      }
+      g.addColorStop(1, 'transparent');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(jx,jy,jr,0,Math.PI*2); ctx.fill();
+    }
+  }
+
+  const blurAmt = P.g/100*16 + 10;
+  vx.save();
+  vx.filter = `blur(${blurAmt}px)`;
+  vx.globalAlpha = .68 + bass*.32;
+  vx.drawImage(cloudOS, 0,0,CW,CH);
+  vx.filter = `blur(${blurAmt*.28}px)`;
+  vx.globalAlpha = .32 + hi*.22 + cloudFlash*.25;
+  vx.drawImage(cloudOS, 0,0,CW,CH);
+  vx.filter = `blur(${Math.max(1, blurAmt*.06)}px)`;
+  vx.globalAlpha = .15 + cloudFlash*.45;
+  vx.drawImage(cloudOS, 0,0,CW,CH);
+  vx.filter='none'; vx.globalAlpha=1;
+  vx.restore();
+}
+
+// ═══════════════════════════════════════════
+//  STORM  (lightning + rain + vortex)
+// ═══════════════════════════════════════════
+let rainDrops = [];
+function initRain(n=260){
+  rainDrops = Array.from({length:n},()=>({x:Math.random(),y:Math.random(),spd:.004+Math.random()*.007,len:.018+Math.random()*.035,op:.08+Math.random()*.28}));
+}
+initRain();
+
+let stormFlash=0, lightningBolts=[], ltCooldown=0;
+let stormBassEnergy=0, stormBassAvg=0, stormBassRMS=0.02;
+
+function genLightning(x1,y1,x2,y2,depth,spread,out) {
+  if (depth<=0){out.push([x1,y1,x2,y2]);return;}
+  const mx=(x1+x2)/2+(Math.random()-.5)*spread, my=(y1+y2)/2+(Math.random()-.5)*spread*.25;
+  genLightning(x1,y1,mx,my,depth-1,spread*.55,out);
+  genLightning(mx,my,x2,y2,depth-1,spread*.55,out);
+  if(Math.random()<.3&&depth>1){const bx=mx+(Math.random()-.5)*spread*1.8,by=my+Math.random()*spread*.6;genLightning(mx,my,bx,by,depth-2,spread*.35,out);}
+}
+
+function drawStorm(Q) {
+  const mid=avg(8,64), hi=avg(64,128);
+  const sens=P.s/50, gw=P.g/100, spd=P.sp/100;
+
+  // ── Same peak/avg split as photon ──
+  let bassPeak = 0, bassSum = 0;
+  for (let j = 0; j < 12; j++) { if (fdata[j] > bassPeak) bassPeak = fdata[j]; bassSum += fdata[j]; }
+  const rawPeak = bassPeak / 255;
+  const rawAvg  = bassSum / 12 / 255;
+  stormBassEnergy = rawPeak > stormBassEnergy
+    ? stormBassEnergy * 0.50 + rawPeak * 0.50
+    : stormBassEnergy * 0.80 + rawPeak * 0.20;
+  stormBassAvg = stormBassAvg * 0.88 + rawAvg * 0.12;
+  const ltActive = stormFlash > 0.1;
+  const sFallDecay = ltActive ? 0.9960 : 0.990;
+  const sRiseDecay = ltActive ? 0.992  : 0.980;
+  stormBassRMS = stormBassAvg > stormBassRMS
+    ? stormBassRMS * sRiseDecay + stormBassAvg * (1 - sRiseDecay)
+    : stormBassRMS * sFallDecay + stormBassAvg * (1 - sFallDecay);
+  const ltThresh = Math.max(0.015, stormBassRMS * 1.3);
+  const shouldStrike = stormBassEnergy > ltThresh && ltCooldown === 0;
+  // bass alias — used by rain speed and vortex below
+  const bass = stormBassEnergy;
+
+  // Dark base ONLY when storm is the sole active mode — when stacked it
+  // mustn't paint a dark rect that hides everything underneath
+  if (stackCount === 1) {
+    vx.fillStyle = `rgba(4,2,18,${.22+(1-stormBassEnergy)*.1})`;
+    vx.fillRect(0,0,CW,CH);
+  }
+
+  if (stormFlash > .01) {
+    vx.fillStyle = `rgba(190,210,255,${stormFlash*.28})`;
+    vx.fillRect(0,0,CW,CH);
+    stormFlash *= .72;
+  }
+  if (stormFlash < 0.06 && lightningBolts.length > 0) lightningBolts = [];
+
+  ltCooldown = Math.max(0, ltCooldown - 1);
+  if (shouldStrike) {
+    stormFlash = 1;
+    ltCooldown = 5 + Math.random() * 14 | 0; // was 18-56, now 5-19 — much more frequent
+    lightningBolts = [];
+    const strikes = stormBassEnergy > stormBassRMS * 3.5 ? 2 : 1;
+    for (let s = 0; s < strikes; s++) {
+      const sx = (.1 + Math.random() * .8) * CW;
+      const ex = sx + (Math.random() - .5) * CW * .4;
+      const ey = (.38 + Math.random() * .52) * CH;
+      const depth = stackCount > 1 ? 4 : 5;
+      genLightning(sx, 0, ex, ey, depth, CW * .2, lightningBolts);
+    }
+  }
+
+  // Draw rain — skip some drops when stacked for perf
+  const rn = Math.floor(rainDrops.length * Math.max(.35,Q));
+  const wind = Math.sin(T*.28)*.0018+mid*.0012;
+  vx.shadowBlur=0;
+  for (let i=0;i<rn;i++) {
+    const r=rainDrops[i];
+    r.x = ((r.x+wind*spd)%1+1)%1;
+    r.y += r.spd*spd*(1+bass*.6);
+    if(r.y>1.05){r.y=-0.05;r.x=Math.random();}
+    const freq=smoothF[Math.floor(i*FFT/4/rn)]/255;
+    const hue=(220+P.h+freq*25)%360;
+    vx.strokeStyle=`hsla(${hue},55%,65%,${r.op+freq*.15})`;
+    vx.lineWidth=.65+freq*.45;
+    vx.beginPath(); vx.moveTo(r.x*CW,r.y*CH); vx.lineTo((r.x+wind*3)*CW,(r.y+r.len)*CH); vx.stroke();
+  }
+
+  // Draw lightning
+  for (const [x1,y1,x2,y2] of lightningBolts) {
+    const hue=(200+P.h)%360,gf=stormFlash+.1;
+    vx.shadowColor=`hsla(${hue},85%,88%,1)`;
+    vx.shadowBlur=gw*28*gf;
+    vx.strokeStyle=`hsla(${hue},75%,${72+stormFlash*25}%,${.55+stormFlash*.45})`;
+    vx.lineWidth=1.2+stormFlash*2.2;
+    vx.beginPath(); vx.moveTo(x1,y1); vx.lineTo(x2,y2); vx.stroke();
+  }
+  vx.shadowBlur=0;
+
+  // Vortex
+  const cx=CW/2,cy=CH*.48;
+  for (let i=0;i<3;i++) {
+    const rv=(.1+i*.09)*Math.min(CW,CH)*(P.z/100),a=T*(0.32-i*.09)*spd;
+    vx.beginPath(); vx.arc(cx,cy,rv*(1+bass*.4*sens),a,a+Math.PI*1.6);
+    vx.strokeStyle=`hsla(${(240+P.h)%360},65%,50%,${.12+mid*.22})`;
+    vx.lineWidth=1.5; vx.stroke();
+  }
+  vx.shadowBlur=0;
+}
+
+// ═══════════════════════════════════════════
+//  GLOBE  (Fibonacci sphere + wireframe + atmosphere)
+// ═══════════════════════════════════════════
+let globePts=[];
+function initGlobe(n=600) {
+  globePts=[];
+  const phi=Math.PI*(3-Math.sqrt(5));
+  for(let i=0;i<n;i++){
+    const y=1-(i/(n-1))*2,r=Math.sqrt(1-y*y),theta=phi*i;
+    globePts.push({x0:Math.cos(theta)*r,y0:y,z0:Math.sin(theta)*r,fi:Math.floor(i*FFT/4/n)});
+  }
+}
+initGlobe();
+let globeRotY=0, globeScale=1, globeHueShift=0;
+const GLOBE_TILT=0.38;
+
+function rotPt(x0,y0,z0,ry,rx) {
+  rx = rx ?? GLOBE_TILT;
+  const cy2=Math.cos(ry),sy2=Math.sin(ry);
+  const x1=x0*cy2-z0*sy2, z1=x0*sy2+z0*cy2;
+  const cx2=Math.cos(rx),sx2=Math.sin(rx);
+  return [x1, y0*cx2-z1*sx2, y0*sx2+z1*cx2];
+}
+
+function drawGlobe(Q) {
+  const cx=CW/2, cy=CH/2;
+  const gw=P.g/100, sens=P.s/50, zoom=P.z/100, spd=P.sp/100;
+  const bass=avg(0,6), mid=avg(8,64), hi=avg(64,128);
+
+  // Beat-scale: globe expands on each kick then eases back
+  if (bflT > .72) globeScale = Math.min(1.22, globeScale + .1);
+  globeScale = globeScale * .91 + 1.0 * .09;
+
+  // Rolling hue wave across the surface
+  globeHueShift = (globeHueShift + .9*spd + hi*.4) % 360;
+
+  // Axis wobble driven by treble — makes the globe feel alive
+  const wobble = Math.sin(T*1.6)*0.07*hi + Math.cos(T*2.3)*0.04*mid;
+  const rx = GLOBE_TILT + wobble;
+
+  // Rotation speed surges on bass
+  globeRotY += (.006 + bass*.009) * spd;
+
+  const R = Math.min(CW,CH) * .38 * zoom * globeScale;
+  const fov = R * 2.6;
+  const latN = stackCount>1 ? 5 : 9;
+  const lonN = stackCount>1 ? 7 : 15;
+
+  // ── Atmospheric glow rings (outside the sphere) ──
+  for (let ring=0; ring<4; ring++) {
+    const rr = R * (1.04 + ring*.13);
+    const a = (bass*.38 + .04) * (1 - ring*.22);
+    if (a < .005) continue;
+    const atmG = vx.createRadialGradient(cx,cy, R*.88, cx,cy, rr);
+    atmG.addColorStop(0, hsl(globeHueShift+ring*25, 85, 62, a));
+    atmG.addColorStop(1, 'transparent');
+    vx.fillStyle=atmG; vx.shadowBlur=0;
+    vx.beginPath(); vx.arc(cx,cy,rr,0,Math.PI*2); vx.fill();
+  }
+
+  // ── Core inner glow ──
+  const coreG = vx.createRadialGradient(cx,cy,0, cx,cy,R*.55);
+  coreG.addColorStop(0, hsl(globeHueShift+180,100,85, bass*.35+.08));
+  coreG.addColorStop(1,'transparent');
+  vx.fillStyle=coreG; vx.beginPath(); vx.arc(cx,cy,R*.55,0,Math.PI*2); vx.fill();
+
+  // ── Latitude rings — color wave travels pole→pole ──
+  vx.shadowBlur=0;
+  for(let lat=0; lat<latN; lat++){
+    const la = -Math.PI/2 + (Math.PI/(latN-1))*lat;
+    const freq = smoothF[Math.floor(lat*FFT/4/latN)]/255;
+    // Equatorial lines are thicker and brighter
+    const eqBoost = 1 - Math.abs(la)/(Math.PI/2);
+    const lineHue = (lat/latN*200 + globeHueShift + P.h) % 360;
+    const lineW = (.7 + freq*1.8 + bass*eqBoost*2.5) * globeScale;
+
+    vx.beginPath(); let first=true;
+    for(let lon=0; lon<=40; lon++){
+      const lo=(lon/40)*Math.PI*2;
+      const[rrx,rry,rrz]=rotPt(Math.cos(la)*Math.cos(lo),Math.sin(la),Math.cos(la)*Math.sin(lo),globeRotY,rx);
+      if(rrz<-.18){first=true;continue;}
+      const sc=fov/(fov+rrz*R), sx=cx+rrx*R*sc, sy=cy+rry*R*sc;
+      first?vx.moveTo(sx,sy):vx.lineTo(sx,sy); first=false;
+    }
+    vx.strokeStyle=hsl(lineHue,82,52+freq*28,.32+freq*.5+eqBoost*.1);
+    vx.lineWidth=lineW;
+    if(gw>.12&&freq>.22){vx.shadowColor=hsl(lineHue,88,68);vx.shadowBlur=gw*(10+eqBoost*8)*freq;}
+    vx.stroke(); vx.shadowBlur=0;
+  }
+
+  // ── Longitude lines — color wave travels east→west ──
+  for(let lon=0; lon<lonN; lon++){
+    const lo=(lon/lonN)*Math.PI*2;
+    const freq=smoothF[Math.floor(lon*FFT/4/lonN)]/255;
+    const lineHue=(lon/lonN*200 + globeHueShift + P.h + 140)%360;
+
+    vx.beginPath(); let first=true;
+    for(let lat2=0; lat2<=30; lat2++){
+      const la=-Math.PI/2+(Math.PI/30)*lat2;
+      const[rrx,rry,rrz]=rotPt(Math.cos(la)*Math.cos(lo),Math.sin(la),Math.cos(la)*Math.sin(lo),globeRotY,rx);
+      if(rrz<-.18){first=true;continue;}
+      const sc=fov/(fov+rrz*R),sx=cx+rrx*R*sc,sy=cy+rry*R*sc;
+      first?vx.moveTo(sx,sy):vx.lineTo(sx,sy); first=false;
+    }
+    vx.strokeStyle=hsl(lineHue,72,48+freq*26,.2+freq*.42);
+    vx.lineWidth=.65+freq*.9; vx.stroke();
+  }
+
+  // ── Surface particles — depth sorted, ejected outward on beat ──
+  const ptN = Math.floor(globePts.length * Math.max(.25,Q));
+  const eject = 1 + bflT*.18; // particles briefly fly outward on beat
+  const proj = [];
+  for(let i=0;i<ptN;i++){
+    const p=globePts[i];
+    const[rrx,rry,rrz]=rotPt(p.x0,p.y0,p.z0,globeRotY,rx);
+    proj.push({rx:rrx*eject, ry:rry*eject, rz:rrz, freq:smoothF[p.fi]/255});
+  }
+  proj.sort((a,b)=>a.rz-b.rz);
+
+  for(const p of proj){
+    if(p.rz<-.14) continue;
+    const dep=(p.rz+1)/2;
+    const sc=fov/(fov+p.rz*R), sx=cx+p.rx*R*sc, sy=cy+p.ry*R*sc;
+    const sz = (1.1 + p.freq*5.5*sens + bflT*2) * dep * globeScale;
+    const pHue=(p.freq*260 + globeHueShift + P.h)%360;
+    const lit=42+p.freq*44*sens+bflT*18;
+    const alpha=.18+dep*.52+p.freq*.32+bflT*.15;
+    if(p.freq>.22&&gw>.1&&dep>.45){vx.shadowColor=hsl(pHue,92,lit);vx.shadowBlur=gw*(8+bflT*12)*p.freq;}
+    else vx.shadowBlur=0;
+    vx.fillStyle=hsl(pHue,88,lit,alpha);
+    vx.beginPath(); vx.arc(sx,sy,Math.max(.35,sz),0,Math.PI*2); vx.fill();
+  }
+
+  // ── Equatorial pulse ring ──
+  const eq = R*(1+bass*.38*sens*globeScale);
+  const eqG = vx.createRadialGradient(cx,cy,R*.7, cx,cy,eq*1.2);
+  eqG.addColorStop(0,hsl(globeHueShift,100,65,bass*.3));
+  eqG.addColorStop(.6,hsl(globeHueShift+60,90,55,bass*.1));
+  eqG.addColorStop(1,'transparent');
+  vx.fillStyle=eqG; vx.shadowBlur=0;
+  vx.beginPath(); vx.arc(cx,cy,eq*1.2,0,Math.PI*2); vx.fill();
+}
+
+// ═══════════════════════════════════════════
+//  HELIX — DNA double helix with 3D rotation
+// ═══════════════════════════════════════════
+let helixPhase = 0, helixRotY = 0;
+
+function drawHelix(Q) {
+  const cx = CW/2, cy = CH/2;
+  const bass = avg(0,8), mid = avg(8,64), hi = avg(64,128);
+  const gw = P.g/100, sens = P.s/50, zoom = P.z/100, spd = P.sp/100;
+
+  // helixPhase scrolls the helix upward, helixRotY spins it around its axis
+  helixPhase += 0.018 * spd;
+  helixRotY  += (0.008 + bass * 0.006) * spd; // bass surges the spin speed
+
+  const helixH = CH * 0.88 * zoom;
+  const helixR = Math.min(CW,CH) * 0.22 * zoom * (1 + bass * 0.28 * sens);
+  const turns  = 3.5 + mid * 1.5;
+  const fov    = helixR * 5.5; // perspective focal length
+  const steps  = Math.floor(160 * Math.max(0.5, Q));
+  const rungN  = Math.floor(48  * Math.max(0.5, Q));
+
+  const cosR = Math.cos(helixRotY), sinR = Math.sin(helixRotY);
+
+  // Project a helix point to screen coords with Y-axis rotation + perspective
+  function project(angle, r) {
+    // 3D helix point: x = r*cos(a), z = r*sin(a)
+    const x3 =  r * Math.cos(angle);
+    const z3 =  r * Math.sin(angle);
+    // Rotate around Y axis
+    const xR =  x3 * cosR + z3 * sinR;
+    const zR = -x3 * sinR + z3 * cosR;
+    // Perspective divide
+    const scale = fov / (fov + zR);
+    return { sx: cx + xR * scale, scale };
+  }
+
+  // ── Two helical strands ──
+  for (let strand = 0; strand < 2; strand++) {
+    const strandOff = strand * Math.PI;
+    vx.beginPath();
+    let prevDepth = 1;
+    for (let i = 0; i <= steps; i++) {
+      const t     = i / steps;
+      const y     = cy - helixH/2 + t * helixH;
+      const angle = t * turns * Math.PI * 2 + helixPhase + strandOff;
+      const fIdx  = Math.floor(t * FFT/4 * 0.8);
+      const fv    = smoothF[fIdx] / 255;
+      const r     = helixR * (1 + fv * 0.35 * sens);
+      const { sx, scale } = project(angle, r);
+      if (i === 0) vx.moveTo(sx, y);
+      else         vx.lineTo(sx, y);
+      prevDepth = scale;
+    }
+    const baseHue = (strand * 165 + P.h + helixPhase * 22) % 360;
+    vx.strokeStyle = hsl(baseHue, 90, 62, 0.88);
+    vx.lineWidth   = (3.5 + bass * 5 * sens);
+    if (gw > 0.05) { vx.shadowColor = hsl(baseHue, 90, 72); vx.shadowBlur = gw * 22; }
+    vx.stroke();
+  }
+
+  // ── Connecting rungs — depth-sorted so back rungs are dimmer ──
+  const rungData = [];
+  for (let i = 0; i < rungN; i++) {
+    const t     = i / rungN;
+    const angle = t * turns * Math.PI * 2 + helixPhase;
+    const fIdx  = Math.floor(t * FFT/4 * 0.8);
+    const fv    = smoothF[fIdx] / 255;
+    const r     = helixR * (1 + fv * 0.35 * sens);
+    const p1    = project(angle,          r);
+    const p2    = project(angle + Math.PI, r);
+    const y     = cy - helixH/2 + t * helixH;
+    const depth = (p1.scale + p2.scale) / 2; // avg depth for sorting
+    rungData.push({ t, y, fv, p1, p2, depth });
+  }
+  // Paint back-to-front so closer rungs overdraw farther ones
+  rungData.sort((a, b) => a.depth - b.depth);
+
+  for (const { t, y, fv, p1, p2, depth } of rungData) {
+    const rungHue = (t * 320 + P.h + helixPhase * 18) % 360;
+    const alpha   = (0.18 + fv * 0.72) * depth; // depth fades distant rungs
+    vx.shadowBlur = 0;
+    if (fv > 0.22 && gw > 0.05) { vx.shadowColor = hsl(rungHue,90,68); vx.shadowBlur = gw*16*fv*depth; }
+    vx.strokeStyle = hsl(rungHue, 88, 50 + fv*32, alpha);
+    vx.lineWidth   = (1.8 + fv * 4.5) * depth;
+    vx.beginPath(); vx.moveTo(p1.sx, y); vx.lineTo(p2.sx, y); vx.stroke();
+
+    // Atom dots — scaled by perspective depth
+    const dotR = (2.5 + fv * 5 * sens) * depth;
+    if (dotR > 0.8) {
+      vx.fillStyle   = hsl(rungHue, 100, 78, alpha);
+      vx.shadowColor = hsl(rungHue, 100, 80); vx.shadowBlur = gw*12*fv*depth;
+      vx.beginPath(); vx.arc(p1.sx, y, dotR, 0, Math.PI*2); vx.fill();
+      vx.beginPath(); vx.arc(p2.sx, y, dotR, 0, Math.PI*2); vx.fill();
+    }
+  }
+  vx.shadowBlur = 0;
+}
+
+// ═══════════════════════════════════════════
+//  AURORA — northern lights curtains
+// ═══════════════════════════════════════════
+let auroraOS=null, auroraOSCtx=null, auroraOSW=0, auroraOSH=0, auroraT=0;
+const auroraBands = Array.from({length:7}, (_, i) => ({
+  hue:    (i * 51 + 140) % 360,   // spread: cyan → green → violet
+  hueSpd: (Math.random()-0.5)*0.18,
+  phase:  Math.random() * Math.PI * 2,
+  yBase:  0.08 + i * 0.125,        // spread down the screen
+  wSpd:   0.28 + Math.random()*0.25,
+  amp:    0.06 + Math.random()*0.06,
+}));
+
+function drawAurora(Q) {
+  const bass = avg(0,8), mid = avg(8,64), hi = avg(64,128);
+  const gw = P.g/100, spd = P.sp/100, sens = P.s/50;
+  auroraT += 0.007 * spd;
+
+  const scale = stackCount > 1 ? 7 : 5;
+  const fw = Math.max(1, CW/scale|0), fh = Math.max(1, CH/scale|0);
+  if (auroraOSW!==fw||auroraOSH!==fh||!auroraOS) {
+    auroraOS = new OffscreenCanvas(fw,fh);
+    auroraOSCtx = auroraOS.getContext('2d');
+    auroraOSW=fw; auroraOSH=fh;
+  }
+  const ctx = auroraOSCtx;
+  ctx.clearRect(0,0,fw,fh);
+
+  const nb = Math.floor(auroraBands.length * Math.max(0.5, Q));
+  for (let bi = 0; bi < nb; bi++) {
+    const b    = auroraBands[bi];
+    const fIdx = Math.floor(bi * FFT/4 / nb);
+    const fv   = smoothF[fIdx] / 255;
+
+    // Drift hue slowly
+    b.hue = (b.hue + b.hueSpd * spd + 360) % 360;
+    const hue = (b.hue + P.h) % 360;
+
+    // Curtain height breathes with its frequency bin + bass
+    const curtH = (b.amp + fv * 0.18 * sens + bass * 0.06) * fh;
+    const baseY = b.yBase * fh;
+
+    // Build closed curtain path with organic wavy top + bottom edges
+    ctx.beginPath();
+    for (let xi = 0; xi <= fw; xi++) {
+      const nx = xi / fw;
+      const topY = baseY
+        + Math.sin(nx*6.5 + auroraT*b.wSpd       + b.phase) * curtH*0.38
+        + Math.sin(nx*13  - auroraT*b.wSpd*1.6           ) * curtH*0.16
+        + Math.sin(nx*3   + auroraT*b.wSpd*0.5   + 1.2  ) * curtH*0.08;
+      xi===0 ? ctx.moveTo(xi,topY) : ctx.lineTo(xi,topY);
+    }
+    for (let xi = fw; xi >= 0; xi--) {
+      const nx = xi / fw;
+      const botY = baseY + curtH
+        + Math.sin(nx*5  + auroraT*b.wSpd*0.9 + b.phase+2) * curtH*0.22
+        + Math.sin(nx*9  - auroraT*b.wSpd*1.1            ) * curtH*0.10;
+      ctx.lineTo(xi, botY);
+    }
+    ctx.closePath();
+
+    // Vertical gradient: bright band in the middle, transparent at edges
+    const grad = ctx.createLinearGradient(0, baseY - curtH*0.1, 0, baseY + curtH*1.2);
+    const alpha = 0.38 + fv*0.5 + bass*0.12;
+    grad.addColorStop(0,   `hsla(${hue},90%,72%,0)`);
+    grad.addColorStop(0.15,`hsla(${hue},95%,70%,${alpha})`);
+    grad.addColorStop(0.5, `hsla(${(hue+45)%360},88%,58%,${alpha*0.75})`);
+    grad.addColorStop(0.85,`hsla(${(hue+90)%360},80%,40%,${alpha*0.35})`);
+    grad.addColorStop(1,   `hsla(${hue},75%,30%,0)`);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Shimmer lines inside the curtain for texture
+    for (let si = 0; si < 3; si++) {
+      const sx = (bi*7+si*31) % fw;
+      const shimY = baseY + curtH*(0.2+si*0.25) + Math.sin(auroraT*2+si)*curtH*0.12;
+      ctx.strokeStyle = `hsla(${(hue+si*20)%360},100%,85%,${0.15+fv*0.25})`;
+      ctx.lineWidth = 0.7;
+      ctx.beginPath(); ctx.moveTo(sx,shimY); ctx.lineTo(sx+fw*0.15, shimY+curtH*0.1); ctx.stroke();
+    }
+  }
+
+  // Three-pass blur composite — same as clouds
+  const blurAmt = gw*14 + 9;
+  vx.save();
+  vx.filter = `blur(${blurAmt}px)`;
+  vx.globalAlpha = 0.78 + bass*0.22;
+  vx.drawImage(auroraOS,0,0,CW,CH);
+  vx.filter = `blur(${blurAmt*0.22}px)`;
+  vx.globalAlpha = 0.38 + hi*0.20;
+  vx.drawImage(auroraOS,0,0,CW,CH);
+  vx.filter = `blur(${Math.max(1,blurAmt*0.05)}px)`;
+  vx.globalAlpha = 0.12;
+  vx.drawImage(auroraOS,0,0,CW,CH);
+  vx.filter='none'; vx.globalAlpha=1;
+  vx.restore();
+}
+
+// ═══════════════════════════════════════════
+//  IDLE ANIMATION
+// ═══════════════════════════════════════════
+function drawIdle() {
+  const cx=CW/2,cy=CH/2,it=T*.2;
+  vx.shadowBlur=0;
+  for(let i=0;i<90;i++){
+    const ang=(i/90)*Math.PI*2,r=110+Math.sin(it+i*.27)*48+Math.cos(it*.6+i*.11)*22;
+    vx.fillStyle=hsl(i*4+it*16,85,58,.5);
+    vx.beginPath();vx.arc(cx+Math.cos(ang)*r,cy+Math.sin(ang)*r,2,0,Math.PI*2);vx.fill();
+  }
+}
+
+// ═══════════════════════════════════════════
+//  MAIN RENDER LOOP
+// ═══════════════════════════════════════════
+let T=0, lastTs=0, fpsSamples=[], fpsFrame=0;
+const fpsEl=document.getElementById('fps');
+
+function loop(ts) {
+  requestAnimationFrame(loop);
+  T += .012;
+  fpsFrame++;
+
+  // FPS meter — use frame counter modulo, not array length (array stays at 40; 40%12 is never 0)
+  if (lastTs) {
+    fpsSamples.push(ts - lastTs);
+    if (fpsSamples.length > 40) fpsSamples.shift();
+    if (fpsFrame % 20 === 0 && fpsSamples.length > 5) {
+      const avgDt = fpsSamples.reduce((a,b)=>a+b,0) / fpsSamples.length;
+      fpsEl.textContent = Math.round(1000/avgDt) + ' FPS';
+    }
+  }
+  lastTs = ts;
+
+  // Audio data
+  if (analyser && playing) {
+    analyser.getByteFrequencyData(fdata);
+    analyser.getByteTimeDomainData(tdata);
+    updateSmoothF(); beatTick(); photonTick();
+    const now = audioCtx.currentTime - startT;
+    const dur = activeBuf ? activeBuf.duration : 0;
+    document.getElementById('td').textContent = `${fmt(now)} / ${fmt(dur)}`;
+    // Sync seek bar (only if user isn't dragging it)
+    if (!seekDragging && dur > 0) {
+      const seekEl = document.getElementById('seek');
+      const pct = now / dur;
+      seekEl.value = pct * 1000;
+      seekEl.style.setProperty('--sp', (pct*100).toFixed(2)+'%');
+    }
+  }
+
+  // Quality factor
+  const Q = Math.max(0.2, 1 / Math.max(1, stackCount));
+
+  // Plasma layer — hidden when any trail is active (trail blurs it out anyway)
+  const pa = P.pl / 100;
+  if (P.tr > 0) {
+    plc.style.opacity = '0';
+  } else {
+    plc.style.opacity = Math.min(1, pa * 0.65).toFixed(3);
+    if (pa > 0.02) drawPlasma(Q);
+  }
+
+  // Trail clear
+  const tr = P.tr / 100;
+  if (tr > 0) { vx.fillStyle=`rgba(0,0,0,${1-tr})`; vx.fillRect(0,0,CW,CH); }
+  else vx.clearRect(0,0,CW,CH);
+
+  vx.save(); vx.shadowBlur=0;
+
+  if (!analyser || !playing) { drawIdle(); vx.restore(); return; }
+
+  let firstMode = true;
+  for (const m of RENDER_ORDER) {
+    if (!activeModes.has(m)) continue;
+    vx.globalCompositeOperation = (stackCount>1 && m!=='storm' && !firstMode) ? 'screen' : 'source-over';
+    firstMode = false;
+    switch(m) {
+      case 'bars':    drawBars(Q);    break;
+      case 'scope':   drawOscillo();  break;
+      case 'radial':  drawRadial(Q);  break;
+      case 'milk':    drawMilk(Q);    break;
+      case 'cosmos':  drawCosmos(Q);  break;
+      case 'tunnel':  drawTunnel(Q);  break;
+      case 'clouds':  drawClouds(Q);  break;
+      case 'storm':   drawStorm(Q);   break;
+      case 'globe':   drawGlobe(Q);   break;
+      case 'rainbow': drawRainbow();  break;
+      case 'helix':   drawHelix(Q);   break;
+      case 'aurora':  drawAurora(Q);  break;
+    }
+  }
+  vx.globalCompositeOperation = 'source-over';
+  // Mini oscilloscope — skip on rainbow (it clashes) and when stacked 3+
+  if (!activeModes.has('scope') && !activeModes.has('bars') && !activeModes.has('rainbow') && stackCount < 3) drawOscillo(true);
+  // Photon display lights (drawn last so they're on top of everything)
+  if (phDisplayOn) drawPhotonDisplay();
+  vx.restore();
+}
+requestAnimationFrame(loop);
+
+// ═══════════════════════════════════════════
+//  SEEK BAR
+// ═══════════════════════════════════════════
+let seekDragging = false;
+const seekEl = document.getElementById('seek');
+
+seekEl.addEventListener('mousedown', () => { seekDragging = true; });
+seekEl.addEventListener('touchstart', () => { seekDragging = true; }, {passive:true});
+
+seekEl.addEventListener('input', () => {
+  seekEl.style.setProperty('--sp', (+seekEl.value / 10).toFixed(2) + '%');
+});
+
+seekEl.addEventListener('change', () => {
+  seekDragging = false;
+  if (!activeBuf) return;
+  const dur = activeBuf.duration;
+  const target = (+seekEl.value / 1000) * dur;
+  pauseOff = target;
+  if (playing) playBuf(target);
+  else document.getElementById('td').textContent = `${fmt(target)} / ${fmt(dur)}`;
+});
+
+window.addEventListener('mouseup', () => { seekDragging = false; });
+window.addEventListener('touchend', () => { seekDragging = false; });
+
+// ═══════════════════════════════════════════
+//  FILE HANDLING
+// ═══════════════════════════════════════════
+async function handleFiles(files) {
+  const audioFiles = [...files].filter(f => f.type.startsWith('audio/'));
+  let firstId = null;
+  for (let i = 0; i < audioFiles.length; i++) {
+    const id = await uploadAndAdd(audioFiles[i], false);
+    if (i === 0) firstId = id;
+  }
+  if (firstId) playSong(firstId);
+}
+
+async function deleteTrack(id) {
+  const entry = library.find(s => s.id === id);
+  if (!entry || !confirm('Delete "' + entry.name + '" from the server?')) return;
+  await fetch('/api/music/delete', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({filename:entry.filename})}).catch(()=>{});
+  library = library.filter(s => s.id !== id);
+  playlists.forEach(pl => { pl.songIds = pl.songIds.filter(sid => sid !== id); });
+  if (currentLibId === id) { currentLibId = null; try { source && source.stop(); } catch(e){} source = null; }
+  savePlaylists(); renderLibrary(); renderPlaylists();
+}
+
+async function savePlaylists() {
+  // Store songIds as filenames for persistence
+  const data = { plidSeq, playlists: playlists.map(pl => ({ id: pl.id, name: pl.name, songIds: pl.songIds.map(sid => { const e=library.find(s=>s.id===sid); return e?e.filename:null; }).filter(Boolean) })) };
+  await fetch('/api/music/playlists', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).catch(()=>{});
+}
+
+// Auto-save playlists after any mutation (new, rename, add/remove song, delete)
+const _origRenderPl = renderPlaylists;
+function renderPlaylists() { _origRenderPl(); setTimeout(savePlaylists, 300); }
+
+document.getElementById('bb').addEventListener('click',()=>document.getElementById('fi').click());
+document.getElementById('fi').addEventListener('change',e=>{document.getElementById('dz').classList.add('gone');handleFiles(e.target.files);});
+document.getElementById('pb').addEventListener('click',togglePlay);
+document.getElementById('lib-add').addEventListener('click',()=>document.getElementById('fi2').click());
+document.getElementById('fi2').addEventListener('change',e=>{handleFiles(e.target.files);e.target.value='';});
+document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag-over');});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag-over');});
+document.addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag-over');handleFiles(e.dataTransfer.files);});
+
+// Load library from server on start
+(async function init() {
+  try {
+    const d = await fetch('/api/music/library').then(r => r.json());
+    (d.tracks || []).forEach(t => {
+      const id = ++lidSeq;
+      library.push({ id, name: t.name, filename: t.filename, url: t.url, duration: t.duration || 0 });
+    });
+    if (d.playlists && d.playlists.playlists) {
+      plidSeq = d.playlists.plidSeq || plidSeq;
+      d.playlists.playlists.forEach(pl => {
+        const remapped = (pl.songIds||[]).map(fn => { const e=library.find(s=>s.filename===fn); return e?e.id:null; }).filter(Boolean);
+        playlists.push({ id: ++plidSeq, name: pl.name, songIds: remapped });
+      });
+    }
+  } catch(e) { console.warn('Library load error:', e); }
+  renderLibrary(); renderPlaylists();
+})();
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

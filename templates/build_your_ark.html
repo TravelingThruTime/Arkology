@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<title>ARKOLOGY — Covenant of the Ark</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#04080f;color:#8aaccc;font-family:'Rajdhani',sans-serif;overflow:hidden;user-select:none}
+canvas{position:fixed;top:0;left:0;cursor:crosshair}
+
+#topBar{position:fixed;top:0;left:0;right:0;height:56px;background:linear-gradient(180deg,rgba(4,8,15,.98) 60%,transparent);display:flex;align-items:center;padding:0 12px;gap:18px;z-index:20;border-bottom:1px solid #0d2040}
+.logo{font-family:'Orbitron',monospace;font-size:22px;font-weight:900;color:#00cfff;letter-spacing:3px;text-shadow:0 0 12px rgba(0,207,255,.5);margin-right:6px}
+.stat{display:flex;flex-direction:column;align-items:center;min-width:80px}
+.stat-lbl{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:#2a4060}
+.sv{font-family:'Orbitron',monospace;font-size:15px;font-weight:700;color:#00cfff}
+.sv.neg{color:#ff4444}.sv.warn{color:#ffaa00}.sv.good{color:#00ff88}
+.sep{width:1px;height:30px;background:#0d2040}
+.spacer{flex:1}
+
+#buildPanel{position:fixed;left:0;top:56px;bottom:64px;width:148px;background:rgba(4,8,15,.95);border-right:1px solid #0d2040;padding:8px 6px;z-index:20;overflow-y:auto;overflow-x:hidden}
+.bsec{font-size:8px;letter-spacing:2px;text-transform:uppercase;color:#1a3050;padding:6px 3px 3px;border-bottom:1px solid #0d2040;margin:4px 0 3px}
+.bb{width:100%;padding:6px 7px;margin-bottom:2px;background:rgba(12,20,36,.8);border:1px solid #0d2040;border-radius:2px;color:#5070a0;font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:600;cursor:pointer;text-align:left;display:flex;align-items:center;gap:6px;transition:all .12s}
+.bb:hover{border-color:#00cfff;color:#00cfff;background:rgba(0,60,100,.25)}
+.bb.active{border-color:#00cfff;color:#00cfff;background:rgba(0,70,110,.35);box-shadow:0 0 6px rgba(0,207,255,.15)}
+.bb .bc{font-size:9px;color:#ffaa00;margin-left:auto;white-space:nowrap}
+.bi{width:9px;height:9px;border-radius:1px;flex-shrink:0}
+
+#econPanel{position:fixed;right:0;top:56px;bottom:64px;width:188px;background:rgba(4,8,15,.95);border-left:1px solid #0d2040;padding:10px;z-index:20;overflow-y:auto}
+.esec{margin-bottom:12px}
+.etitle{font-size:8px;letter-spacing:2px;text-transform:uppercase;color:#1a3050;margin-bottom:5px;padding-bottom:3px;border-bottom:1px solid #0d2040}
+.er{display:flex;justify-content:space-between;font-size:11px;padding:1px 0;color:#3a5070}
+.er .ev{font-family:'Orbitron',monospace;font-size:10px;color:#00ff88}
+.er .en{font-family:'Orbitron',monospace;font-size:10px;color:#ff6644}
+.bond-btn{width:100%;padding:6px;background:rgba(255,170,0,.08);border:1px solid #ffaa00;border-radius:2px;color:#ffaa00;font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:700;cursor:pointer;letter-spacing:1px;transition:all .12s;margin-top:5px}
+.bond-btn:hover{background:rgba(255,170,0,.18);box-shadow:0 0 8px rgba(255,170,0,.25)}
+.spdbtn{flex:1;padding:5px 0;background:rgba(0,40,80,.3);border:1px solid #0d2040;border-radius:2px;color:#3a5070;font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:700;cursor:pointer;transition:all .12s}
+.spdbtn:hover{color:#00cfff;border-color:#00cfff}
+.spdbtn.on{color:#00cfff;border-color:#00cfff}
+
+#layerCtrl{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(4,8,15,.97);border:1px solid #0d2040;border-radius:4px;padding:7px 18px;z-index:20}
+.lbtn{width:26px;height:26px;background:rgba(0,50,90,.4);border:1px solid #00cfff;border-radius:2px;color:#00cfff;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .12s}
+.lbtn:hover{background:rgba(0,80,130,.5);box-shadow:0 0 6px rgba(0,207,255,.3)}
+#ldisplay{font-family:'Orbitron',monospace;font-size:13px;color:#00cfff;text-align:center;min-width:90px}
+.llbl{font-size:8px;color:#2a4060;letter-spacing:2px;text-transform:uppercase;text-align:center}
+
+#goalBar{position:fixed;top:56px;left:148px;right:188px;height:3px;background:rgba(255,170,0,.08);z-index:20}
+#goalProg{height:100%;background:linear-gradient(90deg,#ffaa00,#00cfff);transition:width .5s}
+#oilClock{position:fixed;top:60px;right:196px;font-size:9px;letter-spacing:1px;color:#2a4060;z-index:20;padding:2px 6px}
+
+#notif{position:fixed;top:66px;left:50%;transform:translateX(-50%);background:rgba(8,16,30,.97);border:1px solid #00cfff;border-radius:3px;padding:6px 18px;font-size:12px;color:#00cfff;z-index:50;opacity:0;transition:opacity .25s;pointer-events:none;letter-spacing:.5px}
+
+#tooltip{position:fixed;background:rgba(4,8,20,.95);border:1px solid #0d2040;border-radius:2px;padding:5px 10px;font-size:11px;color:#6090b0;z-index:30;pointer-events:none;display:none;max-width:160px}
+#tooltip strong{color:#00cfff;font-size:12px;display:block;margin-bottom:2px}
+
+#introModal,#endModal{position:fixed;inset:0;background:rgba(4,8,15,.98);z-index:100;display:flex;align-items:center;justify-content:center;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#endModal{display:none}
+.mc{text-align:center;max-width:560px;padding:36px;border:1px solid #0d2840;background:rgba(6,12,28,.95);border-radius:6px;box-shadow:0 0 50px rgba(0,80,160,.25);margin:20px auto}
+.mtitle{font-family:'Orbitron',monospace;font-size:40px;font-weight:900;letter-spacing:5px;text-shadow:0 0 20px rgba(0,207,255,.5);margin-bottom:4px}
+.msub{font-size:12px;color:#2a4060;letter-spacing:3px;text-transform:uppercase;margin-bottom:20px}
+.mgoal{font-family:'Orbitron',monospace;font-size:20px;color:#ffaa00;margin-bottom:14px;letter-spacing:1px}
+.mbody{font-size:14px;color:#5070a0;line-height:1.75;margin-bottom:24px}
+.mbody strong{color:#8aaccc}
+.mstart{padding:13px 44px;background:rgba(0,60,100,.4);border:2px solid #00cfff;border-radius:3px;color:#00cfff;font-family:'Orbitron',monospace;font-size:14px;font-weight:700;cursor:pointer;letter-spacing:3px;transition:all .2s}
+.mstart:hover{background:rgba(0,100,160,.5);box-shadow:0 0 18px rgba(0,207,255,.35)}
+
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:#0a1020}::-webkit-scrollbar-thumb{background:#1a3050}
+</style>
+</head>
+<body>
+<canvas id="gc"></canvas>
+
+<!-- INTRO -->
+<div id="introModal">
+<div class="mc">
+  <div class="mtitle" style="color:#00cfff">ARKOLOGY</div>
+  <div class="msub">Covenant of the Ark — City Builder v6</div>
+  <div class="mgoal">⚠ MISSION: 144,000 RESIDENTS BY 2040 ⚠</div>
+  <div class="mbody">
+    Global oil reserves collapse on <strong>January 1st, 2040</strong>.<br>
+    You must build a self-sufficient hexagonal arcology housing<br>
+    <strong>144,000 citizens</strong> before civilization fragments.<br><br>
+    Build <strong>housing</strong> connected to <strong>roads</strong> to generate residents.<br>
+    Add <strong>roundabouts</strong> as vertical elevator cores between floors.<br>
+    Issue <strong>bonds</strong> for capital. Manage taxes per the Ark Covenant.<br>
+    <strong>Housing, commercial &amp; industrial</strong> require road adjacency.
+  </div>
+  <button class="mstart" onclick="startGame()">INITIATE CONSTRUCTION</button>
+</div>
+</div>
+
+<!-- END MODAL -->
+<div id="endModal"><div class="mc" id="endContent"></div></div>
+
+<!-- TOP HUD -->
+<div id="topBar">
+  <div class="logo">ARK</div>
+  <div class="stat"><span class="stat-lbl">Population</span><span class="sv" id="sPop">0</span></div>
+  <div class="sep"></div>
+  <div class="stat"><span class="stat-lbl">Treasury</span><span class="sv" id="sMoney">$10.0M</span></div>
+  <div class="sep"></div>
+  <div class="stat"><span class="stat-lbl">Monthly Net</span><span class="sv" id="sNet">$0</span></div>
+  <div class="sep"></div>
+  <div class="stat"><span class="stat-lbl">Date</span><span class="sv" id="sDate">Jan 2026</span></div>
+  <div class="sep"></div>
+  <div class="stat"><span class="stat-lbl">Bonds</span><span class="sv" id="sBonds">0</span></div>
+  <div class="spacer"></div>
+  <div class="stat" style="min-width:100px"><span class="stat-lbl">Goal Progress</span><span class="sv" id="sGoal">0%</span></div>
+</div>
+<div id="goalBar"><div id="goalProg" style="width:0%"></div></div>
+<div id="oilClock" id="oilClock">OIL HORIZON: 2040</div>
+
+<!-- BUILD PANEL -->
+<div id="buildPanel">
+  <div class="bsec">Infrastructure</div>
+  <button class="bb" onclick="selB('road')" id="btn-road"><span class="bi" style="background:#3a4560"></span>Road<span class="bc">$100K</span></button>
+  <button class="bb" onclick="selB('roundabout')" id="btn-roundabout"><span class="bi" style="background:#504880"></span>Roundabout<span class="bc">$150K</span></button>
+  <button class="bb" onclick="selB('parking')" id="btn-parking"><span class="bi" style="background:#505560"></span>Parking Lot<span class="bc">$120K</span></button>
+  <button class="bb" onclick="selB('sewer')" id="btn-sewer"><span class="bi" style="background:#6a3010"></span>Sewer<span class="bc">$80K</span></button>
+  <div class="bsec">Energy</div>
+  <button class="bb" onclick="selB('solar')" id="btn-solar"><span class="bi" style="background:#a07800"></span>Solar Array<span class="bc">$150K</span></button>
+  <div class="bsec">Buildings</div>
+  <button class="bb" onclick="selB('housing')" id="btn-housing"><span class="bi" style="background:#1040a0"></span>Housing<span class="bc">$200K</span></button>
+  <button class="bb" onclick="selB('commercial')" id="btn-commercial"><span class="bi" style="background:#208040"></span>Commercial<span class="bc">$250K</span></button>
+  <button class="bb" onclick="selB('industrial')" id="btn-industrial"><span class="bi" style="background:#804020"></span>Industrial<span class="bc">$300K</span></button>
+  <button class="bb" onclick="selB('park')" id="btn-park"><span class="bi" style="background:#10a050"></span>Park<span class="bc">$150K</span></button>
+  <div class="bsec">Hybrids</div>
+  <button class="bb" onclick="selB('roadhousing')" id="btn-roadhousing"><span class="bi" style="background:#2860b8"></span>Road+Housing<span class="bc">$280K</span></button>
+  <button class="bb" onclick="selB('roadcomm')" id="btn-roadcomm"><span class="bi" style="background:#18a060"></span>Road+Comm<span class="bc">$320K</span></button>
+  <div class="bsec">Edit</div>
+  <button class="bb" onclick="selB('addfloor')" id="btn-addfloor"><span class="bi" style="background:#9060d0"></span>Add Floor<span class="bc">+varies</span></button>
+  <button class="bb" onclick="selB('demolish')" id="btn-demolish"><span class="bi" style="background:#c02020"></span>Demolish<span class="bc">+50% back</span></button>
+  <button class="bb" onclick="selB(null)" id="btn-info"><span class="bi" style="background:#2a4060"></span>Info / Pan</button>
+  <div class="bsec">Speed</div>
+  <div style="display:flex;gap:3px">
+    <button class="spdbtn" onclick="setSpd(1)" id="s1">1x</button>
+    <button class="spdbtn" onclick="setSpd(3)" id="s3">3x</button>
+    <button class="spdbtn" onclick="setSpd(10)" id="s10">10x</button>
+    <button class="spdbtn" onclick="togglePause()" id="sP">⏸</button>
+  </div>
+</div>
+
+<!-- ECON PANEL -->
+<div id="econPanel">
+  <div class="esec">
+    <div class="etitle">Monthly Revenue</div>
+    <div class="er"><span>Property Tax</span><span class="ev" id="rProp">$0</span></div>
+    <div class="er"><span>Commercial</span><span class="ev" id="rComm">$0</span></div>
+    <div class="er"><span>Industrial</span><span class="ev" id="rInd">$0</span></div>
+    <div class="er"><span>Solar/Elec</span><span class="ev" id="rSol">$0</span></div>
+    <div class="er"><span>Sin Tax</span><span class="ev" id="rSin">$0</span></div>
+    <div class="er"><span>Wealth Tax</span><span class="ev" id="rWlt">$0</span></div>
+    <div class="er"><span>Sunshine Tax</span><span class="ev" id="rSun">$0</span></div>
+    <div class="er" style="border-top:1px solid #0d2040;margin-top:3px;padding-top:3px"><strong>Total</strong><span class="ev" id="rTot">$0</span></div>
+  </div>
+  <div class="esec">
+    <div class="etitle">Monthly Expenses</div>
+    <div class="er"><span>UBI Payments</span><span class="en" id="eUBI">$0</span></div>
+    <div class="er"><span>Administration</span><span class="en" id="eAdm">$0</span></div>
+    <div class="er"><span>Bond Interest</span><span class="en" id="eBnd">$0</span></div>
+    <div class="er"><span>Infrastructure</span><span class="en" id="eInf">$0</span></div>
+    <div class="er" style="border-top:1px solid #0d2040;margin-top:3px;padding-top:3px"><strong>Total</strong><span class="en" id="eTot">$0</span></div>
+  </div>
+  <div class="esec">
+    <div class="etitle">Bonds ($1M @ 6%/yr)</div>
+    <div class="er"><span>Outstanding</span><span class="ev" id="bCnt">0</span></div>
+    <div class="er"><span>Debt/month</span><span class="en" id="bInt">$0</span></div>
+    <button class="bond-btn" onclick="issueBond()">ISSUE $1M BOND</button>
+  </div>
+  <div class="esec">
+    <div class="etitle">City Stats</div>
+    <div class="er"><span>Housing Hexes</span><span class="ev" id="csH">0</span></div>
+    <div class="er"><span>Housing Floors</span><span class="ev" id="csF">0</span></div>
+    <div class="er"><span>Road Hexes</span><span class="ev" id="csR">0</span></div>
+    <div class="er"><span>Roundabouts</span><span class="ev" id="csRa">0</span></div>
+  </div>
+</div>
+
+<!-- LAYER CONTROL -->
+<div id="layerCtrl">
+  <button class="lbtn" onclick="chgLayer(-1)">▼</button>
+  <div>
+    <div class="llbl">Viewing Floor</div>
+    <div id="ldisplay">Ground (1)</div>
+  </div>
+  <button class="lbtn" onclick="chgLayer(1)">▲</button>
+</div>
+
+<div id="notif"></div>
+<div id="tooltip"></div>
+
+<script>
+// ===== CONSTANTS =====
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const GOAL = 144000;
+const END_YEAR = 2040;
+const GRID_C = 26, GRID_R = 20;
+const HS = 34; // hex size px
+const HW = Math.sqrt(3)*HS;
+const RS = HS*1.5; // row spacing
+
+const BD = { // building definitions
+  empty:       {n:'Empty',           fc:'#080c1a',bc:'#10182c',ml:0, cost:0,    fc2:0,    inc:0},
+  road:        {n:'Road',            fc:'#141c2e',bc:'#3a4a6a',ml:20,cost:100000,fc2:50000, inc:0},
+  roundabout:  {n:'Roundabout',      fc:'#1a1630',bc:'#5560a0',ml:20,cost:150000,fc2:60000, inc:0},
+  sewer:       {n:'Sewer',           fc:'#1e0c04',bc:'#6a3010',ml:1, cost:80000, fc2:0,     inc:0},
+  solar:       {n:'Solar Array',     fc:'#141000',bc:'#b09000',ml:1, cost:150000,fc2:0,     inc:300},
+  housing:     {n:'Housing',         fc:'#04102a',bc:'#1050c0',ml:20,cost:200000,fc2:50000, inc:0, beds:18, rpp:2},
+  commercial:  {n:'Commercial',      fc:'#041408',bc:'#209060',ml:20,cost:250000,fc2:80000, inc:3000},
+  industrial:  {n:'Industrial',      fc:'#180800',bc:'#905030',ml:20,cost:300000,fc2:100000,inc:2000},
+  park:        {n:'Park',            fc:'#041008',bc:'#10b060',ml:20,cost:150000,fc2:40000, inc:0},
+  roadhousing: {n:'Road+Housing',    fc:'#0b1830',bc:'#2860b8',ml:20,cost:280000,fc2:55000, inc:0, beds:12, rpp:2},
+  roadcomm:    {n:'Road+Commercial', fc:'#081a10',bc:'#18a060',ml:20,cost:320000,fc2:85000, inc:2000},
+  parking:     {n:'Parking Lot',     fc:'#141820',bc:'#606880',ml:3, cost:120000,fc2:30000, inc:500},
+};
+// Road-like types (count as road for adjacency)
+const ROAD_TYPES=new Set(['road','roundabout','roadhousing','roadcomm','parking']);
+
+// ===== STATE =====
+const G = {
+  money:10e6, bonds:0, layer:1, selB:null,
+  yr:2026, mo:0, // month 0-11
+  started:false, paused:false, spd:1, tickA:0,
+  pop:0, gameOver:false,
+  cells:[], agents:[],
+  cam:{x:0,y:0,z:0.78},
+  drag:false, dragS:{x:0,y:0}, camS:{x:0,y:0},
+  hov:null, lastT:0,
+  notifT:null,
+};
+
+function initCells(){
+  for(let c=0;c<GRID_C;c++){G.cells[c]=[];for(let r=0;r<GRID_R;r++)G.cells[c][r]={t:'empty',ly:0};}
+}
+
+// ===== HEX MATH =====
+function hcen(c,r){return{x:c*HW+(r%2?HW/2:0),y:r*RS};}
+
+function w2s(wx,wy){
+  const cv=document.getElementById('gc');
+  return{x:(wx-G.cam.x)*G.cam.z+cv.width/2,y:(wy-G.cam.y)*G.cam.z+cv.height/2};
+}
+function s2w(sx,sy){
+  const cv=document.getElementById('gc');
+  return{x:(sx-cv.width/2)/G.cam.z+G.cam.x,y:(sy-cv.height/2)/G.cam.z+G.cam.y};
+}
+function s2h(sx,sy){
+  const w=s2w(sx,sy);
+  const er=Math.round(w.y/RS);
+  const ec=Math.round((w.x-(er%2?HW/2:0))/HW);
+  let best=null,bd2=HS*HS*1.1;
+  for(let dr=-2;dr<=2;dr++)for(let dc=-3;dc<=3;dc++){
+    const r=er+dr,c=ec+dc;
+    if(r<0||r>=GRID_R||c<0||c>=GRID_C)continue;
+    const p=hcen(c,r);
+    const d=(w.x-p.x)**2+(w.y-p.y)**2;
+    if(d<bd2){bd2=d;best={col:c,row:r};}
+  }
+  return best;
+}
+
+function nbrs(c,r){
+  const off=r%2===0?[[-1,-1],[0,-1],[-1,0],[1,0],[-1,1],[0,1]]:[[0,-1],[1,-1],[-1,0],[1,0],[0,1],[1,1]];
+  return off.map(([dc,dr])=>({col:c+dc,row:r+dr})).filter(n=>n.col>=0&&n.col<GRID_C&&n.row>=0&&n.row<GRID_R);
+}
+
+function hasRoad(c,r){
+  return nbrs(c,r).some(n=>ROAD_TYPES.has(G.cells[n.col][n.row].t));
+}
+function hasSewer(c,r){
+  for(let dc=-2;dc<=2;dc++)for(let dr=-2;dr<=2;dr++){
+    const cc=c+dc,cr=r+dr;
+    if(cc>=0&&cc<GRID_C&&cr>=0&&cr<GRID_R&&G.cells[cc][cr].t==='sewer')return true;
+  }
+  return false;
+}
+
+// ===== BUILDING =====
+function build(c,r,t){
+  const cell=G.cells[c][r];
+  if(t==='demolish'){
+    if(cell.t==='empty')return;
+    const d=BD[cell.t];
+    const ref=(d.cost+d.fc2*Math.max(0,cell.ly-1))*.5;
+    G.money+=ref;
+    G.cells[c][r]={t:'empty',ly:0};
+    notify(`Demolished. Refund: ${fmt(ref)}`);
+    spawnAgents();return;
+  }
+  if(t==='addfloor'){
+    if(['empty','road','sewer','solar','parking'].includes(cell.t)){notify('Cannot add floors here.');return;}
+    const d=BD[cell.t];
+    if(cell.ly>=d.ml){notify(`Max floors: ${d.ml}`);return;}
+    if(G.money<d.fc2){notify('Insufficient funds!');return;}
+    G.money-=d.fc2;cell.ly++;return;
+  }
+  if(t===null)return;
+  // Roundabout can override an existing road tile
+  if(t==='roundabout'&&cell.t==='road'){
+    const d=BD[t];
+    if(G.money<d.cost){notify('Insufficient funds!');return;}
+    G.money-=d.cost;
+    G.cells[c][r]={t:'roundabout',ly:cell.ly||1};
+    spawnAgents();return;
+  }
+  if(cell.t!=='empty'){notify('Hex occupied. Demolish first.');return;}
+  const d=BD[t];
+  if(G.money<d.cost){notify('Insufficient funds!');return;}
+  if(['housing','commercial','industrial'].includes(t)&&!hasRoad(c,r)){
+    notify('⚠ No road connection — residents inactive until road built.');
+  }
+  G.money-=d.cost;
+  G.cells[c][r]={t,ly:1};
+  if(ROAD_TYPES.has(t))spawnAgents();
+}
+
+// ===== ECONOMICS =====
+function calcEcon(){
+  let rProp=0,rComm=0,rInd=0,rSol=0,rSin=0,rWlt=0,rSun=0;
+  let eUBI=0,eAdm=5000,eBnd=0,eInf=0;
+  let pop=0,hHex=0,hFl=0,rHex=0,raHex=0,total=0;
+
+  for(let c=0;c<GRID_C;c++)for(let r=0;r<GRID_R;r++){
+    const cell=G.cells[c][r];
+    if(cell.t==='empty')continue;
+    total++;
+    const conn=hasRoad(c,r);
+    switch(cell.t){
+      case'housing':
+        hHex++;hFl+=cell.ly;
+        if(conn){
+          const res=cell.ly*BD.housing.beds*BD.housing.rpp;
+          pop+=Math.floor(res);
+          rProp+=cell.ly*120;
+        }
+        break;
+      case'roadhousing':
+        hHex++;hFl+=cell.ly; {
+          const res=cell.ly*BD.roadhousing.beds*BD.roadhousing.rpp;
+          pop+=Math.floor(res);
+          rProp+=cell.ly*90;
+        }
+        break;
+      case'commercial':
+        if(conn){rComm+=cell.ly*BD.commercial.inc;rProp+=cell.ly*40;}
+        break;
+      case'roadcomm':
+        rComm+=cell.ly*BD.roadcomm.inc;rProp+=cell.ly*35;
+        break;
+      case'parking':
+        rComm+=cell.ly*BD.parking.inc;
+        break;
+      case'solar':rSol+=BD.solar.inc;break;
+      case'road':rHex++;break;
+      case'roundabout':raHex++;rHex++;break;
+      case'industrial':
+        if(conn){rInd+=cell.ly*BD.industrial.inc;rProp+=cell.ly*25;}
+        break;
+    }
+  }
+
+  // Sin tax: $12/resident/month (bars, cannabis, etc.)
+  rSin=pop*12;
+  // Wealth tax per Covenant: 1% over $1M, 2% over $10M
+  if(G.money>10000000)rWlt=(G.money-10000000)*0.02/12+(9000000)*0.01/12;
+  else if(G.money>1000000)rWlt=(G.money-1000000)*0.01/12;
+  // Sunshine tax: $600/hex side exposed, avg ~$150/floor on tall buildings
+  rSun=hFl*80+(total-rHex)*20;
+
+  const rev=(rProp+rComm+rInd+rSol+rSin+rWlt+rSun)*4;
+
+  // UBI: $240/month avg per resident (halved from $480)
+  eUBI=pop*240;
+  // Bond interest: 6% annual = 0.5% monthly
+  eBnd=G.bonds*1000000*0.06/12;
+  // Infra maintenance: population x 10
+  eInf=pop*10;
+
+  const exp=eUBI+eAdm+eBnd+eInf;
+  return{rev,exp,net:rev-exp,rProp,rComm,rInd,rSol,rSin,rWlt,rSun,eUBI,eAdm,eBnd,eInf,pop,hHex,hFl,rHex,raHex};
+}
+
+function tick(){
+  const e=calcEcon();
+  G.money+=e.net;
+  G.pop=e.pop;
+  G.mo++;if(G.mo>=12){G.mo=0;G.yr++;}
+  if(G.pop>=GOAL){endGame(true);return;}
+  if(G.yr>=END_YEAR){endGame(false);return;}
+  if(G.money<-80000000){endGame(false,'bankrupt');return;}
+  updateHUD(e);
+}
+
+// ===== AGENTS =====
+function getRoads(){
+  const rs=[];
+  for(let c=0;c<GRID_C;c++)for(let r=0;r<GRID_R;r++)
+    if(G.cells[c][r].t==='road'||G.cells[c][r].t==='roundabout')rs.push({c,r});
+  return rs;
+}
+function spawnAgents(){
+  G.agents=[];
+  const rs=getRoads();if(rs.length<2)return;
+  const n=Math.min(50,rs.length*2);
+  for(let i=0;i<n;i++){
+    const si=Math.random()*rs.length|0,ei=Math.random()*rs.length|0;
+    if(si===ei)continue;
+    const s=hcen(rs[si].c,rs[si].r),e=hcen(rs[ei].c,rs[ei].r);
+    const goods=Math.random()<.25;
+    G.agents.push({x:s.x,y:s.y,tx:e.x,ty:e.y,
+      spd:(15+Math.random()*25),
+      col:goods?'#ffcc44':`hsl(${190+Math.random()*30},75%,60%)`,
+      sz:goods?2.2:1.6,alpha:.6+Math.random()*.4});
+  }
+}
+
+// ===== RENDER =====
+const cv=document.getElementById('gc');
+const ctx=cv.getContext('2d');
+let animTime=0;
+
+function drawHexPath(cx,cy,sz){
+  ctx.beginPath();
+  for(let i=0;i<6;i++){
+    const a=Math.PI/3*i-Math.PI/6;
+    const px=cx+sz*Math.cos(a),py=cy+sz*Math.sin(a);
+    i===0?ctx.moveTo(px,py):ctx.lineTo(px,py);
+  }
+  ctx.closePath();
+}
+
+function render(ts){
+  if(!G.started||G.gameOver){requestAnimationFrame(render);return;}
+  const dt=Math.min((ts-G.lastT)/1000,.05);
+  G.lastT=ts;animTime+=dt;
+  if(!G.paused){
+    G.tickA+=dt*G.spd*0.1;
+    while(G.tickA>=1){tick();G.tickA-=1;if(G.gameOver)return;}
+  }
+
+  // Update agents
+  const rs=getRoads();
+  for(let i=G.agents.length-1;i>=0;i--){
+    const a=G.agents[i];
+    const dx=a.tx-a.x,dy=a.ty-a.y,d=Math.hypot(dx,dy);
+    if(d<2){G.agents.splice(i,1);continue;}
+    a.x+=dx/d*a.spd*dt;a.y+=dy/d*a.spd*dt;
+  }
+  // Spawn new agents
+  if(rs.length>=2&&G.agents.length<Math.min(60,rs.length*2+G.pop/500)){
+    const si=Math.random()*rs.length|0,ei=Math.random()*rs.length|0;
+    if(si!==ei){
+      const s=hcen(rs[si].c,rs[si].r),e=hcen(rs[ei].c,rs[ei].r);
+      const gd=Math.random()<.25;
+      G.agents.push({x:s.x,y:s.y,tx:e.x,ty:e.y,spd:(15+Math.random()*25),
+        col:gd?'#ffcc44':`hsl(${190+Math.random()*30},75%,60%)`,
+        sz:gd?2.2:1.6,alpha:.6+Math.random()*.4});
+    }
+  }
+
+  // DRAW
+  cv.width=window.innerWidth;cv.height=window.innerHeight;
+  ctx.fillStyle='#04080f';ctx.fillRect(0,0,cv.width,cv.height);
+
+  // Background grid dots
+  ctx.fillStyle='#0a1428';
+  for(let x=0;x<cv.width;x+=28)for(let y=0;y<cv.height;y+=28){
+    ctx.beginPath();ctx.arc(x,y,.7,0,Math.PI*2);ctx.fill();
+  }
+
+  ctx.save();
+  ctx.translate(cv.width/2,cv.height/2);
+  ctx.scale(G.cam.z,G.cam.z);
+  ctx.translate(-G.cam.x,-G.cam.y);
+
+  // Draw hex cells
+  for(let r=0;r<GRID_R;r++)for(let c=0;c<GRID_C;c++){
+    const cell=G.cells[c][r];
+    const def=BD[cell.t];
+    const cen=hcen(c,r);
+    const hov=G.hov&&G.hov.col===c&&G.hov.row===r;
+    const sz=HS*.96;
+    const activeHere=cell.t!=='empty'&&cell.ly>=G.layer;
+    const hasBuilding=cell.t!=='empty'&&cell.ly>0;
+    const conn=hasRoad(c,r);
+
+    // Shadow/glow for active buildings
+    if(activeHere){
+      ctx.shadowColor=def.bc;
+      ctx.shadowBlur=2+Math.min(cell.ly*.4,6);
+    }else ctx.shadowBlur=0;
+
+    // Fill color logic
+    let fc=def.fc;
+    if(hasBuilding&&!activeHere)fc='#090f1e'; // below-floor: show as dark roof
+    if(hov&&G.selB)fc='#0d1e3a';
+
+    drawHexPath(cen.x,cen.y,sz);
+    ctx.fillStyle=fc;ctx.fill();
+    ctx.shadowBlur=0;
+
+    ctx.strokeStyle=hov?'#00cfff':(hasBuilding?def.bc:'#0e1828');
+    ctx.lineWidth=hov?1.5:(hasBuilding?0.7:.4);
+    ctx.stroke();
+
+    // No-road warning overlay
+    if(['housing','commercial','industrial'].includes(cell.t)&&!conn&&cell.ly>0){
+      drawHexPath(cen.x,cen.y,sz);
+      ctx.fillStyle='rgba(255,40,20,.2)';ctx.fill();
+    }
+
+    // Height bar (right side of hex)
+    if(hasBuilding){
+      const bh=Math.min(cell.ly,20);
+      const bx=cen.x+sz*.52,by=cen.y+sz*.3;
+      ctx.fillStyle=def.bc;
+      ctx.globalAlpha=.7;
+      ctx.fillRect(bx-1.5,by-bh,3,bh);
+      ctx.globalAlpha=1;
+    }
+
+    // Layer count text
+    if(hasBuilding&&cell.ly>1){
+      ctx.fillStyle=activeHere?def.bc:'#1a2a40';
+      ctx.font=`bold ${7}px Orbitron,monospace`;
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(cell.ly,cen.x,cen.y);
+    }
+
+    // Current-layer highlight ring
+    if(activeHere&&G.layer>1){
+      ctx.setLineDash([2.5,2.5]);
+      ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=.8;
+      drawHexPath(cen.x,cen.y,sz-1.5);ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Road markings
+    if((cell.t==='road'||cell.t==='roadhousing'||cell.t==='roadcomm'||cell.t==='parking')&&activeHere){
+      // Road connection lines to adjacent road-type tiles
+      for(const n of nbrs(c,r)){
+        const nc=G.cells[n.col][n.row];
+        if(ROAD_TYPES.has(nc.t)){
+          const nc2=hcen(n.col,n.row);
+          ctx.strokeStyle='#2a3850';ctx.lineWidth=.4;
+          ctx.beginPath();ctx.moveTo(cen.x,cen.y);
+          ctx.lineTo((cen.x+nc2.x)*.5,(cen.y+nc2.y)*.5);ctx.stroke();
+        }
+      }
+      if(cell.t==='road'){
+        ctx.strokeStyle='#3a4a6a';ctx.lineWidth=.5;
+        ctx.beginPath();ctx.arc(cen.x,cen.y,sz*.28,0,Math.PI*2);ctx.stroke();
+      }
+    }
+
+    // Parking lot grid
+    if(cell.t==='parking'&&activeHere){
+      ctx.strokeStyle='#606880';ctx.lineWidth=.4;
+      for(let pi=-2;pi<=2;pi++){
+        ctx.beginPath();ctx.moveTo(cen.x+pi*sz*.16,cen.y-sz*.32);
+        ctx.lineTo(cen.x+pi*sz*.16,cen.y+sz*.32);ctx.stroke();
+      }
+      ctx.strokeStyle='#505568';ctx.lineWidth=.3;
+      ctx.beginPath();ctx.moveTo(cen.x-sz*.36,cen.y);ctx.lineTo(cen.x+sz*.36,cen.y);ctx.stroke();
+      // P symbol
+      ctx.fillStyle='#8090a0';ctx.font=`bold ${8}px Orbitron,monospace`;
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText('P',cen.x,cen.y);
+    }
+
+    // Road+Housing hybrid: road lines + windows on upper half
+    if(cell.t==='roadhousing'&&activeHere){
+      // Lower half: road stripe
+      ctx.strokeStyle='#3a5090';ctx.lineWidth=.5;
+      ctx.beginPath();ctx.moveTo(cen.x-sz*.3,cen.y+sz*.15);ctx.lineTo(cen.x+sz*.3,cen.y+sz*.15);ctx.stroke();
+      // Upper half: windows
+      const wrows=Math.min(cell.ly,2),wcols=3;
+      for(let wr=0;wr<wrows;wr++)for(let wc=0;wc<wcols;wc++){
+        const wx=cen.x+(wc-1)*sz*.2,wy=cen.y-sz*.12-(wr*sz*.18);
+        ctx.fillStyle='rgba(100,160,255,.65)';
+        ctx.fillRect(wx-2,wy-2,4,3);
+      }
+    }
+
+    // Road+Commercial hybrid: road lines + storefront
+    if(cell.t==='roadcomm'&&activeHere){
+      ctx.strokeStyle='#208060';ctx.lineWidth=.5;
+      ctx.beginPath();ctx.moveTo(cen.x-sz*.3,cen.y+sz*.15);ctx.lineTo(cen.x+sz*.3,cen.y+sz*.15);ctx.stroke();
+      // Store display windows
+      for(let si=0;si<3;si++){
+        const sx=cen.x+(si-1)*sz*.22,sy=cen.y-sz*.1;
+        ctx.strokeStyle='rgba(50,200,120,.55)';ctx.lineWidth=.5;
+        ctx.strokeRect(sx-4,sy-4,8,7);
+      }
+      // Commercial level indicator
+      if(cell.ly>1){
+        ctx.fillStyle='#18a060';ctx.font=`bold ${6}px Orbitron,monospace`;
+        ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText(cell.ly,cen.x,cen.y-sz*.28);
+      }
+    }
+
+    // Roundabout markings + elevator
+    if(cell.t==='roundabout'&&activeHere){
+      ctx.strokeStyle='#6060b0';ctx.lineWidth=.9;
+      ctx.beginPath();ctx.arc(cen.x,cen.y,sz*.42,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle='#6060b0';
+      ctx.beginPath();ctx.arc(cen.x,cen.y,sz*.12,0,Math.PI*2);ctx.fill();
+      // Elevator shafts (6 spokes)
+      for(let i=0;i<6;i++){
+        const a=Math.PI/3*i;
+        ctx.strokeStyle='rgba(100,100,180,.4)';ctx.lineWidth=.4;
+        ctx.beginPath();ctx.moveTo(cen.x,cen.y);
+        ctx.lineTo(cen.x+sz*.35*Math.cos(a),cen.y+sz*.35*Math.sin(a));ctx.stroke();
+      }
+      // Animated elevator dots (vertical movement)
+      if(cell.ly>1){
+        for(let el=0;el<3;el++){
+          const phase=((animTime*0.8+el/3)%1);
+          const ey=cen.y+sz*.25-sz*.5*phase;
+          const ea=Math.sin(phase*Math.PI);
+          ctx.fillStyle=`rgba(150,160,255,${ea*.6})`;
+          ctx.beginPath();ctx.arc(cen.x+(el-1)*sz*.1,ey,1.5,0,Math.PI*2);ctx.fill();
+        }
+      }
+    }
+
+    // Solar panel grid
+    if(cell.t==='solar'&&activeHere){
+      ctx.strokeStyle='#908000';ctx.lineWidth=.4;
+      for(let si=-2;si<=2;si++){
+        ctx.beginPath();ctx.moveTo(cen.x+si*sz*.18,cen.y-sz*.35);
+        ctx.lineTo(cen.x+si*sz*.18,cen.y+sz*.35);ctx.stroke();
+      }
+      ctx.beginPath();ctx.moveTo(cen.x-sz*.36,cen.y);ctx.lineTo(cen.x+sz*.36,cen.y);ctx.stroke();
+    }
+
+    // Park trees
+    if(cell.t==='park'&&activeHere){
+      for(let ti=0;ti<4;ti++){
+        const ta=ti/4*Math.PI*2+Math.PI/8;
+        const tx=cen.x+sz*.22*Math.cos(ta),ty=cen.y+sz*.22*Math.sin(ta);
+        ctx.fillStyle='#20c070';ctx.beginPath();ctx.arc(tx,ty,3.5,0,Math.PI*2);ctx.fill();
+      }
+    }
+
+    // Sewer symbol
+    if(cell.t==='sewer'&&activeHere){
+      ctx.strokeStyle='#804030';ctx.lineWidth=.6;
+      ctx.beginPath();ctx.arc(cen.x,cen.y,sz*.25,0,Math.PI*2);ctx.stroke();
+      ctx.strokeStyle='#603020';ctx.lineWidth=.4;
+      ctx.beginPath();ctx.moveTo(cen.x-sz*.2,cen.y);ctx.lineTo(cen.x+sz*.2,cen.y);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(cen.x,cen.y-sz*.2);ctx.lineTo(cen.x,cen.y+sz*.2);ctx.stroke();
+    }
+
+    // Housing floors visual (windows)
+    if(cell.t==='housing'&&activeHere&&cell.ly>=1){
+      const wrows=Math.min(cell.ly,3),wcols=3;
+      for(let wr=0;wr<wrows;wr++)for(let wc=0;wc<wcols;wc++){
+        const wx=cen.x+(wc-1)*sz*.22,wy=cen.y+(wr-.5)*sz*.22-(wrows-1)*sz*.11;
+        const lit=Math.random()<.7||cell.ly>5;
+        ctx.fillStyle=lit?`rgba(180,220,255,.7)`:'rgba(60,80,120,.4)';
+        ctx.fillRect(wx-2,wy-2,4,3);
+      }
+    }
+  }
+
+  // Draw agents
+  for(const a of G.agents){
+    ctx.globalAlpha=a.alpha;
+    ctx.fillStyle=a.col;
+    ctx.shadowColor=a.col;ctx.shadowBlur=5;
+    ctx.beginPath();ctx.arc(a.x,a.y,a.sz,0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.globalAlpha=1;
+  }
+
+  ctx.restore();
+
+  // Hover tooltip (canvas overlay)
+  if(G.hov){
+    const cell=G.cells[G.hov.col][G.hov.row];
+    const cen=hcen(G.hov.col,G.hov.row);
+    const sp=w2s(cen.x,cen.y);
+    const def=BD[cell.t];
+    if(cell.t!=='empty'){
+      const conn=hasRoad(G.hov.col,G.hov.row);
+      let info=`${def.n} | ${cell.ly} floor${cell.ly!==1?'s':''}`;
+      if(['housing','commercial','industrial','roadhousing','roadcomm'].includes(cell.t))
+        info+=conn?' | ✓ Road':' | ✗ No Road';
+      if(cell.t==='housing'&&conn){
+        const r=cell.ly*BD.housing.beds*BD.housing.rpp;
+        info+=` | ~${Math.floor(r)} res`;
+      }
+      if(cell.t==='roadhousing'){
+        const r=cell.ly*BD.roadhousing.beds*BD.roadhousing.rpp;
+        info+=` | ~${Math.floor(r)} res`;
+      }
+      ctx.save();
+      ctx.fillStyle='rgba(4,8,20,.9)';
+      ctx.strokeStyle='#0d2040';ctx.lineWidth=1;
+      const tw=ctx.measureText(info).width+14;
+      const th=18;
+      const tx=sp.x-tw/2,ty=sp.y-HS*G.cam.z-th-4;
+      ctx.fillRect(tx,ty,tw,th);ctx.strokeRect(tx,ty,tw,th);
+      ctx.fillStyle='#6090b0';ctx.font='10px Rajdhani,sans-serif';
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(info,sp.x,ty+th/2);
+      ctx.restore();
+    }
+  }
+
+  requestAnimationFrame(render);
+}
+
+// ===== HUD =====
+function fmt(n){
+  const a=Math.abs(n);
+  const s=n<0?'-':'';
+  if(a>=1e6)return s+'$'+(a/1e6).toFixed(1)+'M';
+  if(a>=1e3)return s+'$'+(a/1e3).toFixed(0)+'K';
+  return s+'$'+Math.round(a);
+}
+function fmtP(n){
+  if(n>=1e6)return(n/1e6).toFixed(2)+'M';
+  if(n>=1e3)return(n/1e3).toFixed(1)+'K';
+  return String(n);
+}
+
+function updateHUD(e){
+  const setTxt=(id,v,cls)=>{const el=document.getElementById(id);if(el){el.textContent=v;if(cls)el.className='sv '+cls;}};
+  const popPct=G.pop/GOAL;
+  setTxt('sPop',fmtP(G.pop),popPct>.9?'good':popPct>.5?'':'');
+  setTxt('sMoney',fmt(G.money),G.money<0?'neg':G.money<2e6?'warn':'good');
+  setTxt('sNet',fmt(e.net),e.net<0?'neg':e.net<1e5?'warn':'good');
+  setTxt('sDate',MONTHS[G.mo]+' '+G.yr,'');
+  setTxt('sBonds',G.bonds,'');
+  const gp=Math.min(100,Math.floor(G.pop/GOAL*100));
+  setTxt('sGoal',gp+'%',gp>90?'good':'');
+  document.getElementById('goalProg').style.width=gp+'%';
+
+  const yrsLeft=END_YEAR-G.yr-(G.mo>0?.5:0);
+  const oc=document.getElementById('oilClock');
+  if(oc){
+    oc.textContent=`OIL HORIZON: ${END_YEAR} (${yrsLeft.toFixed(1)}yr)`;
+    oc.style.color=yrsLeft<3?'#ff4444':yrsLeft<7?'#ffaa00':'#2a4060';
+  }
+
+  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+  set('rProp',fmt(e.rProp));set('rComm',fmt(e.rComm));set('rInd',fmt(e.rInd));
+  set('rSol',fmt(e.rSol));set('rSin',fmt(e.rSin));set('rWlt',fmt(e.rWlt));
+  set('rSun',fmt(e.rSun));set('rTot',fmt(e.rev));
+  set('eUBI',fmt(e.eUBI));set('eAdm',fmt(e.eAdm));set('eBnd',fmt(e.eBnd));
+  set('eInf',fmt(e.eInf));set('eTot',fmt(e.exp));
+  set('bCnt',G.bonds+' ($'+(G.bonds)+'M)');
+  set('bInt',fmt(G.bonds*1e6*.06/12));
+  set('csH',e.hHex);set('csF',e.hFl);set('csR',e.rHex);set('csRa',e.raHex);
+}
+
+// ===== LAYER =====
+function chgLayer(d){
+  G.layer=Math.max(1,Math.min(20,G.layer+d));
+  const el=document.getElementById('ldisplay');
+  if(el)el.textContent=G.layer===1?'Ground (1)':'Floor '+G.layer;
+}
+
+// ===== BUILDING SELECT =====
+function selB(t){
+  G.selB=t;
+  document.querySelectorAll('.bb').forEach(b=>b.classList.remove('active'));
+  if(t){const btn=document.getElementById('btn-'+t);if(btn)btn.classList.add('active');}
+  else{document.getElementById('btn-info')&&document.getElementById('btn-info').classList.add('active');}
+  cv.style.cursor=t?'crosshair':'grab';
+}
+
+// ===== BONDS =====
+function issueBond(){
+  G.money+=1e6;G.bonds++;
+  notify('Bond issued: +$1M @ 6% annual');
+  updateHUD(calcEcon());
+}
+
+// ===== NOTIFY =====
+function notify(msg){
+  const el=document.getElementById('notif');
+  el.textContent=msg;el.style.opacity='1';
+  if(G.notifT)clearTimeout(G.notifT);
+  G.notifT=setTimeout(()=>{el.style.opacity='0';},2500);
+}
+
+// ===== SPEED =====
+function setSpd(s){
+  G.spd=s;G.paused=false;
+  document.querySelectorAll('.spdbtn').forEach(b=>b.classList.remove('on'));
+  const el=document.getElementById('s'+s);if(el)el.classList.add('on');
+  const pe=document.getElementById('sP');if(pe)pe.textContent='⏸';
+}
+function togglePause(){
+  G.paused=!G.paused;
+  const el=document.getElementById('sP');
+  if(el){el.textContent=G.paused?'▶':'⏸';el.classList.toggle('on',G.paused);}
+}
+
+// ===== END GAME =====
+function endGame(won,reason){
+  G.gameOver=true;G.started=false;
+  const m=document.getElementById('endModal'),c=document.getElementById('endContent');
+  m.style.display='flex';
+  if(won){
+    const mo=(G.yr-2026)*12+G.mo;
+    c.innerHTML=`<div class="mtitle" style="color:#00ff88">MISSION COMPLETE</div>
+<div class="msub">Arkology Established — Covenant Fulfilled</div>
+<div class="mgoal" style="color:#00ff88">✓ ${fmtP(G.pop)} RESIDENTS HOUSED</div>
+<div class="mbody">You established Arkology with <strong>${fmtP(G.pop)}</strong> residents by<br>
+<strong>${MONTHS[G.mo]} ${G.yr}</strong> — ${mo} months into construction.<br><br>
+Treasury: ${fmt(G.money)} | Bonds Issued: ${G.bonds}<br>
+The Covenant of the Ark endures.</div>
+<button class="mstart" style="border-color:#00ff88;color:#00ff88" onclick="location.reload()">BUILD AGAIN</button>`;
+  }else{
+    const msg=reason==='bankrupt'?'City declared bankruptcy.':
+      `The year 2040 arrived. Only ${fmtP(G.pop)} of 144,000 residents housed.`;
+    c.innerHTML=`<div class="mtitle" style="color:#ff4444">MISSION FAILED</div>
+<div class="msub">The Oil Ran Out</div>
+<div class="mgoal" style="color:#ff4444">${msg}</div>
+<div class="mbody">Civilization fractured without a functioning Arkology.<br><br>
+Population: ${fmtP(G.pop)} / 144,000<br>Treasury: ${fmt(G.money)}</div>
+<button class="mstart" style="border-color:#ff4444;color:#ff4444" onclick="location.reload()">TRY AGAIN</button>`;
+  }
+}
+
+// ===== INPUT =====
+function initInput(){
+  let mouseDown=false,didDrag=false,downX=0,downY=0;
+
+  cv.addEventListener('mousedown',e=>{
+    mouseDown=true;didDrag=false;
+    downX=e.clientX;downY=e.clientY;
+    G.camS={x:G.cam.x,y:G.cam.y};
+    if(e.button===2||G.selB===null){cv.style.cursor='grabbing';}
+  });
+
+  cv.addEventListener('mousemove',e=>{
+    G.hov=s2h(e.clientX,e.clientY);
+    if(mouseDown){
+      const dx=e.clientX-downX,dy=e.clientY-downY;
+      if(Math.hypot(dx,dy)>4){
+        didDrag=true;
+        G.cam.x=G.camS.x-dx/G.cam.z;
+        G.cam.y=G.camS.y-dy/G.cam.z;
+      }
+    }
+  });
+
+  cv.addEventListener('mouseup',e=>{
+    mouseDown=false;
+    cv.style.cursor=G.selB?'crosshair':'grab';
+    if(!didDrag&&e.button===0&&G.selB!==null){
+      const h=s2h(e.clientX,e.clientY);
+      if(h){build(h.col,h.row,G.selB);updateHUD(calcEcon());}
+    }else if(!didDrag&&e.button===0&&G.selB===null){
+      const h=s2h(e.clientX,e.clientY);
+      if(h){
+        const cell=G.cells[h.col][h.row];
+        if(cell.t!=='empty'){
+          const conn=hasRoad(h.col,h.row);
+          const def=BD[cell.t];
+          let msg=`${def.n} | ${cell.ly} floors`;
+          if(cell.t==='housing'&&conn)msg+=` | ${Math.floor(cell.ly*BD.housing.beds*BD.housing.rpp)} residents`;
+          if(['housing','commercial','industrial'].includes(cell.t))msg+=conn?' | Road: ✓':' | Road: ✗';
+          notify(msg);
+        }
+      }
+    }
+  });
+
+  cv.addEventListener('wheel',e=>{
+    e.preventDefault();
+    const f=e.deltaY>0?.88:1.14;
+    G.cam.z=Math.max(.25,Math.min(4,G.cam.z*f));
+  },{passive:false});
+
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown',e=>{
+    const map={'r':'road','u':'roundabout','s':'sewer','o':'solar','h':'housing',
+               'c':'commercial','i':'industrial','p':'park','a':'addfloor','d':'demolish',
+               'j':'roadhousing','k':'roadcomm','l':'parking',
+               'Escape':null,' ':null};
+    if(e.key in map){
+      if(e.key===' ')togglePause();
+      else selB(map[e.key]);
+      e.preventDefault();
+    }
+    if(e.key==='ArrowUp')chgLayer(1);
+    if(e.key==='ArrowDown')chgLayer(-1);
+  });
+}
+
+// ===== INIT =====
+function startGame(){
+  document.getElementById('introModal').style.display='none';
+  G.started=true;G.lastT=performance.now();
+  // Center camera on grid
+  G.cam.x=GRID_C/2*HW;
+  G.cam.y=GRID_R/2*RS;
+  selB('road');setSpd(1);
+  updateHUD(calcEcon());
+  requestAnimationFrame(render);
+}
+
+// Keyboard shortcut hint in build panel
+const hints=[
+  ['road','R'],['roundabout','U'],['sewer','S'],['solar','O'],
+  ['housing','H'],['commercial','C'],['industrial','I'],['park','P'],
+  ['roadhousing','J'],['roadcomm','K'],['parking','L'],
+  ['addfloor','A'],['demolish','D']
+];
+hints.forEach(([id,key])=>{
+  const btn=document.getElementById('btn-'+id);
+  if(btn){
+    const ksp=document.createElement('span');
+    ksp.style.cssText='font-size:8px;color:#1a3050;margin-left:2px;font-family:Orbitron,monospace;';
+    ksp.textContent=`[${key}]`;
+    btn.appendChild(ksp);
+  }
+});
+
+initCells();
+initInput();
+// Initial canvas resize
+cv.width=window.innerWidth;cv.height=window.innerHeight;
+window.addEventListener('resize',()=>{cv.width=window.innerWidth;cv.height=window.innerHeight;});
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

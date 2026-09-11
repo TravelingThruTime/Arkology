@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arkology — Visitor Analytics</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{--navy:#0a0e1a;--cream:#e8dfc8;--gold:#c9a84c;--gold-light:#e0c068;--muted:#8a8070;--border:rgba(201,168,76,.22)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--navy);color:var(--cream);font-family:'Georgia',serif;min-height:100vh;padding:0 0 60px}
+  a{color:var(--gold);text-decoration:none}
+  a:hover{color:var(--gold-light)}
+  .page-wrap{max-width:960px;margin:0 auto;padding:32px 20px}
+  .back-link{font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;font-family:sans-serif;margin-bottom:28px;display:inline-block}
+  h1{font-size:1.8rem;color:var(--gold-light);margin-bottom:4px}
+  .subtitle{color:var(--muted);font-size:.85rem;margin-bottom:36px}
+  .card{background:rgba(26,36,64,.6);border:1px solid var(--border);border-radius:4px;padding:24px;margin-bottom:28px;position:relative}
+  .card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);border-radius:4px 4px 0 0}
+  .card-title{font-family:sans-serif;font-size:.52rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:20px}
+  .chart-wrap{position:relative;height:260px}
+  table{width:100%;border-collapse:collapse;font-size:.84rem}
+  thead th{font-family:sans-serif;font-size:.45rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);padding:10px 12px;border-bottom:1px solid var(--border);text-align:right}
+  thead th:first-child{text-align:left}
+  tbody tr{border-bottom:1px solid rgba(201,168,76,.07);transition:background .15s}
+  tbody tr:hover{background:rgba(201,168,76,.04)}
+  tbody td{padding:10px 12px;text-align:right;color:var(--cream)}
+  tbody td:first-child{text-align:left;color:var(--gold-light);font-family:sans-serif;font-size:.75rem;letter-spacing:.05em}
+  .stat-row{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:28px}
+  .stat-box{flex:1;min-width:140px;background:rgba(26,36,64,.5);border:1px solid var(--border);border-radius:3px;padding:16px}
+  .stat-label{font-family:sans-serif;font-size:.44rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+  .stat-value{font-size:1.6rem;color:var(--gold-light);font-family:Georgia,serif}
+  .loading{color:var(--muted);font-style:italic;padding:24px 0;text-align:center}
+</style>
+</head>
+<body>
+<div class="page-wrap">
+  <a class="back-link" href="/">← Back to Arkology</a>
+  <h1>Visitor Analytics</h1>
+  <p class="subtitle">Unique and total page views, session duration, and database activity</p>
+
+  <!-- Summary stats -->
+  <div class="stat-row" id="summary-stats">
+    <div class="stat-box"><div class="stat-label">Unique IPs — Last 30 Days</div><div class="stat-value" id="s-unique30">—</div></div>
+    <div class="stat-box"><div class="stat-label">Total Views — Last 30 Days</div><div class="stat-value" id="s-total30">—</div></div>
+    <div class="stat-box"><div class="stat-label">Avg Views per IP</div><div class="stat-value" id="s-avgviews">—</div></div>
+    <div class="stat-box"><div class="stat-label">Avg Session Time</div><div class="stat-value" id="s-avgtime">—</div></div>
+    <div class="stat-box"><div class="stat-label">Unique IPs / hr (24h)</div><div class="stat-value" id="s-iphr">—</div></div>
+    <div class="stat-box" style="min-width:200px"><div class="stat-label">Top 5 Countries (last 30 days)</div><div id="s-countries" style="margin-top:6px">—</div></div>
+  </div>
+
+  <!-- Line graph -->
+  <div class="card">
+    <div class="card-title">Visitor Trends — Last 12 Months</div>
+    <!-- Column toggles -->
+    <div style="display:flex;flex-wrap:wrap;gap:16px;margin-bottom:16px" id="chart-toggles">
+      <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:.8rem;color:var(--cream)">
+        <input type="checkbox" id="tog-unique" checked onchange="updateChart()" style="accent-color:#c9a84c;width:15px;height:15px">
+        <span style="display:inline-block;width:12px;height:12px;background:rgba(201,168,76,1);border-radius:2px"></span>
+        Unique Visitors
+      </label>
+      <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:.8rem;color:var(--cream)">
+        <input type="checkbox" id="tog-total" checked onchange="updateChart()" style="accent-color:#6fcf97;width:15px;height:15px">
+        <span style="display:inline-block;width:12px;height:12px;background:rgba(111,207,151,.8);border-radius:2px"></span>
+        Total Views
+      </label>
+      <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:.8rem;color:var(--cream)">
+        <input type="checkbox" id="tog-avgviews" onchange="updateChart()" style="accent-color:#9b8fd4;width:15px;height:15px">
+        <span style="display:inline-block;width:12px;height:12px;background:rgba(155,143,212,.8);border-radius:2px"></span>
+        Avg Views / IP
+      </label>
+      <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:.8rem;color:var(--cream)">
+        <input type="checkbox" id="tog-avgtime" onchange="updateChart()" style="accent-color:#f2994a;width:15px;height:15px">
+        <span style="display:inline-block;width:12px;height:12px;background:rgba(242,153,74,.8);border-radius:2px"></span>
+        Avg Session (mins)
+      </label>
+      <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:.8rem;color:var(--cream)">
+        <input type="checkbox" id="tog-writes" onchange="updateChart()" style="accent-color:#eb5757;width:15px;height:15px">
+        <span style="display:inline-block;width:12px;height:12px;background:rgba(235,87,87,.8);border-radius:2px"></span>
+        DB Writes / User
+      </label>
+    </div>
+    <div class="chart-wrap"><canvas id="visitors-chart"></canvas></div>
+  </div>
+
+  <!-- Monthly table -->
+  <div class="card">
+    <div class="card-title">Monthly Breakdown</div>
+    <div id="table-wrap"><div class="loading">Loading…</div></div>
+  </div>
+</div>
+
+<script>
+var chart = null;
+var ALL_DATASETS = [];
+
+function getActiveDatasets() {
+  return ALL_DATASETS.filter(function(ds) {
+    var cb = document.getElementById(ds.id);
+    return cb && cb.checked;
+  });
+}
+
+
+function fmtTime(secs) {
+  if (!secs || secs < 1) return '—';
+  if (secs < 60) return secs + 's';
+  if (secs < 3600) return Math.round(secs/60) + 'm ' + (secs%60) + 's';
+  return Math.floor(secs/3600) + 'h ' + Math.round((secs%3600)/60) + 'm';
+}
+
+function fmtNum(n) {
+  if (n === null || n === undefined) return '—';
+  return Number(n).toLocaleString();
+}
+
+function fmtDec(n, digits) {
+  if (n === null || n === undefined) return '—';
+  return Number(n).toFixed(digits || 1);
+}
+
+fetch('/api/visitors/monthly')
+  .then(function(r){ return r.json(); })
+  .then(function(data) {
+    var months = data.months || [];
+    if (!months.length) {
+      document.getElementById('table-wrap').innerHTML = '<div class="loading">No data yet. Visit logs will appear here once traffic is recorded.</div>';
+      return;
+    }
+
+    // Line chart — stat boxes are populated by /api/visitors/count below
+    var labels    = months.map(function(m){ return m.month_label; });
+    var uniqs     = months.map(function(m){ return m.unique_ips; });
+    var totals    = months.map(function(m){ return m.total_views; });
+    var avgViews  = months.map(function(m){ return m.unique_ips ? +(m.total_views/m.unique_ips).toFixed(1) : 0; });
+    var avgMins   = months.map(function(m){ return m.avg_session_secs ? +(m.avg_session_secs/60).toFixed(1) : 0; });
+    var dbWrites  = months.map(function(m){ return m.unique_ips ? +(m.db_writes/m.unique_ips).toFixed(1) : 0; });
+
+    ALL_DATASETS = [
+      { id:'tog-unique',   label:'Unique Visitors',   data:uniqs,    borderColor:'rgba(201,168,76,1)',   backgroundColor:'rgba(201,168,76,.12)',  pointBackgroundColor:'rgba(201,168,76,1)',   tension:0.35, fill:true },
+      { id:'tog-total',    label:'Total Views',        data:totals,   borderColor:'rgba(111,207,151,.8)', backgroundColor:'rgba(111,207,151,.07)', pointBackgroundColor:'rgba(111,207,151,.8)', tension:0.35, fill:true },
+      { id:'tog-avgviews', label:'Avg Views / IP',     data:avgViews, borderColor:'rgba(155,143,212,.8)', backgroundColor:'rgba(155,143,212,.07)', pointBackgroundColor:'rgba(155,143,212,.8)', tension:0.35, fill:false },
+      { id:'tog-avgtime',  label:'Avg Session (mins)', data:avgMins,  borderColor:'rgba(242,153,74,.8)',  backgroundColor:'rgba(242,153,74,.07)',  pointBackgroundColor:'rgba(242,153,74,.8)',  tension:0.35, fill:false },
+      { id:'tog-writes',   label:'DB Writes / User',   data:dbWrites, borderColor:'rgba(235,87,87,.8)',   backgroundColor:'rgba(235,87,87,.07)',   pointBackgroundColor:'rgba(235,87,87,.8)',   tension:0.35, fill:false }
+    ];
+
+    var ctx = document.getElementById('visitors-chart').getContext('2d');
+    chart = new Chart(ctx, {
+      type: 'line',
+      data: { labels: labels, datasets: getActiveDatasets() },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: function(ctx) { return ctx.dataset.label + ': ' + ctx.parsed.y.toLocaleString(); } } }
+        },
+        scales: {
+          x: {
+            ticks: {
+              color: '#8a8070',
+              maxRotation: 0,
+              autoSkip: false,
+              callback: function(val, idx) {
+                // Only show label if it's a "Mon YYYY" label (first of month), hide day labels
+                var lbl = this.getLabelForValue(val);
+                return (lbl && lbl.length > 10) ? '' : lbl;
+              }
+            },
+            grid: { color: 'rgba(201,168,76,.08)' }
+          },
+          y: { ticks: { color: '#8a8070' }, grid: { color: 'rgba(201,168,76,.08)' }, beginAtZero: true }
+        }
+      }
+    });
+
+    // Table — aggregate daily points into monthly buckets (newest first)
+    var monthMap = {};
+    months.forEach(function(m) {
+      var ym = m.day ? m.day.slice(0,7) : m.month_label.slice(0,7);
+      // Use first-of-month label as the display label
+      var displayLabel = m.month_label.length > 10 ? m.month_label : null; // "Jan 2025" style
+      if (!monthMap[ym]) monthMap[ym] = {label: displayLabel || ym, unique_ips: 0, total_views: 0, avg_secs_sum: 0, avg_secs_count: 0, db_writes: 0};
+      var bucket = monthMap[ym];
+      if (displayLabel) bucket.label = displayLabel;
+      bucket.unique_ips  = Math.max(bucket.unique_ips, m.unique_ips); // peak unique IPs in month
+      bucket.total_views += m.total_views;
+      if (m.avg_session_secs > 0) { bucket.avg_secs_sum += m.avg_session_secs; bucket.avg_secs_count++; }
+      bucket.db_writes   += m.db_writes;
+    });
+    var rows = Object.keys(monthMap).sort().reverse().map(function(ym) {
+      var b = monthMap[ym];
+      var avgV = b.unique_ips ? (b.total_views / b.unique_ips).toFixed(1) : '—';
+      var avgW = b.unique_ips ? (b.db_writes / b.unique_ips).toFixed(1) : '—';
+      var avgSecs = b.avg_secs_count ? Math.round(b.avg_secs_sum / b.avg_secs_count) : 0;
+      return '<tr>'
+        + '<td>' + b.label + '</td>'
+        + '<td>' + fmtNum(b.unique_ips) + '</td>'
+        + '<td>' + fmtNum(b.total_views) + '</td>'
+        + '<td>' + avgV + '</td>'
+        + '<td>' + fmtTime(avgSecs) + '</td>'
+        + '<td>' + avgW + '</td>'
+      + '</tr>';
+    }).join('');
+
+    document.getElementById('table-wrap').innerHTML =
+      '<table>'
+      + '<thead><tr>'
+        + '<th>Month</th>'
+        + '<th>Unique Visitors</th>'
+        + '<th>Total Views</th>'
+        + '<th>Avg Views / IP</th>'
+        + '<th>Avg Session Time</th>'
+        + '<th>DB Writes / User</th>'
+      + '</tr></thead>'
+      + '<tbody>' + rows + '</tbody>'
+      + '</table>';
+  })
+  .catch(function() {
+    document.getElementById('table-wrap').innerHTML = '<div class="loading">Could not load analytics data.</div>';
+  });
+
+// Single source of truth — all stat boxes from /api/visitors/count
+fetch('/api/visitors/count')
+  .then(function(r){ return r.json(); })
+  .then(function(d) {
+    var set = function(id, val) { var el = document.getElementById(id); if (el) el.textContent = val; };
+    set('s-unique30', fmtNum(d.unique_ips_30d));
+    set('s-total30',  fmtNum(d.total_views_30d !== undefined ? d.total_views_30d : '—'));
+    set('s-avgviews', d.unique_ips_30d && d.total_views_30d ? (d.total_views_30d / d.unique_ips_30d).toFixed(1) : '—');
+    set('s-avgtime',  fmtTime(d.avg_session_secs_30d));
+    set('s-iphr',     d.ips_per_hr !== undefined ? d.ips_per_hr.toLocaleString() : '—');
+    var ctry = document.getElementById('s-countries');
+    if (ctry) {
+      if (d.top_countries && d.top_countries.length) {
+        ctry.innerHTML = d.top_countries.map(function(c) {
+          return '<div style="display:flex;justify-content:space-between;align-items:center;font-size:.82rem;margin-top:5px">'
+            + '<span style="color:var(--cream)">' + c.country + '</span>'
+            + '<span style="color:var(--gold-light);font-weight:700;font-size:.9rem">' + c.count.toLocaleString() + ' users</span>'
+            + '</div>';
+        }).join('');
+      } else {
+        ctry.textContent = 'No data yet';
+      }
+    }
+  }).catch(function(){});
+
+function updateChart() {
+  if (!chart) return;
+  chart.data.datasets = getActiveDatasets();
+  chart.update();
+}
+</script>
+</body>
+</html>

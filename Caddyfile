@@ -1,27 +1,9 @@
-# ╔══════════════════════════════════════════════════════════════╗
-# ║  Arkology.org — Caddy Reverse Proxy                         ║
-# ║                                                              ║
-# ║  ALL routes (including /election and /admin) now go to      ║
-# ║  Flask on port 5000. The Node.js election server is no      ║
-# ║  longer required.                                            ║
-# ╚══════════════════════════════════════════════════════════════╝
-
-# ── Local development / LAN access ───────────────────────────────────────────
-localhost, :80 {
-    handle {
-        reverse_proxy localhost:5000
-    }
-}
-
-# ── www redirect ─────────────────────────────────────────────────────────────
-www.arkology.org {
-    redir https://arkology.org{uri} permanent
-}
-
-# ── Production ────────────────────────────────────────────────────────────────
-arkology.org {
-    # Everything → Flask (handles /election, /admin, /charities, etc.)
-    handle {
-        reverse_proxy localhost:5000
+# Set ARK_PUBLIC_ORIGIN to the same HTTPS origin in Caddy and Python.
+# Example: https://arkology.org. For local staging: https://localhost.
+{$ARK_PUBLIC_ORIGIN:https://arkology.org} {
+    header Strict-Transport-Security "max-age=31536000"
+    reverse_proxy 127.0.0.1:5000 {
+        header_up X-Forwarded-For {http.request.remote.host}
+        header_up X-Forwarded-Host {http.request.host}
     }
 }

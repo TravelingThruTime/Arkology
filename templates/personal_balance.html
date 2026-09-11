@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personal Balance — Arkology</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Josefin+Sans:wght@300;400;600&family=Spectral:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+:root{--bg:#0a0e1a;--surface:#10151f;--card:#151b28;--border:rgba(201,168,76,.15);--gold:#c9a84c;--gold-light:#e0d5bc;--muted:#6b7a9c;--green:#6fcf97;--red:#e07070;--navy:#0a0e1a}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--gold-light);font-family:'Spectral',serif;min-height:100vh;
+  background-image:radial-gradient(ellipse at 20% 0%,rgba(201,168,76,.04) 0%,transparent 60%),radial-gradient(ellipse at 80% 100%,rgba(10,14,26,.8) 0%,transparent 60%)}
+.container{max-width:700px;margin:0 auto;padding:30px 20px 60px}
+.back-btn{display:inline-flex;align-items:center;gap:6px;font-family:'Josefin Sans',sans-serif;font-size:.65rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-decoration:none;margin-bottom:24px;transition:color .2s}
+.back-btn:hover{color:var(--gold)}
+h1{font-family:'Playfair Display',serif;font-size:1.8rem;font-weight:900;color:var(--gold-light);margin-bottom:4px}
+.sub{font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:30px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:3px;padding:24px;margin-bottom:16px}
+.card-title{font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);margin-bottom:16px;padding-bottom:8px;border-bottom:1px solid rgba(201,168,76,.1)}
+.line-item{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(201,168,76,.04)}
+.line-item:last-child{border-bottom:none}
+.line-label{font-family:'Spectral',serif;font-size:.85rem;color:#c0b89a}
+.line-value{font-family:'Playfair Display',serif;font-size:.95rem;font-weight:700}
+.line-value.positive{color:var(--green)}
+.line-value.negative{color:var(--red)}
+.line-value.zero{color:var(--muted)}
+.divider{height:1px;background:linear-gradient(90deg,transparent,rgba(201,168,76,.3),transparent);margin:4px 0}
+.total-row{display:flex;justify-content:space-between;align-items:center;padding:14px 0;margin-top:4px}
+.total-label{font-family:'Josefin Sans',sans-serif;font-size:.7rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold)}
+.total-value{font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:900}
+.multiplier-card{background:linear-gradient(135deg,rgba(201,168,76,.08),rgba(201,168,76,.02));border:1px solid rgba(201,168,76,.3)}
+.final-row{padding:18px 0}
+.final-value{font-size:1.6rem}
+.btn-bar{display:flex;gap:12px;margin-top:24px;flex-wrap:wrap}
+.btn{padding:12px 20px;border:1px solid var(--border);border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.15em;text-transform:uppercase;cursor:pointer;transition:all .2s;flex:1;text-align:center;min-width:140px}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold-light));color:var(--navy);border-color:var(--gold);font-weight:600}
+.btn-gold:hover{filter:brightness(1.1)}
+.btn-ghost{background:transparent;color:var(--gold-light)}
+.btn-ghost:hover{background:rgba(201,168,76,.08)}
+.loading{text-align:center;padding:60px 20px;font-family:'Josefin Sans',sans-serif;font-size:.7rem;letter-spacing:.15em;color:var(--muted)}
+.loading .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--gold);margin:0 3px;animation:pulse 1.2s ease-in-out infinite}
+.loading .dot:nth-child(2){animation-delay:.2s}
+.loading .dot:nth-child(3){animation-delay:.4s}
+@keyframes pulse{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+.info-row{display:flex;justify-content:space-between;padding:6px 0;font-size:.78rem}
+.info-key{color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase}
+.info-val{color:var(--gold-light);font-family:'Playfair Display',serif}
+.stamp{position:absolute;top:16px;right:20px;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);opacity:.6}
+#balance-content{position:relative}
+</style>
+</head>
+<body>
+<div class="container">
+  <a class="back-btn" href="/citizen-portal">← Back to Citizen Portal</a>
+
+  <div id="loading-state" class="loading">
+    <div style="margin-bottom:12px">Loading Balance</div>
+    <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+  </div>
+
+  <div id="balance-content" style="display:none">
+    <span class="stamp" id="date-stamp"></span>
+    <h1>Personal Balance</h1>
+    <div class="sub"><span id="bal-name"></span> — Resident #<span id="bal-resid"></span></div>
+
+    <!-- Resident Info -->
+    <div class="card">
+      <div class="card-title">Resident Summary</div>
+      <div class="info-row"><span class="info-key">Age</span><span class="info-val" id="bal-age"></span></div>
+      <div class="info-row"><span class="info-key">Children</span><span class="info-val" id="bal-children"></span></div>
+      <div class="info-row"><span class="info-key">Total Property (sq ft)</span><span class="info-val" id="bal-sqft"></span></div>
+    </div>
+
+    <!-- Benefits -->
+    <div class="card">
+      <div class="card-title">Benefits (Income)</div>
+      <div id="benefits-list"></div>
+      <div class="divider"></div>
+      <div class="total-row">
+        <span class="total-label">Total Benefits</span>
+        <span class="total-value positive" id="total-benefits"></span>
+      </div>
+    </div>
+
+    <!-- Taxes -->
+    <div class="card">
+      <div class="card-title">Taxes (Deductions)</div>
+      <div id="taxes-list"></div>
+      <div class="divider"></div>
+      <div class="total-row">
+        <span class="total-label">Total Taxes</span>
+        <span class="total-value negative" id="total-taxes"></span>
+      </div>
+    </div>
+
+    <!-- Net -->
+    <div class="card">
+      <div class="card-title">Net Balance</div>
+      <div class="total-row">
+        <span class="total-label">Net (Benefits − Taxes)</span>
+        <span class="total-value" id="net-payment"></span>
+      </div>
+    </div>
+
+    <!-- Multiplier -->
+    <div class="card multiplier-card">
+      <div class="card-title">Balancing Multiplier Applied</div>
+      <div class="info-row">
+        <span class="info-key">Current Multiplier (A19)</span>
+        <span class="info-val" id="bal-a19"></span>
+      </div>
+      <div class="info-row" style="font-size:.7rem;color:var(--muted)">
+        <span>Multiplier applies to positive net balances only</span>
+      </div>
+      <div class="divider" style="margin:10px 0"></div>
+      <div class="total-row final-row">
+        <span class="total-label" style="font-size:.8rem">Final Payment</span>
+        <span class="total-value final-value" id="final-payment"></span>
+      </div>
+    </div>
+
+    <!-- Save buttons -->
+    <div class="btn-bar">
+      <button class="btn btn-gold" onclick="saveAsJPG()">Save as JPG</button>
+      <button class="btn btn-ghost" onclick="saveAsTXT()">Save as TXT</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const fmtUsd = n => '$' + Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2, maximumFractionDigits:2});
+const signed = n => (n >= 0 ? '+' : '−') + fmtUsd(n);
+const cls = n => n > 0 ? 'positive' : (n < 0 ? 'negative' : 'zero');
+
+function lineItem(label, value) {
+  return `<div class="line-item"><span class="line-label">${label}</span><span class="line-value ${cls(value)}">${signed(value)}</span></div>`;
+}
+
+let BALANCE_DATA = null;
+
+function loadBalance() {
+  var _sess = null;
+  try { _sess = JSON.parse(ArkSession.getItem('ark_portal_session')); } catch(e){}
+  const params = new URLSearchParams(window.location.search);
+  const resId = _sess ? String(_sess.resId) : params.get('resId');
+  const pw = _sess ? _sess.password : params.get('pw');
+  if (!resId || !pw) {
+    document.getElementById('loading-state').innerHTML = '<div style="color:var(--red)">Missing credentials. Please access from Citizen Portal.</div>';
+    return;
+  }
+  fetch('/api/personal-balance', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({residentId: resId, password: pw})
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.error) {
+      document.getElementById('loading-state').innerHTML = '<div style="color:var(--red)">'+d.error+'</div>';
+      return;
+    }
+    BALANCE_DATA = d;
+    render(d);
+  })
+  .catch(e => {
+    document.getElementById('loading-state').innerHTML = '<div style="color:var(--red)">Failed to load balance data.</div>';
+  });
+}
+
+function render(d) {
+  document.getElementById('loading-state').style.display = 'none';
+  document.getElementById('balance-content').style.display = '';
+
+  const now = new Date();
+  document.getElementById('date-stamp').textContent = now.toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  document.getElementById('bal-name').textContent = d.firstName + ' ' + d.lastName;
+  document.getElementById('bal-resid').textContent = d.resId;
+  document.getElementById('bal-age').textContent = d.age;
+  document.getElementById('bal-children').textContent = d.num_children;
+  document.getElementById('bal-sqft').textContent = (d.total_sqft || 0).toLocaleString();
+
+  // Benefits
+  const benefits = [
+    ['Universal Basic Income', d.ubi || 0],
+    ['Disability Pay', d.disability_pay || 0],
+    ['Deputy Pay', d.deputy_pay || 0],
+    ['Maternity Benefit', d.maternity || 0],
+    ['Marriage Bonus', d.marriage_bonus || 0],
+    ['Mortuary Assistance', d.mort_assist || 0],
+  ];
+  let benHtml = '';
+  let totalBen = 0;
+  benefits.forEach(([lbl, val]) => {
+    if (val !== 0) { benHtml += lineItem(lbl, val); totalBen += val; }
+  });
+  if (!benHtml) benHtml = '<div class="line-item"><span class="line-label" style="color:var(--muted)">No benefits this period</span><span class="line-value zero">$0.00</span></div>';
+  document.getElementById('benefits-list').innerHTML = benHtml;
+  document.getElementById('total-benefits').textContent = signed(totalBen);
+
+  // Taxes
+  const taxes = [
+    ['Child Tax', d.child_tax || 0],
+    ['Property Tax', d.prop_tax || 0],
+    ['Sunlight Tax', d.sunlight_tax || 0],
+    ['Wealth Tax', d.wealth_tax || 0],
+    ['Charity Tax', d.charity_tax || 0],
+    ['Public Projects Tax', d.public_projects_tax || 0],
+  ];
+  let taxHtml = '';
+  let totalTax = 0;
+  taxes.forEach(([lbl, val]) => {
+    if (val !== 0) { taxHtml += lineItem(lbl, -val); totalTax += val; }
+  });
+  if (!taxHtml) taxHtml = '<div class="line-item"><span class="line-label" style="color:var(--muted)">No taxes this period</span><span class="line-value zero">$0.00</span></div>';
+  document.getElementById('taxes-list').innerHTML = taxHtml;
+  document.getElementById('total-taxes').textContent = signed(-totalTax);
+
+  // Net
+  const net = d.netPayment || 0;
+  const netEl = document.getElementById('net-payment');
+  netEl.textContent = signed(net);
+  netEl.className = 'total-value ' + cls(net);
+
+  // Multiplier
+  const a19 = d.a19 || 0;
+  document.getElementById('bal-a19').textContent = a19.toFixed(4) + ' (' + (a19 * 100).toFixed(2) + '%)';
+
+  // Final
+  const adj = d.adjustedPayment || 0;
+  const finalEl = document.getElementById('final-payment');
+  finalEl.textContent = signed(adj);
+  finalEl.className = 'total-value final-value ' + cls(adj);
+}
+
+function saveAsJPG() {
+  const el = document.getElementById('balance-content');
+  html2canvas(el, {
+    backgroundColor: '#0a0e1a',
+    scale: 2,
+    useCORS: true,
+    logging: false
+  }).then(canvas => {
+    const link = document.createElement('a');
+    link.download = 'balance_res' + (BALANCE_DATA?.resId || '') + '.jpg';
+    link.href = canvas.toDataURL('image/jpeg', 0.95);
+    link.click();
+  });
+}
+
+function saveAsTXT() {
+  if (!BALANCE_DATA) return;
+  const d = BALANCE_DATA;
+  const line = (l, v) => l.padEnd(30) + (v >= 0 ? '+' : '-') + '$' + Math.abs(v).toFixed(2);
+  let txt = '═══════════════════════════════════════════════\n';
+  txt += '  PERSONAL BALANCE — ARKOLOGY\n';
+  txt += '═══════════════════════════════════════════════\n\n';
+  txt += `  Resident: ${d.firstName} ${d.lastName}\n`;
+  txt += `  Res#:     ${d.resId}\n`;
+  txt += `  Age:      ${d.age}\n`;
+  txt += `  Date:     ${new Date().toLocaleDateString('en-US')}\n\n`;
+
+  txt += '── BENEFITS ──────────────────────────────────\n';
+  const benefits = [['Universal Basic Income', d.ubi||0],['Disability Pay', d.disability_pay||0],['Deputy Pay', d.deputy_pay||0],['Maternity Benefit', d.maternity||0],['Marriage Bonus', d.marriage_bonus||0],['Mortuary Assistance', d.mort_assist||0]];
+  let totalBen = 0;
+  benefits.forEach(([l,v]) => { if(v!==0){ txt += '  ' + line(l,v) + '\n'; totalBen += v; }});
+  txt += '                              ─────────\n';
+  txt += '  ' + line('TOTAL BENEFITS', totalBen) + '\n\n';
+
+  txt += '── TAXES ─────────────────────────────────────\n';
+  const taxes = [['Child Tax', d.child_tax||0],['Property Tax', d.prop_tax||0],['Sunlight Tax', d.sunlight_tax||0],['Wealth Tax', d.wealth_tax||0],['Charity Tax', d.charity_tax||0],['Public Projects Tax', d.public_projects_tax||0]];
+  let totalTax = 0;
+  taxes.forEach(([l,v]) => { if(v!==0){ txt += '  ' + line(l,-v) + '\n'; totalTax += v; }});
+  txt += '                              ─────────\n';
+  txt += '  ' + line('TOTAL TAXES', -totalTax) + '\n\n';
+
+  txt += '── NET BALANCE ───────────────────────────────\n';
+  txt += '  ' + line('Net (Benefits - Taxes)', d.netPayment||0) + '\n\n';
+
+  txt += '── MULTIPLIER ────────────────────────────────\n';
+  txt += `  Balancing Multiplier (A19): ${(d.a19||0).toFixed(4)} (${((d.a19||0)*100).toFixed(2)}%)\n`;
+  txt += '  ' + line('FINAL PAYMENT', d.adjustedPayment||0) + '\n\n';
+  txt += '═══════════════════════════════════════════════\n';
+
+  const blob = new Blob([txt], {type: 'text/plain'});
+  const link = document.createElement('a');
+  link.download = 'balance_res' + (d.resId || '') + '.txt';
+  link.href = URL.createObjectURL(blob);
+  link.click();
+}
+
+loadBalance();
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

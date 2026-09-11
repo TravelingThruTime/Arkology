@@ -1,0 +1,2479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ark — Citizen Registry</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<script src="/static/html2canvas.min.js"></script>
+
+<style>
+:root{--navy:#0a0e1a;--navy-mid:#111827;--navy-light:#1a2440;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#f0e8d5;--muted:#6b7a9c;--border:rgba(201,168,76,.25);--border-h:rgba(201,168,76,.6);--err:#c0392b;--ok:#2ecc71}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--navy);color:var(--cream);font-family:'Spectral',Georgia,serif;min-height:100vh}
+.bg-layer{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse 80% 60% at 15% 20%,rgba(201,168,76,.06),transparent 60%),radial-gradient(ellipse 60% 80% at 85% 80%,rgba(30,60,130,.25),transparent 60%),var(--navy)}
+.hex-bg{position:fixed;inset:0;z-index:0;opacity:.04;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='104'%3E%3Cpolygon points='60,2 112,30 112,74 60,102 8,74 8,30' fill='none' stroke='%23c9a84c' stroke-width='1'/%3E%3C/svg%3E");background-size:120px 104px}
+.page{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+.side{display:none!important}
+/* DISCLAIMER */
+.disclaimer{grid-column:1/-1;background:rgba(192,57,43,.12);border-bottom:2px solid rgba(192,57,43,.5);padding:14px 24px;text-align:center}
+.disclaimer p{color:#e07070;font-size:16px;font-weight:500;letter-spacing:.02em;line-height:1.5}
+.disclaimer strong{color:#ff8080}
+/* HEADER */
+header{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;padding:36px 24px 28px;border-bottom:1px solid var(--border)}
+.sigil{width:64px;height:64px;margin-bottom:14px;animation:spin 40s linear infinite}
+.ark-title{font-family:'Playfair Display',serif;font-size:clamp(1.8rem,4vw,2.8rem);font-weight:700;letter-spacing:.18em;color:var(--gold-light);text-transform:uppercase}
+.ark-sub{margin-top:5px;font-size:.78rem;font-weight:300;letter-spacing:.35em;color:var(--muted);text-transform:uppercase}
+.orn{margin-top:16px;width:140px;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);position:relative}
+.orn::before,.orn::after{content:'◆';position:absolute;top:50%;transform:translateY(-50%);font-size:.4rem;color:var(--gold)}
+.orn::before{left:-8px}.orn::after{right:-8px}
+/* MAIN */
+main{width:100%;padding:0}
+#upd-panel,#tax-panel,#reg-form-area{max-width:620px;margin:0 auto;padding:36px 20px 60px}
+/* PROGRESS */
+.progress{display:flex;align-items:center;justify-content:center;margin-bottom:36px}
+.snode{display:flex;flex-direction:column;align-items:center;gap:6px}
+.scirc{width:34px;height:34px;border-radius:50%;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:'Playfair Display',serif;font-size:.8rem;color:var(--muted);background:var(--navy-mid);transition:all .4s;z-index:1}
+.scirc.active{border-color:var(--gold);color:var(--gold-light);background:var(--navy-light);box-shadow:0 0 16px rgba(201,168,76,.22)}
+.scirc.done{border-color:var(--gold);background:var(--gold);color:var(--navy);font-weight:700}
+.slabel{font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap;transition:color .3s}
+.snode.active .slabel{color:var(--gold-light)}
+.sline{height:2px;width:60px;background:var(--border);margin-bottom:22px;flex-shrink:0;transition:background .4s}
+.sline.done{background:var(--gold)}
+/* PANEL */
+.panel{background:linear-gradient(160deg,rgba(26,36,64,.9),rgba(17,24,39,.95));border:1px solid var(--border);border-radius:4px;padding:36px 40px;position:relative;overflow:hidden}
+.panel::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.sform{display:none;animation:slideIn .3s ease both}
+.sform.active{display:block}
+@keyframes slideIn{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:translateX(0)}}
+.shead{font-family:'Playfair Display',serif;font-size:1.35rem;font-weight:600;color:var(--gold-light);margin-bottom:2px}
+.sdesc{font-size:.8rem;color:var(--muted);font-style:italic;margin-bottom:24px;font-weight:300}
+/* FIELDS */
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.frow.full{grid-template-columns:1fr}
+.frow.tri{grid-template-columns:1fr 1fr 1fr}
+.field{display:flex;flex-direction:column;gap:5px}
+label{font-size:.67rem;letter-spacing:.17em;text-transform:uppercase;color:var(--gold);font-weight:500}
+label .opt{color:var(--muted);font-style:italic;text-transform:none;letter-spacing:0}
+input,select{background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:10px 13px;color:var(--cream);font-family:'Spectral',serif;font-size:.9rem;font-weight:300;transition:border-color .25s,box-shadow .25s;width:100%;outline:none;-webkit-appearance:none}
+input::placeholder{color:rgba(107,122,156,.45)}
+input:focus,select:focus{border-color:var(--gold);background:rgba(26,36,64,.7);box-shadow:0 0 0 3px rgba(201,168,76,.08)}
+select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23c9a84c' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;padding-right:30px}
+select option{background:var(--navy-mid);color:var(--cream)}
+.hint{font-size:.68rem;color:var(--muted);font-style:italic;font-weight:300}
+.err-msg{font-size:.68rem;color:var(--err);font-style:italic;margin-top:2px;display:none}
+.field.bad input,.field.bad select{border-color:var(--err)}
+.field.bad .err-msg{display:block}
+/* TOGGLE */
+.tog-group{display:flex;gap:8px}
+.tog{flex:1}.tog input{display:none}
+.tog label{display:flex;align-items:center;justify-content:center;padding:9px 4px;border:1px solid var(--border);border-radius:2px;cursor:pointer;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);background:rgba(10,14,26,.5);transition:all .2s;width:100%}
+.tog input:checked+label{border-color:var(--gold);color:var(--gold-light);background:rgba(201,168,76,.08)}
+/* DIVIDER */
+.div{height:1px;background:var(--border);margin:20px 0;position:relative}
+.div span{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--navy-mid);padding:0 10px;font-size:.6rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+/* CHILDREN */
+.children-list{display:flex;flex-direction:column;gap:8px}
+.child-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;padding:10px 12px;border:1px solid rgba(201,168,76,.12);border-radius:2px;background:rgba(10,14,26,.4);animation:fadeIn .25s ease}
+.add-btn{display:flex;align-items:center;gap:6px;padding:8px 12px;background:transparent;border:1px dashed rgba(201,168,76,.3);border-radius:2px;color:var(--gold);font-family:'Spectral',serif;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:all .2s;width:100%;justify-content:center;margin-top:6px}
+.add-btn:hover{border-color:var(--gold);background:rgba(201,168,76,.04)}
+.rm-btn{background:transparent;border:1px solid rgba(192,57,43,.3);border-radius:2px;color:rgba(192,57,43,.7);padding:6px 8px;cursor:pointer;font-size:.8rem;transition:all .2s;height:39px;display:flex;align-items:center}
+.rm-btn:hover{border-color:var(--err);color:var(--err)}
+/* HEX VISUAL */
+.hex-selector{display:flex;align-items:center;gap:16px;padding:12px;background:rgba(10,14,26,.4);border:1px solid rgba(201,168,76,.12);border-radius:2px}
+.hex-svg-wrap{flex-shrink:0}
+.hex-select-label{font-size:.78rem;color:var(--cream);font-weight:300;line-height:1.6}
+/* BUTTONS */
+.btn-row{display:flex;justify-content:space-between;align-items:center;margin-top:28px;gap:12px}
+.btn{font-family:'Spectral',serif;font-size:.75rem;letter-spacing:.2em;text-transform:uppercase;padding:12px 24px;border-radius:2px;cursor:pointer;transition:all .25s;border:none;font-weight:500}
+.btn-p{background:var(--gold);color:var(--navy);flex:1;max-width:200px}
+.btn-p:hover{background:var(--gold-light);box-shadow:0 4px 18px rgba(201,168,76,.3);transform:translateY(-1px)}
+.btn-g{background:transparent;color:var(--muted);border:1px solid var(--border);padding:11px 20px}
+.btn-g:hover{border-color:var(--border-h);color:var(--cream)}
+.btn-s{background:linear-gradient(135deg,var(--gold),var(--gold-light));color:var(--navy);flex:1;font-weight:700;letter-spacing:.2em}
+.btn-s:hover{box-shadow:0 6px 24px rgba(201,168,76,.4);transform:translateY(-1px)}
+.btn-s:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.btn-save{display:flex;align-items:center;gap:6px;padding:10px 18px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Spectral',serif;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.btn-save:hover{border-color:var(--gold);color:var(--gold-light)}
+/* ERROR */
+.srv-err{display:none;padding:10px 13px;margin-top:12px;border:1px solid rgba(192,57,43,.5);border-radius:2px;background:rgba(192,57,43,.08);color:#e07070;font-size:.8rem;font-style:italic}
+.srv-err.show{display:block}
+/* SPINNER */
+.spin-dot{display:none;width:15px;height:15px;border-radius:50%;border:2px solid rgba(10,14,26,.35);border-top-color:var(--navy);animation:spin2 .8s linear infinite;margin:0 auto}
+@keyframes spin2{to{transform:rotate(360deg)}}
+/* SUCCESS */
+.ok-panel{display:none;animation:fadeIn .5s ease both}
+.ok-panel.show{display:block}
+.ok-sigil{width:68px;height:68px;margin:0 auto 18px;display:block}
+.ok-title{font-family:'Playfair Display',serif;font-size:1.6rem;color:var(--gold-light);margin-bottom:8px;text-align:center}
+.ok-sub{font-size:.84rem;color:var(--muted);font-style:italic;max-width:340px;margin:0 auto 20px;line-height:1.7;font-weight:300;text-align:center}
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.scard{padding:14px 16px;border:1px solid var(--border);border-radius:2px;background:rgba(10,14,26,.6)}
+.scard-label{font-size:.6rem;letter-spacing:.26em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.scard-val{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold)}
+.scard-note{font-size:.68rem;color:var(--muted);font-style:italic;margin-top:2px}
+.scard.receives .scard-val{color:var(--ok)}   /* green = community pays you */
+.scard.owes     .scard-val{color:#e07070}      /* red   = you owe           */
+/* BREAKDOWN */
+#result-section{margin-top:4px}
+.breakdown{border:1px solid var(--border);border-radius:2px;overflow:hidden}
+.bk-section{padding:5px 12px 2px;font-size:.6rem;letter-spacing:.2em;text-transform:uppercase;border-bottom:1px solid rgba(201,168,76,.08)}
+.bk-section.inc{background:rgba(46,204,113,.04);color:var(--ok)}
+.bk-section.tax{background:rgba(192,57,43,.04);color:#e07070}
+.bk-row{display:flex;justify-content:space-between;padding:7px 12px;font-size:.81rem;border-bottom:1px solid rgba(201,168,76,.07)}
+.bk-row:last-child{border-bottom:none}
+.bk-val{font-family:'Playfair Display',serif;font-size:.88rem}
+.bk-val.plus{color:var(--ok)}
+.bk-val.minus{color:#e07070}
+.bk-row.total{border-top:1px solid var(--border);font-weight:500;background:rgba(0,0,0,.15)}
+.bk-row.total .bk-label{color:var(--cream)}
+.save-row{display:flex;justify-content:flex-end;margin-top:10px}
+.ref-notice{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;background:rgba(192,57,43,.08);border:1px solid rgba(192,57,43,.35);border-radius:2px;margin-bottom:22px;font-size:.8rem;color:#d08080;line-height:1.6;font-weight:300}
+.ref-notice svg{flex-shrink:0;margin-top:2px}
+/* FOOTER */
+footer{grid-column:1/-1;border-top:1px solid var(--border);padding:18px;text-align:center;font-size:.67rem;color:var(--muted);letter-spacing:.1em}
+/* ANIM */
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* LANDING MODE SELECT */
+.mode-select{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;max-width:420px;margin:0 auto;position:relative}
+.mode-select-row4{grid-column:1/-1;display:flex;justify-content:center}
+.mode-video-wrap{position:relative;width:100%;max-width:420px;margin:0 auto;border-radius:6px;overflow:hidden;background:#000}
+.mode-video-wrap video{display:block;width:100%;height:auto;opacity:.85}
+.mode-video-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:2;background:rgba(10,14,26,.55);padding:16px}
+.mode-card{flex:1 1 85px;min-width:85px;max-width:110px;padding:10px 6px;border:1px solid rgba(201,168,76,.35);border-radius:4px;background:linear-gradient(160deg,rgba(26,36,64,.88),rgba(17,24,39,.92));cursor:pointer;text-align:center;transition:all .3s;position:relative;overflow:hidden;transform:translateZ(0)}
+.mode-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:0;transition:opacity .3s}
+.mode-card:hover{border-color:var(--gold-light);box-shadow:0 0 24px rgba(201,168,76,.2);transform:translateY(-2px)}
+.mode-card:hover::before{opacity:1}
+.mode-icon{font-size:1rem;margin-bottom:4px}
+.mode-title{font-family:'Playfair Display',serif;font-size:.61rem;color:var(--gold-light);margin-bottom:2px}
+.mode-desc{font-size:.44rem;color:var(--muted);font-weight:300;line-height:1.5}
+/* Energy Charts */
+.echart-wrap{max-width:420px;margin:0 auto;padding:20px 16px;background:#111;border:1px solid rgba(232,93,4,.3);border-top:2px solid #f4c430;position:relative;overflow:hidden;box-shadow:0 4px 30px rgba(232,93,4,.1)}
+.echart-wrap+.echart-wrap{margin-top:16px}
+#energy-charts-section{width:100%}
+.echart-title{font-family:'Playfair Display',serif;font-size:.85rem;letter-spacing:.1em;color:#e85d04;margin-bottom:14px;border-bottom:1px solid rgba(232,93,4,.2);padding-bottom:6px}
+.echart-bars{display:flex;align-items:flex-end;gap:4px;height:220px;border-bottom:1px solid rgba(232,93,4,.3);margin-bottom:6px}
+.echart-bar-g{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.echart-bar{width:100%;max-width:48px;background:linear-gradient(180deg,#f4c430,#e85d04 50%,#9d4e07);border-top:2px solid #ffe066;box-shadow:0 0 12px rgba(232,93,4,.3);transition:filter .2s}
+.echart-bar.arc{background:linear-gradient(180deg,#ffe066,#f4c430 40%,#b8860b)}
+.echart-bar:hover{filter:brightness(1.3)}
+.echart-val{font-size:.55rem;color:#f4c430;text-align:center;margin-bottom:2px;font-weight:700;letter-spacing:.02em}
+.echart-labels{display:flex;gap:4px}
+.echart-lbl{flex:1;text-align:center;font-size:.42rem;color:#7a6f60;font-weight:600;text-transform:uppercase;line-height:1.2;letter-spacing:.02em;padding-top:4px}
+.echart-lbl.hi{color:#e8e0d0}
+.echart-note{text-align:center;font-size:.48rem;color:#7a6f60;margin-top:8px;letter-spacing:.06em;text-transform:uppercase}
+/* Glitter canvas */
+#glitter-canvas{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9999;will-change:transform}
+/* Mobile fix */
+.hand-img{display:none}
+@media(max-width:600px){
+  .disclaimer p{font-size:.62rem !important;padding:6px 10px !important}
+  .shead{font-size:.9rem !important}
+  .sdesc{font-size:.68rem !important}
+  label{font-size:.68rem !important}
+  .frow{gap:8px !important}
+  .field input,.field select{font-size:.82rem !important;padding:8px 10px !important}
+  .btn-row{padding:10px 0 !important}
+  #mode-select-panel{padding-bottom:200px !important}
+}
+/* PC front page — 1700px wide layout */
+@media(min-width:900px){
+  #mode-select-panel{
+    width:100%;
+    max-width:1700px;
+    margin:0 auto;
+    padding:0 20px;
+  }
+  .video-hands-wrap{
+    display:flex;
+    align-items:stretch;
+    justify-content:center;
+    width:100%;
+    max-width:1700px;
+    margin:0 auto;
+    gap:0;
+  }
+  .hand-img{
+    display:block;
+    flex:0 0 23.53%;
+    width:23.53%;
+    max-width:400px;
+    height:750px;
+    object-fit:cover;
+    object-position:center;
+    flex-shrink:0;
+    opacity:.92;
+    filter:drop-shadow(0 0 12px rgba(201,168,76,.25));
+  }
+  .mode-video-wrap{
+    flex:1 1 auto;
+    height:750px;
+    max-width:900px;
+    min-width:0;
+    overflow:hidden;
+  }
+  .mode-video-wrap video{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    object-position:center;
+  }
+  .mode-select{display:grid;grid-template-columns:repeat(4,1fr);max-width:740px;gap:14px;margin:0 auto}
+  .mode-select-row4{grid-column:1/-1;display:flex;justify-content:center}
+  .mode-select-row4 .mode-card{width:170px}
+  .mode-card{flex:1 1 136px;min-width:120px;max-width:170px;padding:19px 12px}
+  .mode-icon{font-size:1.5rem;margin-bottom:7px}
+  .mode-title{font-size:.85rem}
+  .mode-desc{font-size:.58rem}
+  #energy-charts-section{
+    width:1700px;
+    max-width:100%;
+    margin:0 auto;
+  }
+  .echart-wrap{
+    width:100%;
+    max-width:none;
+    padding:16px 40px;
+    margin:0;
+  }
+  .echart-bars{height:380px;gap:8px}
+  .echart-bar-g{flex:1}
+  .echart-bar{max-width:none}
+  .echart-title{font-size:1.4rem}
+  .echart-val{font-size:.9rem}
+  .echart-lbl{font-size:.72rem}
+  .echart-note{font-size:.68rem}
+  .echart-ratio{font-size:3rem !important}
+  .echart-ratio-sub{font-size:1rem !important}
+}
+/* UPDATE FLOW */
+.upd-warn{background:rgba(192,57,43,.1);border:1px solid rgba(192,57,43,.45);border-radius:3px;padding:14px 16px;margin-bottom:22px;color:#e07070;font-size:1rem;font-weight:500;line-height:1.6}
+.upd-field-group{margin-bottom:18px}
+/* #upd-panel visibility controlled by JS inline style */
+.field-preview{background:rgba(10,14,26,.6);border:1px solid rgba(201,168,76,.15);border-radius:2px;padding:9px 12px;font-size:.85rem;color:var(--muted);margin-top:6px;font-style:italic}
+
+/* RESPONSIVE */
+@media(max-width:860px){.panel{padding:24px 18px}.frow{grid-template-columns:1fr}.frow.tri{grid-template-columns:1fr 1fr}header{padding:24px 14px 20px}.summary-grid{grid-template-columns:1fr}#upd-panel,#tax-panel,#reg-form-area{padding:20px 16px 40px}}
+@media(max-width:480px){.sline{width:30px}.slabel{display:none}.tog-group{flex-direction:column}.frow.tri{grid-template-columns:1fr}}
+</style>
+<script>
+// ── QR Code helper (server-rendered SVG, no CDN needed) ──────────────────
+function arkQR(container, text, size) {
+  container.innerHTML = '';
+  if (!text) return;
+  var img = document.createElement('img');
+  var px = Math.round((size || 220) / 35);
+  img.src = '/api/qr?px=' + px + '&text=' + encodeURIComponent(text);
+  img.style.display = 'block';
+  img.style.width = (size || 220) + 'px';
+  img.style.height = (size || 220) + 'px';
+  img.style.imageRendering = 'pixelated';
+  img.alt = 'QR Code';
+  container.appendChild(img);
+}
+</script>
+</head>
+<body>
+
+<!-- ═══ WELCOME POPUP ═══════════════════════════════════════════════════════ -->
+<div id="welcome-overlay" style="
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  background:rgba(5,4,3,.96);
+  z-index:9999;
+  display:flex;align-items:flex-start;justify-content:center;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;
+  font-family:'Spectral',Georgia,serif;
+">
+  <div style="
+    max-width:680px;width:92%;
+    background:linear-gradient(160deg,#0e0d0a,#13120e);
+    border:1px solid rgba(201,168,76,.3);
+    border-radius:4px;
+    padding:48px 52px 40px;
+    margin:40px auto 300px;
+    position:relative;
+    text-align:center;
+  ">
+    <!-- gold top bar -->
+    <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#c9a84c,transparent);border-radius:4px 4px 0 0"></div>
+
+    <!-- Hexagon icon -->
+    <div style="font-size:38px;margin-bottom:14px;color:#c9a84c">⬡</div>
+
+    <!-- Title -->
+    <h1 style="
+      font-family:'Playfair Display',Georgia,serif;
+      font-size:22px;font-weight:700;
+      color:#c9a84c;
+      letter-spacing:.04em;
+      margin-bottom:22px;
+    ">Welcome To Arkology</h1>
+
+    <!-- Declaration excerpt -->
+    <p style="
+      font-size:14px;
+      font-style:italic;
+      color:#c8bfa8;
+      line-height:1.85;
+      margin-bottom:32px;
+      text-align:left;
+    ">
+      &ldquo;We hold these truths to be self-evident, that all men are created equal,
+      that they are endowed by their Creator with certain unalienable Rights, that among
+      these are Life, Liberty and the pursuit of Happiness.&#8202;&mdash;&#8202;That to
+      secure these rights, Governments are instituted among Men, deriving their just powers
+      from the consent of the governed,&#8202;&mdash;&#8202;That whenever any Form of
+      Government becomes destructive of these ends, it is the Right of the People to alter
+      or to abolish it, and to institute new Government, laying its foundation on such
+      principles and organizing its powers in such form, as to them shall seem most likely
+      to effect their Safety and Happiness.&rdquo;
+    </p>
+
+
+    <!-- 30-Minute Walkthrough button -->
+    <div style="text-align:center;margin-bottom:18px">
+      <a href="https://youtu.be/5O52MJP6G8Y" target="_blank" rel="noopener"
+         style="display:inline-flex;align-items:center;gap:8px;padding:10px 22px;background:rgba(220,0,0,.1);border:1px solid rgba(220,0,0,.35);border-radius:3px;color:#ff6060;font-family:'Josefin Sans',sans-serif;font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;transition:all .2s"
+         onmouseover="this.style.background='rgba(220,0,0,.22)'" onmouseout="this.style.background='rgba(220,0,0,.1)'">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        30 Minute Walkthrough
+      </a>
+    </div>
+
+    <!-- Social media buttons -->
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:28px">
+      <a href="https://www.youtube.com/@arkology_city" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:7px;padding:9px 18px;background:rgba(255,0,0,.1);border:1px solid rgba(255,80,80,.35);border-radius:3px;color:#ff6060;font-family:'Josefin Sans',sans-serif;font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;transition:all .2s" onmouseover="this.style.background='rgba(255,0,0,.2)'" onmouseout="this.style.background='rgba(255,0,0,.1)'">
+        <svg width="14" height="10" viewBox="0 0 24 17" fill="currentColor"><path d="M23.5 2.5s-.3-2-1.2-2.8C21.1-.5 19.8-.5 19.2-.5c-3.4-.2-8.4-.2-8.4-.2h0S5.8-.7 2.4-.5C1.8-.5.5-.5-.4.2-1.3 1-1.5 2.5-1.5 2.5S-1.8 4.7-1.8 6.9v2.1c0 2.2.3 4.4.3 4.4s.3 2 1.2 2.8c1.1.8 2.6.8 3.3 1 2.4.2 10.2.3 10.2.3s5.1 0 8.5-.3c.6-.1 1.9-.1 2.8-.8.9-.8 1.2-2.8 1.2-2.8s.3-2.2.3-4.4V6.9c0-2.2-.3-4.4-.3-4.4zM9.7 11.5V4.8l6.5 3.4-6.5 3.3z"/></svg>
+        YouTube
+      </a>
+      <a href="https://discord.gg/WGx2TWU" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:7px;padding:9px 18px;background:rgba(88,101,242,.1);border:1px solid rgba(88,101,242,.35);border-radius:3px;color:#8890f5;font-family:'Josefin Sans',sans-serif;font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;transition:all .2s" onmouseover="this.style.background='rgba(88,101,242,.2)'" onmouseout="this.style.background='rgba(88,101,242,.1)'">
+        <svg width="14" height="11" viewBox="0 0 71 55" fill="currentColor"><path d="M60.1 4.9A58.6 58.6 0 0 0 45.5.4a.2.2 0 0 0-.3.1 40.8 40.8 0 0 0-1.8 3.7 54.1 54.1 0 0 0-16.3 0A37.7 37.7 0 0 0 25.3.5a.2.2 0 0 0-.3-.1A58.5 58.5 0 0 0 10.4 4.9a.2.2 0 0 0-.1.1C1.5 17.8-1 30.4.3 42.8a.2.2 0 0 0 .1.2 58.9 58.9 0 0 0 17.7 9 .2.2 0 0 0 .3-.1c1.4-1.9 2.6-3.8 3.6-5.9a.2.2 0 0 0-.1-.3 38.7 38.7 0 0 1-5.5-2.6.2.2 0 0 1 0-.4l1.1-.8a.2.2 0 0 1 .2 0c11.5 5.3 24 5.3 35.4 0a.2.2 0 0 1 .2 0l1.1.8a.2.2 0 0 1 0 .4 36.3 36.3 0 0 1-5.5 2.6.2.2 0 0 0-.1.3c1.1 2 2.3 4 3.6 5.9a.2.2 0 0 0 .3.1 58.7 58.7 0 0 0 17.8-9 .2.2 0 0 0 .1-.2c1.5-15.4-2.5-28-10.5-39.6a.2.2 0 0 0-.2-.2zM23.7 35.2c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2c3.6 0 6.5 3.3 6.4 7.2 0 4-2.8 7.2-6.4 7.2zm23.7 0c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2c3.6 0 6.5 3.3 6.4 7.2 0 4-2.8 7.2-6.4 7.2z"/></svg>
+        Discord
+      </a>
+      <a href="https://www.amazon.com/dp/B0GH648JXX?binding=paperback" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:7px;padding:9px 18px;background:rgba(201,168,76,.1);border:1px solid rgba(201,168,76,.35);border-radius:3px;color:#c9a84c;font-family:'Josefin Sans',sans-serif;font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;transition:all .2s" onmouseover="this.style.background='rgba(201,168,76,.2)'" onmouseout="this.style.background='rgba(201,168,76,.1)'">
+        <svg width="13" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-1 14H7v-2h10zm0-4H7v-2h10zm0-4H7V6h10z"/></svg>
+        Book
+      </a>
+    </div>
+
+    <!-- Buttons -->
+    <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
+      <button onclick="document.getElementById('welcome-overlay').style.display='none'; stopIntroAudio();" style="
+        padding:11px 34px;
+        background:linear-gradient(135deg,#3a2f0f,#c9a84c);
+        border:none;border-radius:3px;
+        color:#080807;
+        font-family:'Josefin Sans',sans-serif;
+        font-size:11px;font-weight:700;
+        letter-spacing:.18em;text-transform:uppercase;
+        cursor:pointer;
+        transition:all .2s;
+      "
+      onmouseover="this.style.filter='brightness(1.12)'"
+      onmouseout="this.style.filter='none'"
+      >Continue →</button>
+    </div>
+
+    <!-- gold bottom bar -->
+    <div style="position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(201,168,76,.2),transparent)"></div>
+  </div>
+</div>
+
+<div class="bg-layer"></div><div class="hex-bg"></div>
+<div class="page">
+
+<!-- DISCLAIMER -->
+<div class="disclaimer" id="main-disclaimer">
+  <p>⚠ <strong>WARNING:</strong> Lying to maximize your UBI and benefits, or to minimize your tax, will result in fines up to <strong>money stolen/tax avoided × 10</strong> and imprisonment up to <strong>1 year</strong>. Don't worry, you will get a jury.</p>
+</div>
+
+<main>
+  <!-- ═══ MODE SELECT ══════════════════════════════════════════════════ -->
+  <div id="mode-select-panel" style="padding:0">
+    <!-- Intro audio — plays once, stops on any card click -->
+    <audio id="intro-audio" src="/static/creatrix_intro.mp4" preload="auto" playsinline webkit-playsinline></audio>
+    <div class="video-hands-wrap">
+    <img src="/static/left_hand.jpg" class="hand-img" alt="" aria-hidden="true">
+    <div class="mode-video-wrap">
+      <video id="ark-video" autoplay loop playsinline preload="auto"><source src="/ark.mp4" type="video/mp4"></video>
+      <!-- Audio toggle button -->
+      <button id="audio-btn" onclick="toggleAudio()" aria-label="Toggle audio" style="position:absolute;top:10px;left:10px;z-index:10;background:rgba(10,14,26,.72);border:1px solid rgba(201,168,76,.9);border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;backdrop-filter:blur(4px);" title="Toggle audio">
+        <span id="audio-icon" style="font-size:16px;line-height:1;user-select:none;">🔊</span>
+      </button>
+      <a href="/visitors" id="visitors-btn" style="position:absolute;top:10px;right:10px;z-index:10;background:rgba(10,14,26,.82);border:1px solid rgba(201,168,76,.5);border-radius:6px;padding:8px 12px;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:all .2s;backdrop-filter:blur(4px);text-decoration:none;color:var(--gold-light);min-width:160px" title="View Visitor Analytics">
+        <div style="font-family:Josefin Sans,sans-serif;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:2px">Monthly Visitors</div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+          <span style="font-family:Josefin Sans,sans-serif;font-size:11px;color:var(--muted)">Unique IPs</span>
+          <span id="visitor-count" style="font-family:Playfair Display,serif;font-size:16px;font-weight:700;color:var(--gold-light)">—</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+          <span style="font-family:Josefin Sans,sans-serif;font-size:11px;color:var(--muted)">Registered</span>
+          <span id="visitor-registered" style="font-family:Playfair Display,serif;font-size:16px;font-weight:700;color:var(--gold-light)">—</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+          <span style="font-family:Josefin Sans,sans-serif;font-size:11px;color:var(--muted)">Total Registered</span>
+          <span id="visitor-total-reg" style="font-family:Playfair Display,serif;font-size:14px;font-weight:700;color:var(--gold-light)">—</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+          <span style="font-family:Josefin Sans,sans-serif;font-size:11px;color:var(--muted)">% Registered</span>
+          <span id="visitor-pct" style="font-family:Playfair Display,serif;font-size:14px;font-weight:700;color:#6fcf97">—</span>
+        </div>
+      </a>
+      <div class="mode-video-overlay">
+        <!-- Header merged into video -->
+        <div style="text-align:center;margin-bottom:10px">
+          <svg class="sigil" viewBox="0 0 72 72" fill="none" style="width:50px;height:50px;margin-bottom:4px;filter:drop-shadow(0 0 10px rgba(201,168,76,.4))">
+            <polygon points="36,4 66,20 66,52 36,68 6,52 6,20" stroke="#c9a84c" stroke-width="1.5" fill="none"/>
+            <polygon points="36,14 56,25 56,47 36,58 16,47 16,25" stroke="#c9a84c" stroke-width=".8" fill="none" opacity=".5"/>
+            <circle cx="36" cy="36" r="8" stroke="#c9a84c" stroke-width="1" fill="none"/>
+            <line x1="36" y1="4" x2="36" y2="14" stroke="#c9a84c" stroke-width=".8"/>
+            <line x1="36" y1="58" x2="36" y2="68" stroke="#c9a84c" stroke-width=".8"/>
+            <line x1="6" y1="20" x2="16" y2="25" stroke="#c9a84c" stroke-width=".8"/>
+            <line x1="56" y1="47" x2="66" y2="52" stroke="#c9a84c" stroke-width=".8"/>
+            <line x1="66" y1="20" x2="56" y2="25" stroke="#c9a84c" stroke-width=".8"/>
+            <line x1="6" y1="52" x2="16" y2="47" stroke="#c9a84c" stroke-width=".8"/>
+            <circle cx="36" cy="36" r="2" fill="#c9a84c"/>
+          </svg>
+          <div style="font-family:'Playfair Display',serif;font-size:clamp(1.4rem,3.5vw,2.2rem);font-weight:700;letter-spacing:.18em;color:var(--gold-light);text-transform:uppercase;text-shadow:0 2px 12px rgba(0,0,0,.7)">Ark</div>
+          <div style="font-size:.65rem;font-weight:300;letter-spacing:.35em;color:#bbb;text-transform:uppercase;text-shadow:0 1px 6px rgba(0,0,0,.6)">Citizen Registry &amp; Enrollment</div>
+        </div>
+        <div style="text-align:center;margin-bottom:10px">
+          <div style="font-size:.65rem;color:#ccc;font-style:italic;font-weight:300;text-shadow:0 1px 4px rgba(0,0,0,.5)">Select an option to continue</div>
+        </div>
+        <div class="mode-select">
+          <div class="mode-card" onclick="selectMode('new')">
+            <div class="mode-icon">📋</div>
+            <div class="mode-title">New Resident</div>
+            <div class="mode-desc">Register as a citizen of the Ark for the first time</div>
+          </div>
+          <div class="mode-card" onclick="window.location.href='/citizen-portal'">
+            <div class="mode-icon">🔐</div>
+            <div class="mode-title">Citizen Portal</div>
+            <div class="mode-desc">Update info, pay taxes, calendar, bonds, elections &amp; more</div>
+          </div>
+          <div class="mode-card" onclick="window.location.href='/arena'">
+            <div class="mode-icon">🏟️</div>
+            <div class="mode-title">Arena Auctions</div>
+            <div class="mode-desc">Invest in local businesses at live Collective Capitalism events</div>
+          </div>
+          <div class="mode-card" onclick="window.location.href='/ark-map'">
+            <div class="mode-icon">🗺️</div>
+            <div class="mode-title">Ark Map</div>
+            <div class="mode-desc">Explore Arkology locations worldwide — add your own city</div>
+          </div>
+          <div class="mode-card" onclick="window.location.href='/prop'">
+            <div class="mode-icon">📺</div>
+            <div class="mode-title">Arkology TV</div>
+            <div class="mode-desc">Short videos — swipe to explore</div>
+          </div>
+          <div class="mode-card" onclick="window.open('/static/The_Covenant_of_The_Ark_6-2.pdf','_blank')">
+            <div class="mode-icon">📜</div>
+            <div class="mode-title">6 Page Constitution</div>
+            <div class="mode-desc">Read the founding document of the Ark</div>
+          </div>
+          <div class="mode-card" onclick="window.open('https://docs.google.com/spreadsheets/d/1dMV8Doick9EIiawHTqPc94Z7PflKmRFe/edit?usp=sharing&ouid=110776969721072094133&rtpof=true&sd=true','_blank')">
+            <div class="mode-icon">📊</div>
+            <div class="mode-title">Budget Estimates</div>
+            <div class="mode-desc">View the community budget planning spreadsheet</div>
+          </div>
+          <div class="mode-card" onclick="window.open('/faq','_blank')">
+            <div class="mode-icon">❓</div>
+            <div class="mode-title">Frequently Asked Questions</div>
+            <div class="mode-desc">New to the Ark? Learn how everything works</div>
+          </div>
+          <div class="mode-card" onclick="showArchitecturePanel()">
+            <div class="mode-icon">🏛️</div>
+            <div class="mode-title">Arkology Architecture</div>
+            <div class="mode-desc">Blueprints, drone flyovers &amp; infrastructure</div>
+          </div>
+          <div class="mode-card" onclick="window.open('/budget-history','_blank')">
+            <div class="mode-icon">📊</div>
+            <div class="mode-title">Budget History</div>
+            <div class="mode-desc">Balancing multiplier &amp; budget over time</div>
+          </div>
+          <div class="mode-card" onclick="window.open('https://youtu.be/_Yoa0joTm0k','_blank')">
+            <div class="mode-icon">🎵</div>
+            <div class="mode-title">Anthem</div>
+            <div class="mode-desc">Listen to the Ark community anthem</div>
+          </div>
+          <div class="mode-card" onclick="window.open('/build-your-ark','_blank')">
+            <div class="mode-icon">🏗️</div>
+            <div class="mode-title">Build Your Own Ark</div>
+            <div class="mode-desc">Design and customize your own Arkology</div>
+          </div>
+          <div class="mode-card" onclick="window.open('/static/Panarchist_Constitution.pdf','_blank')">
+            <div class="mode-icon">⚔️</div>
+            <div class="mode-title">Military Contract</div>
+            <div class="mode-desc">The Panarchist Constitution — federated defense &amp; rights</div>
+          </div>
+          <div class="mode-card" onclick="window.location.href='/visualizers'">
+            <div class="mode-icon">📊</div>
+            <div class="mode-title">Visualizers</div>
+            <div class="mode-desc">Music · Hashtag · Asset markets &amp; crypto</div>
+          </div>
+          <div class="mode-card" onclick="window.location.href='/maga-rampage'">
+            <div class="mode-icon">🇺🇸</div>
+            <div class="mode-title">MAGA Rampage</div>
+            <div class="mode-desc">Play the MAGA Rampage arcade game</div>
+          </div>
+
+          <div class="mode-card" onclick="window.location.href='/charities'">
+            <div class="mode-icon">💝</div>
+            <div class="mode-title">View Charities</div>
+            <div class="mode-desc">See charity ratings, budgets, and monthly payments</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <img src="/static/right_hand.jpg" class="hand-img" alt="" aria-hidden="true">
+    </div><!-- /video-hands-wrap -->
+
+    <!-- Energy Charts -->
+    <div id="energy-charts-section"></div>
+  </div>
+
+  <!-- Architecture sub-panel — outside mode-select-panel so it isn't hidden with it -->
+  <div id="architecture-panel" style="display:none;max-width:520px;margin:0 auto;padding:24px 20px">
+    <div style="background:linear-gradient(160deg,rgba(26,36,64,.92),rgba(17,24,39,.96));border:1px solid rgba(201,168,76,.22);border-radius:4px;padding:28px 24px;position:relative">
+      <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent);border-radius:4px 4px 0 0"></div>
+      <div style="font-family:'Playfair Display',serif;font-size:1.15rem;color:var(--gold-light);margin-bottom:18px">🏛️ Arkology Architecture</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="mode-card" onclick="window.open('https://www.youtube.com/playlist?list=PLmvUyUoRmaxNS-nN3QsueF3mr-5nQqfkt','_blank')" style="max-width:none;text-align:left;display:flex;align-items:center;gap:10px;padding:14px 12px">
+          <span style="font-size:1.4rem">📐</span>
+          <div><div class="mode-title">Blueprints</div><div class="mode-desc">Blueprint video series</div></div>
+        </div>
+        <div class="mode-card" onclick="window.open('https://www.youtube.com/playlist?list=PLmvUyUoRmaxNojFOEEPnx1P7LKvQmaKrr','_blank')" style="max-width:none;text-align:left;display:flex;align-items:center;gap:10px;padding:14px 12px">
+          <span style="font-size:1.4rem">🚁</span>
+          <div><div class="mode-title">Drone Flyovers</div><div class="mode-desc">Aerial footage</div></div>
+        </div>
+        <div class="mode-card" onclick="window.open('https://www.youtube.com/playlist?list=PLmvUyUoRmaxMlSY-l5QssWLchqvs0f35R','_blank')" style="max-width:none;text-align:left;display:flex;align-items:center;gap:10px;padding:14px 12px">
+          <span style="font-size:1.4rem">🔧</span>
+          <div><div class="mode-title">Ark Infrastructure</div><div class="mode-desc">Infrastructure build videos</div></div>
+        </div>
+        <div class="mode-card" onclick="window.open('https://www.youtube.com/watch?v=ry6u-3-KodI','_blank')" style="max-width:none;text-align:left;display:flex;align-items:center;gap:10px;padding:14px 12px">
+          <span style="font-size:1.4rem">🎬</span>
+          <div><div class="mode-title">60 Min Documentary</div><div class="mode-desc">Full Arkology documentary</div></div>
+        </div>
+        <div class="mode-card" onclick="window.open('/static/Arkology_Year_Zero_3rd_edition.pdf','_blank')" style="max-width:none;text-align:left;display:flex;align-items:center;gap:10px;padding:14px 12px">
+          <span style="font-size:1.4rem">📖</span>
+          <div><div class="mode-title">The Dawning Of Year Zero Book</div><div class="mode-desc">3rd edition — the founding vision of Arkology</div></div>
+        </div>
+      </div>
+      <div style="margin-top:18px">
+        <button onclick="hideArchitecturePanel()" style="padding:9px 18px;background:transparent;border:1px solid rgba(201,168,76,.25);border-radius:2px;color:var(--muted);font-family:'Spectral',serif;font-size:.72rem;letter-spacing:.15em;text-transform:uppercase;cursor:pointer">← Back</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ UPDATE FLOW ═══════════════════════════════════════════════════ -->
+  <div id="upd-panel">
+    <!-- Step U1: Verify identity -->
+    <div id="upd-step1" class="sform active">
+      <div class="shead">Update Citizen Record</div>
+      <div class="upd-warn">
+        ⚠ There is a chance this information will be audited. Lying to maximize your UBI and benefits, or to minimize your tax, carries a fine of <strong>money stolen/tax avoided × 10</strong> and up to <strong>1 year in prison</strong>. Don't worry, you will get a jury.
+      </div>
+      <div class="frow">
+        <div class="field" id="f-uid"><label>Resident Number</label><input id="upd-resnum" type="number" placeholder="e.g. 42" min="1"><span class="err-msg">Required</span></div>
+        <div class="field" id="f-upin">
+          <label>Password</label>
+          <input id="upd-pin" type="password" placeholder="Your portal password" autocomplete="current-password">
+          <span class="err-msg">Required</span>
+        </div>
+      </div>
+      <div id="upd-login-err" class="srv-err"></div>
+      <div class="btn-row">
+        <button class="btn btn-g" onclick="selectMode(null)">← Back</button>
+        <button class="btn btn-p" id="upd-verify-btn" onclick="updVerify()">
+          <span id="upd-verify-label">Verify Identity →</span>
+          <div class="spin-dot" id="upd-verify-spin"></div>
+        </button>
+      </div>
+    </div>
+
+    <!-- Step U2: Choose field + new value -->
+    <div id="upd-step2" class="sform" style="display:none">
+      <div class="shead">What would you like to update?</div>
+      <div class="sdesc">Only the selected field will be changed in the database</div>
+      <div class="upd-warn">
+        ⚠ There is a chance this information will be audited. Lying to maximize your UBI and benefits, or to minimize your tax, carries a fine of <strong>money stolen/tax avoided × 10</strong> and up to <strong>1 year in prison</strong>. Don't worry, you will get a jury.
+      </div>
+
+      <!-- Greeting -->
+      <div style="margin-bottom:18px;padding:10px 13px;border:1px solid rgba(201,168,76,.18);border-radius:2px;background:rgba(201,168,76,.04);font-size:.85rem;color:var(--cream)">
+        Logged in as: <strong id="upd-name" style="color:var(--gold-light)"></strong> &nbsp;·&nbsp; Res# <strong id="upd-resnum-display" style="color:var(--gold-light)"></strong>
+      </div>
+
+      <div class="frow full">
+        <div class="field">
+          <label>Field to Update</label>
+          <select id="upd-field-select" onchange="updFieldChange()">
+            <option value="">— Select a field —</option>
+            <optgroup label="Personal">
+              <option value="email">Email Address</option>
+              <option value="last_name">Last Name</option>
+              <option value="first_name">First Name</option>
+              <option value="address">Address</option>
+              <option value="year_born">Year Born</option>
+              <option value="sex">Sex</option>
+            </optgroup>
+            <optgroup label="Housing &amp; Assets">
+              <option value="sqft1">Property 1 — Sq-ft</option>
+              <option value="sqft2">Property 2 — Sq-ft</option>
+              <option value="hex_sides">Outer Hex Sides (Sunlight)</option>
+              <option value="shared">Shared Residents in Unit</option>
+              <option value="wealth_m">Net Worth ($M)</option>
+              <option value="mort_date">Month Home Purchased</option>
+            </optgroup>
+            <optgroup label="Family">
+              <option value="spouse_id">Spouse Resident ID</option>
+              <option value="marriage_date">Marriage Date</option>
+              <option value="child1">Child 1 — Date of Birth</option>
+              <option value="child2">Child 2 — Date of Birth</option>
+              <option value="child3">Child 3 — Date of Birth</option>
+              <option value="child4">Child 4 — Date of Birth</option>
+              <option value="child5">Child 5 — Date of Birth</option>
+            </optgroup>
+            <optgroup label="Civic">
+              <option value="jury">Jury Duty Willingness</option>
+              <option value="deputy">Deputy Role</option>
+              <option value="disabled">Disability Status</option>
+            </optgroup>
+            <optgroup label="Account">
+              <option value="bch">BCH Wallet Address</option>
+              <option value="ref1">Reference 1 (name)</option>
+              <option value="ref2">Reference 2 (name)</option>
+              <option value="phone">My Phone Number</option>
+              </optgroup>
+          </select>
+        </div>
+      </div>
+
+      <!-- Dynamic input area -->
+      <div id="upd-input-area" style="margin-top:8px;display:none">
+        <div class="frow full">
+          <div class="field">
+            <label id="upd-input-label">New Value</label>
+            <!-- text input -->
+            <input id="upd-val-text" type="text" placeholder="" style="display:none">
+            <!-- number input -->
+            <input id="upd-val-num" type="number" placeholder="" min="0" style="display:none">
+            <!-- month input -->
+            <input id="upd-val-month" type="month" style="display:none">
+            <!-- date input -->
+            <input id="upd-val-date" type="date" style="display:none">
+            <!-- select inputs -->
+            <select id="upd-val-sex" style="display:none">
+              <option value="M">Male</option>
+              <option value="W">Female</option>
+            </select>
+            <select id="upd-val-jury" style="display:none">
+              <option value="1">Willing</option>
+              <option value="0">Decline</option>
+            </select>
+            <select id="upd-val-deputy" style="display:none">
+              <option value="1">Applying</option>
+              <option value="0">N/A</option>
+            </select>
+            <select id="upd-val-disabled" style="display:none">
+              <option value="1">Registered Disabled</option>
+              <option value="0">N/A</option>
+            </select>
+            <select id="upd-val-hex" style="display:none">
+              <option value="0">0 — Interior unit</option>
+              <option value="1">1 — One outer wall</option>
+              <option value="2">2 — Corner unit</option>
+              <option value="3">3 — End unit</option>
+              <option value="4">4 — Near-outer</option>
+              <option value="5">5 — Almost fully exposed</option>
+              <option value="6">6 — Fully exposed hex</option>
+            </select>
+            <!-- PIN change -->
+            <input id="upd-val-pin1" type="password" inputmode="numeric" maxlength="4" placeholder="New PIN (4 digits)" style="display:none;letter-spacing:.3em;font-size:1.2rem;max-width:120px">
+            <input id="upd-val-pin2" type="password" inputmode="numeric" maxlength="4" placeholder="Confirm new PIN" style="display:none;letter-spacing:.3em;font-size:1.2rem;max-width:120px;margin-top:8px">
+            <span class="hint" id="upd-val-hint"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reason field for audit log -->
+      <div class="frow full" id="upd-reason-area">
+        <div class="field">
+          <label>Reason <span class="opt">(optional — for auditors)</span></label>
+          <input id="upd-reason" type="text" placeholder="e.g. Moved to new unit, updated net worth after sale..." autocomplete="off">
+        </div>
+      </div>
+
+      <div id="upd-field-err" class="srv-err"></div>
+      <div class="btn-row">
+        <button class="btn btn-g" onclick="updBack()">← Back</button>
+        <button class="btn btn-s" id="upd-save-btn" onclick="updSave()" style="display:none">
+          <span id="upd-save-label">Save Change</span>
+          <div class="spin-dot" id="upd-save-spin"></div>
+        </button>
+      </div>
+    </div>
+
+    <!-- Step U3: Civic result (same as registration success) -->
+    <div id="upd-step3" style="display:none">
+      <div class="shead" style="margin-bottom:18px">Record Updated</div>
+      <div id="upd-result-section">
+        <div class="summary-grid">
+          <div class="scard">
+            <div class="scard-label">Resident Number</div>
+            <div class="scard-val" id="upd-ok-resnum">—</div>
+            <div class="scard-note">Your permanent citizen ID</div>
+          </div>
+          <div class="scard" id="upd-nettax-card">
+            <div class="scard-label">Monthly Net</div>
+            <div class="scard-val" id="upd-ok-nettax">—</div>
+            <div class="scard-note" id="upd-ok-nettax-note"></div>
+          </div>
+        </div>
+        <div class="breakdown">
+          <div class="bk-section inc">Benefits (community pays you)</div>
+          <div id="upd-bk-income"></div>
+          <div class="bk-section tax">Taxes (you pay the community)</div>
+          <div id="upd-bk-taxes"></div>
+          <div class="bk-row total">
+            <span class="bk-label">Net (benefits − taxes)</span>
+            <span class="bk-val" id="upd-bk-total">—</span>
+          </div>
+        </div>
+        <div class="save-row">
+          <button class="btn-save" onclick="updSaveJPG()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Save as JPG
+          </button>
+          <button class="btn btn-g" onclick="updAnother()" style="margin-left:10px;padding:9px 18px;font-size:.72rem">Update Another Field</button>
+        </div>
+      </div>
+      <p style="font-size:.72rem;color:var(--muted);font-style:italic;margin-top:14px;text-align:center;font-weight:300">UBI and benefits are paid to your Bitcoin Cash address on the 1st of every month, multiplied by a percentage to automatically balance the budget of Arkology. The figures you see are a maximum. <span style="color:#e07070;font-style:normal">Taxes owed must be paid within 90 days or else you will be subject to a 30% fee. Failure to pay after 180 days will be subject to a 90% fee and you may be taken to court and kicked out of Arkology.</span></p>
+    </div>
+  </div>
+
+  <!-- ═══ PAY TAXES FLOW ════════════════════════════════════════════════ -->
+  <div id="tax-panel" style="display:none">
+
+    <!-- Step T1: Verify identity -->
+    <div id="tax-step1" class="sform" style="display:block">
+      <div class="shead">Pay Community Taxes</div>
+      <div class="sdesc">Enter your Resident Number and PIN to view your balance</div>
+      <div class="frow">
+        <div class="field" id="f-taxuid"><label>Resident Number</label>
+          <input id="tax-resnum" type="number" placeholder="e.g. 42" min="1">
+          <span class="err-msg">Required</span></div>
+        <div class="field" id="f-taxpin">
+          <label>Password</label>
+          <input id="tax-pin" type="password" placeholder="Your portal password" autocomplete="current-password">
+          <span class="err-msg">Required</span></div>
+      </div>
+      <div id="tax-login-err" class="srv-err"></div>
+      <div class="btn-row">
+        <button class="btn btn-g" onclick="selectMode(null)">← Back</button>
+        <button class="btn btn-p" id="tax-verify-btn" onclick="taxVerify()">
+          <span id="tax-verify-label">View Balance →</span>
+          <div class="spin-dot" id="tax-verify-spin"></div>
+        </button>
+      </div>
+    </div>
+
+    <!-- Step T2: Show balance + QR code -->
+    <div id="tax-step2" style="display:none">
+      <div class="shead">Taxes Owed</div>
+      <div style="margin-bottom:16px;padding:10px 13px;border:1px solid rgba(201,168,76,.18);border-radius:2px;background:rgba(201,168,76,.04);font-size:.85rem;color:var(--cream)">
+        Logged in as: <strong id="tax-name" style="color:var(--gold-light)"></strong>
+        &nbsp;·&nbsp; Res# <strong id="tax-resnum-display" style="color:var(--gold-light)"></strong>
+      </div>
+
+      <div id="tax-zero-msg" style="display:none;text-align:center;padding:28px 0;color:var(--muted);font-style:italic">
+        ✓ You have no outstanding taxes. Thank you for contributing!
+      </div>
+
+      <div id="tax-payment-area">
+        <div class="summary-grid" style="margin-bottom:16px">
+          <div class="scard owes">
+            <div class="scard-label">Total Owed</div>
+            <div class="scard-val" id="tax-owed-display">—</div>
+            <div class="scard-note" id="tax-months-note">Accumulated monthly taxes</div>
+          </div>
+          <div class="scard" style="background:rgba(10,14,26,.6)">
+            <div class="scard-label">BCH Equivalent</div>
+            <div class="scard-val" id="tax-bch-display" style="font-size:1.1rem;color:var(--gold-light)">—</div>
+            <div class="scard-note" id="tax-rate-note">Fetching live rate...</div>
+          </div>
+        </div>
+        <!-- Late fee info -->
+        <div id="tax-fee-banner" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:3px;font-size:.75rem;line-height:1.7"></div>
+        <div id="tax-fee-total" style="display:none;margin-bottom:14px;padding:10px 14px;background:rgba(192,57,43,.1);border:1px solid rgba(192,57,43,.3);border-radius:3px;font-size:.78rem;color:#e07070"></div>
+
+        <!-- QR Code -->
+        <div style="text-align:center;margin:18px 0">
+          <div style="font-size:.72rem;color:var(--muted);font-weight:300;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px">BCH Payment Address</div>
+          <div id="tax-qr-container" style="display:inline-block;background:#fff;padding:12px;border-radius:4px"></div>
+          <div style="margin-top:10px;font-size:.72rem;color:var(--muted);word-break:break-all;max-width:360px;margin:10px auto 0" id="tax-bch-addr"></div>
+          <div style="margin-top:6px;font-size:.72rem;color:var(--gold-light);font-style:italic" id="tax-memo-display"></div>
+        </div>
+
+        <!-- Text-based payment request for mobile / no camera -->
+        <div style="margin-top:14px">
+          <div style="font-size:.72rem;color:var(--muted);font-weight:300;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">Text Payment Request <span style="font-size:.65rem;color:var(--muted);text-transform:none;letter-spacing:0">(for mobile — paste into Electron Cash)</span></div>
+          <pre id="tax-text-request" style="font-size:.7rem;color:var(--cream);background:rgba(0,0,0,.4);border:1px solid rgba(201,168,76,.15);border-radius:3px;padding:10px 12px;white-space:pre-wrap;word-break:break-all;line-height:1.6;margin:0;font-family:'Courier New',monospace"></pre>
+          <button onclick="copyTaxRequest()" style="margin-top:6px;background:none;border:1px solid rgba(201,168,76,.3);color:var(--gold-light);font-size:.7rem;padding:5px 12px;border-radius:2px;cursor:pointer;letter-spacing:.06em" id="tax-copy-btn">📋 Copy URI</button>
+        </div>
+
+        <div style="background:rgba(192,57,43,.08);border:1px solid rgba(192,57,43,.25);border-radius:3px;padding:12px 14px;font-size:.75rem;color:#e07070;margin:14px 0;line-height:1.6">
+          ⚠ Include the <strong>payment memo</strong> in your BCH transaction description so your payment can be matched to your account. After sending, click the button below.
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-g" onclick="selectMode(null)">← Back</button>
+          <button class="btn btn-s" onclick="taxConfirmPayment()">
+            <span id="tax-confirm-label">I Have Sent Payment</span>
+            <div class="spin-dot" id="tax-confirm-spin"></div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step T3: Receipt -->
+    <div id="tax-step3" style="display:none">
+      <div class="shead" style="margin-bottom:16px">Payment Recorded ✓</div>
+      <div style="padding:14px 16px;background:rgba(39,174,96,.08);border:1px solid rgba(39,174,96,.3);border-radius:3px;margin-bottom:20px;font-size:.82rem;color:#6fcf97;line-height:1.7" id="tax-receipt-display"></div>
+      <div class="btn-row" style="justify-content:center">
+        <button class="btn-save" onclick="taxDownloadReceipt()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download Receipt
+        </button>
+        <button class="btn btn-g" onclick="selectMode(null)" style="margin-left:10px;padding:9px 18px;font-size:.72rem">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="reg-form-area">
+  <div class="progress" id="prog">
+    <div class="snode active" id="nd1"><div class="scirc active" id="sc1">I</div><span class="slabel">Identity</span></div>
+    <div class="sline" id="sl1"></div>
+    <div class="snode" id="nd2"><div class="scirc" id="sc2">II</div><span class="slabel">Account</span></div>
+    <div class="sline" id="sl2"></div>
+    <div class="snode" id="nd3"><div class="scirc" id="sc3">III</div><span class="slabel">References</span></div>
+    <div class="sline" id="sl3"></div>
+    <div class="snode" id="nd4"><div class="scirc" id="sc4">IV</div><span class="slabel">Assets</span></div>
+    <div class="sline" id="sl4"></div>
+    <div class="snode" id="nd5"><div class="scirc" id="sc5">V</div><span class="slabel">Civic</span></div>
+  </div>
+
+  <div class="panel">
+
+    <!-- ═══ STEP 1: Identity ═══════════════════════════════════════════════ -->
+    <div class="sform active" id="step1">
+      <div style="margin-bottom:12px"><button class="btn btn-g" onclick="selectMode(null)" style="font-size:.68rem;padding:6px 14px">← Back to Menu</button></div>
+      <div class="shead">Identity &amp; Contact</div>
+      <div class="sdesc">Your personal record within the Ark register</div>
+      <div class="frow">
+        <div class="field" id="f-fn"><label>First Name</label><input id="firstName" placeholder="Given name" autocomplete="given-name"><span class="err-msg">Required</span></div>
+        <div class="field" id="f-ln"><label>Last Name</label><input id="lastName" placeholder="Family name" autocomplete="family-name"><span class="err-msg">Required</span></div>
+      </div>
+      <div class="frow">
+        <div class="field" id="f-sx">
+          <label>Sex</label>
+          <div class="tog-group">
+            <div class="tog"><input type="radio" name="sex" id="sx-m" value="M"><label for="sx-m">Male</label></div>
+            <div class="tog"><input type="radio" name="sex" id="sx-f" value="W"><label for="sx-f">Female</label></div>
+          </div>
+          <span class="err-msg">Please select</span>
+        </div>
+        <div class="field" id="f-yb"><label>Year Born</label><input id="yearBorn" type="number" placeholder="e.g. 1990" min="1900" max="2025" autocomplete="bday-year"><span class="err-msg">Valid year required</span></div>
+      </div>
+      <div class="frow full">
+        <div class="field" id="f-em"><label>E-Mail</label><input id="email" type="email" placeholder="your@email.com" autocomplete="email"><span class="err-msg">Valid email required</span></div>
+      </div>
+      <div class="frow full">
+        <div class="field"><label>Address <span class="opt">(within the Ark)</span></label><input id="address" placeholder="e.g. 23 Lofty Lane" autocomplete="street-address"><span class="hint">Leave blank if currently unhoused</span></div>
+      </div>
+      <div class="btn-row"><div></div><button class="btn btn-p" onclick="go(1)">Continue →</button></div>
+    </div>
+
+    <!-- ═══ STEP 2: Account ════════════════════════════════════════════════ -->
+    <div class="sform" id="step2">
+      <div class="shead">Account &amp; Credentials</div>
+      <div class="sdesc">Secure your citizen record</div>
+      <div class="frow full">
+        <div class="field" id="f-pw"><label>Password</label><input id="password" type="password" placeholder="Create a strong passphrase" autocomplete="new-password"><span class="err-msg">At least 8 characters</span></div>
+      </div>
+      <div class="frow full">
+        <div class="field" id="f-cp"><label>Confirm Password</label><input id="confirmPw" type="password" placeholder="Re-enter your passphrase" autocomplete="new-password"><span class="err-msg">Passwords do not match</span></div>
+        <p style="font-size:.72rem;color:var(--muted);font-style:italic;margin:2px 0 14px;line-height:1.6">This gives you access to the Citizen Portal.</p>
+      </div>
+
+      <div class="div"><span>Optional</span></div>
+      <div class="frow full">
+        <div class="field"><label>BCH Address <span class="opt">(Bitcoin Cash wallet)</span></label><input id="bchAddress" placeholder="bitcoincash:q..." autocomplete="off"><span class="hint">For UBI disbursements, tax payments, and charity</span></div>
+      </div>
+      <div class="frow">
+        <div class="field"><label>Spouse Resident ID <span class="opt">(if applicable)</span></label><input id="spouseId" placeholder="e.g. 0042"></div>
+        <div class="field">
+          <label>Marriage Date <span class="opt">(month married)</span></label>
+          <input id="marriageDate" type="date">
+          <span class="hint">Men only — $2,400/mo for 6mo, $1,200/mo next 6mo</span>
+        </div>
+      </div>
+      <div class="frow">
+        <div class="field"><label>Your Phone Number <span class="opt">(optional)</span></label>
+          <input id="myPhone" type="tel" placeholder="e.g. 555-0100" autocomplete="off">
+          <span class="hint">For auditor contact only — not shared publicly. Auditors look up reference names and find phone numbers in the database.</span>
+        </div>
+      </div>
+      <div class="btn-row"><button class="btn btn-g" onclick="back(2)">← Back</button><button class="btn btn-p" onclick="go(2)">Continue →</button></div>
+    </div>
+
+
+    <!-- ═══ STEP 3: References ══════════════════════════════════════════════ -->
+    <div class="sform" id="step3">
+      <div class="shead">Community References <span style="font-size:.65rem;color:var(--muted);font-style:italic;font-weight:400">(Optional)</span></div>
+      <div class="sdesc">If you know existing Ark residents who can vouch for you, enter them here &mdash; or skip this step</div>
+      <div class="ref-notice">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#e07070" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span style="color:var(--muted)">References are optional. You may leave these fields blank and continue.</span>
+      </div>
+      <div style="margin-bottom:20px">
+        <div style="font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin-bottom:12px;font-weight:500">Reference 1</div>
+        <div class="frow">
+          <div class="field" id="f-r1f"><label>First Name</label><input id="ref1First" placeholder="First name (optional)" autocomplete="off"></div>
+          <div class="field" id="f-r1l"><label>Last Name</label><input id="ref1Last" placeholder="Last name (optional)" autocomplete="off"></div>
+        </div>
+        <div class="frow full" style="margin-top:8px">
+
+        </div>
+      </div>
+      <div style="margin-bottom:8px">
+        <div style="font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin-bottom:12px;font-weight:500">Reference 2</div>
+        <div class="frow">
+          <div class="field" id="f-r2f"><label>First Name</label><input id="ref2First" placeholder="First name (optional)" autocomplete="off"></div>
+          <div class="field" id="f-r2l"><label>Last Name</label><input id="ref2Last" placeholder="Last name (optional)" autocomplete="off"></div>
+        </div>
+        <div class="frow full" style="margin-top:8px">
+
+        </div>
+      </div>
+      <div id="ref-err" class="srv-err"></div>
+      <div class="btn-row">
+        <button class="btn btn-g" onclick="back(3)">← Back</button>
+        <button class="btn btn-p" id="ref-next-btn" onclick="checkRefs()">
+          <span id="ref-label">Continue →</span>
+          <div class="spin-dot" id="ref-spin"></div>
+        </button>
+      </div>
+    </div>
+
+    <!-- ═══ STEP 4: Assets ════════════════════════════════════════════════ -->
+    <div class="sform" id="step4">
+      <div class="shead">Assets &amp; Finances</div>
+      <div class="sdesc">Used to calculate your property tax, sunlight tax, wealth tax, and mortgage assistance</div>
+
+      <div class="div"><span>Property &amp; Housing</span></div>
+      <div class="frow">
+        <div class="field"><label>Property 1 — Sq-ft</label><input id="sqft1" type="number" placeholder="e.g. 1200" min="0" max="50000"><span class="hint">Enter 0 if you do not own property</span></div>
+        <div class="field"><label>Property 2 — Sq-ft <span class="opt">(if any)</span></label><input id="sqft2" type="number" placeholder="0" min="0" max="50000"></div>
+      </div>
+      <div class="frow">
+        <div class="field">
+          <label>Outer Hex Sides <span class="opt">(sunlight exposure)</span></label>
+          <select id="hexSides">
+            <option value="0">0 — Interior unit (no sunlight)</option>
+            <option value="1">1 — One outer wall</option>
+            <option value="2">2 — Corner unit</option>
+            <option value="3">3 — End unit</option>
+            <option value="4">4 — Near-outer</option>
+            <option value="5">5 — Almost fully exposed</option>
+            <option value="6">6 — Fully exposed hex</option>
+          </select>
+          <span class="hint">$600/side/month, divided by # of residents sharing the unit</span>
+        </div>
+        <div class="field">
+          <label>Shared Residents <span class="opt">(in your unit)</span></label>
+          <input id="sharedHousing" type="number" placeholder="1" min="1" max="20" value="1">
+          <span class="hint">Divides sunlight tax equally among all residents</span>
+        </div>
+      </div>
+
+      <!-- Live sunlight preview -->
+      <div id="sunlight-preview" style="padding:10px 12px;background:rgba(201,168,76,.05);border:1px solid rgba(201,168,76,.15);border-radius:2px;font-size:.8rem;color:var(--muted);margin-bottom:14px">
+        Sunlight tax: <strong id="sun-preview-val" style="color:var(--gold)">$0/mo</strong>
+      </div>
+
+      <div class="div"><span>Wealth</span></div>
+      <div class="frow full">
+        <div class="field"><label>Net Worth <span class="opt">(in $millions USD)</span></label><input id="wealthM" type="number" placeholder="e.g. 1.5" min="0" step="0.01"><span class="hint">Enter 0 or leave blank if under $100k net worth</span></div>
+      </div>
+
+      <div class="div"><span>Mortgage</span></div>
+      <div class="frow">
+        <div class="field">
+          <label>First Home?</label>
+          <div class="tog-group">
+            <div class="tog"><input type="radio" name="firstHome" id="fh-y" value="yes"><label for="fh-y">Yes</label></div>
+            <div class="tog"><input type="radio" name="firstHome" id="fh-n" value="no" checked><label for="fh-n">No / N/A</label></div>
+          </div>
+          <span class="hint">$75,000 frame rebate applied to mortgage</span>
+        </div>
+        <div class="field">
+          <label>Month Home Purchased <span class="opt">(if applicable)</span></label>
+          <input id="mortDate" type="date">
+          <span class="hint">Leave blank if renting or no mortgage</span>
+        </div>
+      </div>
+      <div class="btn-row"><button class="btn btn-g" onclick="back(4)">← Back</button><button class="btn btn-p" onclick="go(4)">Continue →</button></div>
+    </div>
+
+    <!-- ═══ STEP 4: Civic ════════════════════════════════════════════════ -->
+    <div class="sform" id="step5">
+      <div class="shead">Civic Participation</div>
+      <div class="sdesc">Community roles and family information</div>
+      <div class="frow">
+        <div class="field">
+          <label>Jury Duty</label>
+          <div class="tog-group">
+            <div class="tog"><input type="radio" name="jury" id="j-y" value="yes"><label for="j-y">Willing</label></div>
+            <div class="tog"><input type="radio" name="jury" id="j-n" value="no" checked><label for="j-n">Decline</label></div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Disability Status</label>
+          <div class="tog-group">
+            <div class="tog"><input type="radio" name="disabled" id="d-y" value="yes"><label for="d-y">Registered</label></div>
+            <div class="tog"><input type="radio" name="disabled" id="d-n" value="no" checked><label for="d-n">N/A</label></div>
+          </div>
+        </div>
+      </div>
+      <div class="frow full">
+        <div class="field">
+          <label>Deputy Role <span class="opt">(+$480/mo)</span></label>
+          <div class="tog-group">
+            <div class="tog"><input type="radio" name="deputy" id="dp-y" value="yes"><label for="dp-y">Applying</label></div>
+            <div class="tog"><input type="radio" name="deputy" id="dp-n" value="no" checked><label for="dp-n">N/A</label></div>
+          </div>
+          <span class="hint">Subject to council review</span>
+        </div>
+      </div>
+
+      <div class="div"><span>Children</span></div>
+      <p style="font-size:.78rem;color:var(--muted);font-style:italic;margin-bottom:12px;font-weight:300"><strong style="color:var(--cream);font-style:normal">Women:</strong> receive maternity pay per child under 3 — starting at $2,400/mo at birth, tapering over 3 years ($36,000 total per child).</p>
+      <div class="children-list" id="children-list"></div>
+      <button class="add-btn" id="add-child" onclick="addChild()" type="button">+ Add Child</button>
+
+      <div id="srv-err" class="srv-err"></div>
+      <div class="btn-row">
+        <button class="btn btn-g" onclick="back(5)">← Back</button>
+        <button class="btn btn-s" id="sub-btn" onclick="submitForm()">
+          <span id="sub-label">Enroll as Citizen</span>
+          <div class="spin-dot" id="sub-spin"></div>
+        </button>
+      </div>
+    </div>
+
+    <!-- ═══ SUCCESS ══════════════════════════════════════════════════════ -->
+    <div class="ok-panel" id="ok-panel">
+      <svg class="ok-sigil" viewBox="0 0 80 80" fill="none">
+        <polygon points="40,4 74,22 74,58 40,76 6,58 6,22" stroke="#c9a84c" stroke-width="1.5" fill="rgba(201,168,76,.06)"/>
+        <path d="M26 40l10 10 18-18" stroke="#c9a84c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="ok-title">Welcome to the Ark</div>
+      <p class="ok-sub">Your enrollment is confirmed and saved to the citizen registry.</p>
+
+      <div id="result-section">
+        <div class="summary-grid">
+          <div class="scard">
+            <div class="scard-label">Resident Number</div>
+            <div class="scard-val" id="ok-resnum">—</div>
+            <div class="scard-note">Your permanent citizen ID</div>
+          </div>
+          <div class="scard" id="ok-nettax-card">
+            <div class="scard-label">Monthly Net</div>
+            <div class="scard-val" id="ok-nettax">—</div>
+            <div class="scard-note" id="ok-nettax-note"></div>
+          </div>
+        </div>
+
+        <div class="breakdown">
+          <!-- Benefits section -->
+          <div class="bk-section inc">Benefits (community pays you)</div>
+          <div id="bk-income"></div>
+          <!-- Taxes section -->
+          <div class="bk-section tax">Taxes (you pay the community)</div>
+          <div id="bk-taxes"></div>
+          <!-- Total -->
+          <div class="bk-row total">
+            <span class="bk-label">Net (benefits − taxes)</span>
+            <span class="bk-val" id="bk-total">—</span>
+          </div>
+        </div>
+
+        <div class="save-row">
+          <button class="btn-save" onclick="saveJPG()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Save as JPG
+          </button>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:12px">
+          <button class="btn-save" onclick="selectMode(null)" style="background:transparent;border:1px solid rgba(201,168,76,.3);color:var(--gold-light)">← Back to Registry</button>
+        </div>
+      </div>
+
+      <p style="font-size:.72rem;color:var(--muted);font-style:italic;margin-top:14px;text-align:center;font-weight:300">UBI and benefits are paid to your Bitcoin Cash address on the 1st of every month, multiplied by a percentage to automatically balance the budget of Arkology. The figures you see are a maximum. <span style="color:#e07070;font-style:normal">Taxes owed must be paid within 90 days or else you will be subject to a 30% fee. Failure to pay after 180 days will be subject to a 90% fee and you may be taken to court and kicked out of Arkology.</span></p>
+    </div>
+
+  </div><!-- /panel -->
+  </div><!-- /reg-form-area -->
+</main>
+
+<div style="grid-column:1/-1;display:flex;justify-content:center;padding:0 20px"><div style="max-width:600px;width:100%;margin:30px auto 0;padding:14px 18px;background:rgba(201,168,76,.04);border:1px solid rgba(201,168,76,.15);border-radius:3px;text-align:center">
+  <div style="font-size:.72rem;color:var(--gold-light);letter-spacing:.08em;margin-bottom:4px;font-weight:600">Payment Schedule</div>
+  <div style="font-size:.68rem;color:var(--muted);line-height:1.7">UBI and Charity payments go out on the <strong style="color:var(--cream)">1st of every month</strong>, and Taxes owed are applied on the <strong style="color:var(--cream)">10th of every month</strong>.</div>
+</div></div>
+
+<footer>Ark Community · Citizen Registry v6.1 · Hexarchy Governance Charter</footer>
+</div><!-- /page -->
+
+<script>
+// ── Video audio toggle ────────────────────────────────────────────────────────
+function toggleAudio() {
+  const v = document.getElementById('ark-video');
+  const icon = document.getElementById('audio-icon');
+  const btn = document.getElementById('audio-btn');
+  if (!v) return;
+  v.muted = !v.muted;
+  if (v.muted) {
+    icon.textContent = '🔇';
+    btn.style.borderColor = 'rgba(201,168,76,.5)';
+  } else {
+    v.volume = 0.2;
+    icon.textContent = '🔊';
+    btn.style.borderColor = 'rgba(201,168,76,.9)';
+  }
+}
+// Start muted — do NOT auto-unmute on click (button handles it)
+
+let cur=1, childCount=0, childIds=[];
+const STEPS=5;
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function go(from)   { if (valid(from)) moveTo(from+1); }
+function back(from) { moveTo(from-1); }
+function moveTo(s)  {
+  document.getElementById('step'+cur).classList.remove('active');
+  updateProg(s); cur=s;
+  document.getElementById('step'+cur).classList.add('active');
+  document.querySelector('.panel').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function updateProg(to) {
+  ['I','II','III','IV','V'].forEach((l,i) => {
+    const n=i+1, nd=document.getElementById('nd'+n), sc=document.getElementById('sc'+n);
+    sc.classList.remove('active','done'); nd.classList.remove('active');
+    if(n<to){sc.classList.add('done');sc.textContent='✓';}
+    else if(n===to){sc.classList.add('active');nd.classList.add('active');sc.textContent=l;}
+    else sc.textContent=l;
+  });
+  for(let i=1;i<STEPS;i++) document.getElementById('sl'+i).classList.toggle('done',i<to);
+}
+
+// ── Validation ────────────────────────────────────────────────────────────────
+function valid(step) {
+  let ok=true;
+  if(step===1){
+    ok=req('f-fn','firstName')&&ok; ok=req('f-ln','lastName')&&ok;
+    ok=req('f-em','email','email')&&ok; ok=req('f-yb','yearBorn','year')&&ok;
+    const sx=!!document.querySelector('input[name="sex"]:checked');
+    document.getElementById('f-sx').classList.toggle('bad',!sx);
+    if(!sx)ok=false;
+  }
+  if(step===2){
+    const pw=document.getElementById('password').value;
+    const cp=document.getElementById('confirmPw').value;
+
+    const pwOk=pw.length>=8, cpOk=pw===cp&&cp!=='';
+    document.getElementById('f-pw').classList.toggle('bad',!pwOk);
+    document.getElementById('f-cp').classList.toggle('bad',!cpOk);
+    if(!pwOk||!cpOk)ok=false;
+  }
+  return ok;
+}
+function req(fid,iid,type='text'){
+  const f=document.getElementById(fid), i=document.getElementById(iid);
+  let ok;
+  if(type==='email') ok=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(i.value.trim());
+  else if(type==='year'){const y=parseInt(i.value);ok=y>=1900&&y<=new Date().getFullYear();}
+  else ok=i.value.trim().length>0;
+  f.classList.toggle('bad',!ok); return ok;
+}
+
+// ── Sunlight live preview ─────────────────────────────────────────────────────
+function updateSunPreview(){
+  const sides=parseInt(document.getElementById('hexSides').value)||0;
+  const shared=Math.max(1,parseInt(document.getElementById('sharedHousing').value)||1);
+  const tax=sides*600/shared;
+  document.getElementById('sun-preview-val').textContent=
+    tax>0?`$${tax.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}/mo`:'$0/mo';
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('hexSides').addEventListener('change',updateSunPreview);
+  document.getElementById('sharedHousing').addEventListener('input',updateSunPreview);
+});
+
+// ── Children ──────────────────────────────────────────────────────────────────
+function addChild(){
+  if(childCount>=5)return;
+  childCount++;
+  const id=Date.now();
+  childIds.push(id);
+  const maxDate=new Date().toISOString().split('T')[0];
+  const minDate=new Date(new Date().setFullYear(new Date().getFullYear()-15)).toISOString().split('T')[0];
+  const div=document.createElement('div');
+  div.className='child-row'; div.id='ch-'+id;
+  div.innerHTML=`
+    <div class="field">
+      <label>Child ${childCount} — Date of Birth</label>
+      <input type="date" id="dob-${id}" max="${maxDate}" min="${minDate}">
+      <span class="hint">Under 3 years = active maternity pay for women</span>
+    </div>
+    <button class="rm-btn" onclick="rmChild(${id})" type="button">✕</button>`;
+  document.getElementById('children-list').appendChild(div);
+  if(childCount>=5)document.getElementById('add-child').style.display='none';
+}
+function rmChild(id){
+  document.getElementById('ch-'+id)?.remove();
+  childIds=childIds.filter(x=>x!==id);
+  childCount=Math.max(0,childCount-1);
+  document.getElementById('add-child').style.display='flex';
+}
+
+// ── Reference check ──────────────────────────────────────────────────────────
+async function checkRefs(){
+  const btn=document.getElementById('ref-next-btn');
+  const lbl=document.getElementById('ref-label');
+  const spn=document.getElementById('ref-spin');
+  const err=document.getElementById('ref-err');
+
+  const r1f=document.getElementById('ref1First').value.trim();
+  const r1l=document.getElementById('ref1Last').value.trim();
+  const r2f=document.getElementById('ref2First').value.trim();
+  const r2l=document.getElementById('ref2Last').value.trim();
+
+  // If all fields blank, skip references entirely
+  if(!r1f && !r1l && !r2f && !r2l){ moveTo(4); return; }
+
+  err.classList.remove('show');
+  btn.disabled=true; lbl.style.display='none'; spn.style.display='block';
+
+  try{
+    const res=await fetch('/check-references',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        ref1First:r1f, ref1Last:r1l,
+        ref2First:r2f, ref2Last:r2l,
+      })
+    });
+    const raw=await res.text();
+    let data=null;
+    try{ data=JSON.parse(raw); }catch(_){ }
+    if(data===null){
+      err.textContent='The registry hit an error checking references (HTTP '+res.status+'). You can leave the reference fields blank to skip this step.';
+      err.classList.add('show');
+    } else if(data.success){
+      moveTo(4);
+    } else {
+      err.textContent=data.error||'Reference check failed.';
+      err.classList.add('show');
+    }
+  }catch(e){
+    err.textContent='Cannot reach server. Make sure START_SERVER.bat is running.';
+    err.classList.add('show');
+  }finally{
+    btn.disabled=false; lbl.style.display='inline'; spn.style.display='none';
+  }
+}
+
+// ── Submit ────────────────────────────────────────────────────────────────────
+async function submitForm(){
+  const btn=document.getElementById('sub-btn');
+  const lbl=document.getElementById('sub-label');
+  const spn=document.getElementById('sub-spin');
+  const err=document.getElementById('srv-err');
+  btn.disabled=true; lbl.style.display='none'; spn.style.display='block';
+  err.classList.remove('show');
+
+  const children=childIds
+    .map(id=>document.getElementById('dob-'+id)?.value)
+    .filter(Boolean)
+    .map(dob=>({dob}));
+
+  const payload={
+    firstName:    document.getElementById('firstName').value.trim(),
+    lastName:     document.getElementById('lastName').value.trim(),
+    sex:          document.querySelector('input[name="sex"]:checked')?.value||'',
+    yearBorn:     document.getElementById('yearBorn').value,
+    email:        document.getElementById('email').value.trim(),
+    address:      document.getElementById('address').value.trim(),
+    password:     document.getElementById('password').value,
+
+    bchAddress:   document.getElementById('bchAddress').value.trim(),
+    spouseId:     document.getElementById('spouseId').value.trim(),
+    marriageDate: document.getElementById('marriageDate').value||'',
+    wealthM:      document.getElementById('wealthM').value||'0',
+    sqft1:        document.getElementById('sqft1').value||'0',
+    sqft2:        document.getElementById('sqft2').value||'0',
+    hexSides:     document.getElementById('hexSides').value||'0',
+    sharedHousing:document.getElementById('sharedHousing').value||'1',
+    firstHome:    document.querySelector('input[name="firstHome"]:checked')?.value||'no',
+    mortDate:     document.getElementById('mortDate').value||'',
+    juryDuty:     document.querySelector('input[name="jury"]:checked')?.value||'no',
+    disabled:     document.querySelector('input[name="disabled"]:checked')?.value||'no',
+    deputy:       document.querySelector('input[name="deputy"]:checked')?.value||'no',
+    ref1First:    document.getElementById('ref1First').value.trim(),
+    ref1Last:     document.getElementById('ref1Last').value.trim(),
+    ref2First:    document.getElementById('ref2First').value.trim(),
+    ref2Last:     document.getElementById('ref2Last').value.trim(),
+    phone:        document.getElementById('myPhone')?.value?.trim() || '',
+    children,
+  };
+
+  try{
+    const res=await fetch('/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const raw=await res.text();
+    let data=null;
+    try{ data=JSON.parse(raw); }catch(_){ }
+    if(data===null){
+      // Server answered, but not with JSON — an application error, not a connection problem.
+      err.textContent='The registry hit an error while saving (HTTP '+res.status+'). Your details were not submitted. Please try again, or contact an administrator.';
+      err.classList.add('show');
+      btn.disabled=false; lbl.style.display='inline'; spn.style.display='none';
+      return;
+    }
+    if(data.success) showSuccess(data.residentId,data.taxes);
+    else{
+      err.textContent=data.error||'Registration failed. Please try again.';
+      err.classList.add('show');
+      btn.disabled=false; lbl.style.display='inline'; spn.style.display='none';
+    }
+  }catch(e){
+    err.textContent='Cannot reach server. Make sure START_SERVER.bat is running.';
+    err.classList.add('show');
+    btn.disabled=false; lbl.style.display='inline'; spn.style.display='none';
+  }
+}
+
+// ── Success screen ────────────────────────────────────────────────────────────
+function fmt(v){return v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+
+function showSuccess(resId, t){
+  for(let i=1;i<=STEPS;i++) document.getElementById('step'+i).classList.remove('active');
+  document.getElementById('prog').style.opacity='.2';
+
+  document.getElementById('ok-resnum').textContent='#'+resId;
+
+  const net=t.net_tax;
+  const netEl=document.getElementById('ok-nettax');
+  const noteEl=document.getElementById('ok-nettax-note');
+  const card=document.getElementById('ok-nettax-card');
+  card.classList.remove('receives','owes');
+  const a19PctReg = t.a19 ? (t.a19*100).toFixed(1)+'%' : '';
+  if(net>0){
+    netEl.textContent='+$'+fmt(net)+'/mo';
+    noteEl.textContent='Community pays you'+(a19PctReg?' · A19 multiplier: '+a19PctReg:'');
+    card.classList.add('receives');
+  }else if(net<0){
+    netEl.textContent='−$'+fmt(Math.abs(net))+'/mo';
+    noteEl.textContent='You owe this to the community monthly';
+    card.classList.add('owes');
+  }else{
+    netEl.textContent='$0.00/mo';
+    noteEl.textContent='Balanced';
+  }
+
+  // Benefits rows (all show as green PLUS)
+  const maternityRows=[];
+  if(t.maternity_each&&t.maternity_each.length){
+    t.maternity_each.forEach((a,i)=>{if(a>0)maternityRows.push([`Maternity — Child ${i+1}`,a]);});
+  }else if(t.maternity>0){
+    maternityRows.push(['Maternity Pay',t.maternity]);
+  }
+  const incomeRows=[
+    [`Age-Based UBI (age ${t.age})`,t.ubi],
+    ['Disability Pay',t.disability_pay],
+    ['Deputy Pay',t.deputy_pay],
+    ...maternityRows,
+    ['Marriage Bonus',t.marriage_bonus],
+    ['Mortgage Assistance',t.mort_assist],
+  ].filter(([,v])=>v>0);
+
+  // Tax rows (all show as red MINUS)
+  const taxRows=[
+    [`Property Tax (${(t.total_sqft||0).toLocaleString()} sq-ft)`,t.prop_tax],
+    ['Sunlight Tax',t.sunlight_tax],
+    [`Child Tax (${t.num_children} children)`,t.child_tax],
+    ['Public Projects Tax',t.public_projects_tax],
+    [`Wealth Tax (${(t.wealth_rate||0).toFixed(3)}%/yr)`,t.wealth_tax],
+    ['Charity (community fund)',t.charity_tax],
+  ].filter(([,v])=>v>0);
+
+  const bkIncome=document.getElementById('bk-income');
+  const bkTaxes=document.getElementById('bk-taxes');
+
+  bkIncome.innerHTML=incomeRows.length
+    ? incomeRows.map(([l,v])=>`<div class="bk-row"><span class="bk-label">${l}</span><span class="bk-val plus">+$${fmt(v)}</span></div>`).join('')
+    : '<div class="bk-row"><span class="bk-label" style="color:var(--muted);font-style:italic">No community benefits</span><span class="bk-val">$0.00</span></div>';
+
+  bkTaxes.innerHTML=taxRows.length
+    ? taxRows.map(([l,v])=>`<div class="bk-row"><span class="bk-label">${l}</span><span class="bk-val minus">−$${fmt(v)}</span></div>`).join('')
+    : '<div class="bk-row"><span class="bk-label" style="color:var(--muted);font-style:italic">No taxes owed</span><span class="bk-val">$0.00</span></div>';
+
+  const totalEl=document.getElementById('bk-total');
+  if(net>0){
+    totalEl.textContent='+$'+fmt(net)+'/mo';
+    totalEl.className='bk-val plus';
+  }else if(net<0){
+    totalEl.textContent='−$'+fmt(Math.abs(net))+'/mo';
+    totalEl.className='bk-val minus';
+  }else{
+    totalEl.textContent='$0.00/mo';
+    totalEl.className='bk-val';
+  }
+
+  document.getElementById('ok-panel').classList.add('show');
+
+  // Show Res# reminder popup
+  const resNum = document.getElementById('ok-resnum').textContent;
+  setTimeout(function(){
+    showResReminder(resNum);
+  }, 600);
+}
+
+function showResReminder(resNum) {
+  // Create overlay popup
+  var ov = document.createElement('div');
+  ov.id = 'res-reminder-overlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px';
+  var box = document.createElement('div');
+  box.style.cssText = 'background:#14141c;border:2px solid rgba(201,168,76,.5);border-radius:10px;padding:28px 32px;max-width:400px;text-align:center;box-shadow:0 0 40px rgba(201,168,76,.2)';
+  box.innerHTML = '<div style="font-size:2rem;margin-bottom:8px">⚠️</div>'
+    + '<div style="font-family:Playfair Display,serif;font-size:1.15rem;color:#e2c87a;margin-bottom:10px;font-weight:700">Remember Your Resident Number</div>'
+    + '<div style="font-size:.82rem;color:#bbb;line-height:1.6;margin-bottom:14px">Your Res# is <strong style="color:#ffe066;font-size:1.1rem">' + resNum + '</strong>. You need this number to log in to the Citizen Portal. Please screenshot or save this page for your records.</div>'
+    + '<button onclick="document.getElementById(\'res-reminder-overlay\').remove()" style="padding:10px 28px;background:linear-gradient(135deg,#c9a84c,#e2c87a);border:none;border-radius:3px;color:#0a0e1a;font-family:Spectral,serif;font-size:.78rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase;cursor:pointer">Got It</button>';
+  ov.appendChild(box);
+  document.body.appendChild(ov);
+}
+
+// ── Save as JPG ───────────────────────────────────────────────────────────────
+async function saveJPG(){
+  const el=document.getElementById('result-section');
+  if (!el) { alert('Nothing to save yet.'); return; }
+  try{
+    if (typeof html2canvas === 'undefined') {
+      alert('Save feature loading... please try again in a moment.');
+      return;
+    }
+    const canvas=await html2canvas(el,{
+      backgroundColor:'#0a0e1a',
+      scale:2,
+      useCORS:true,
+      allowTaint:true,
+      logging:false,
+      windowWidth:document.documentElement.scrollWidth,
+      windowHeight:document.documentElement.scrollHeight,
+      scrollX:0, scrollY:-window.scrollY,
+      ignoreElements:function(e){return e.classList&&(e.classList.contains('bg-layer')||e.classList.contains('hex-bg'))}
+    });
+    const link=document.createElement('a');
+    const resNum = document.getElementById('ok-resnum').textContent || 'record';
+    link.download='ark-citizen-res'+resNum+'.jpg';
+    link.href=canvas.toDataURL('image/jpeg',0.92);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }catch(e){
+    console.error('saveJPG error:', e);
+    alert('Could not save image. Try using your browser\'s screenshot feature (Print Screen) or right-clicking the page.');
+  }
+}
+
+
+// ═══ MODE SELECT ═══════════════════════════════════════════════════════════
+let updResId = null, updFirstName = '', updLastName = '';
+
+function selectMode(mode) {
+  const modePanel   = document.getElementById('mode-select-panel');
+  const regArea     = document.getElementById('reg-form-area');
+  const updPanel    = document.getElementById('upd-panel');
+  const disclaimer  = document.getElementById('main-disclaimer');
+  if (!mode) {
+    modePanel.style.display = '';
+    regArea.style.display   = 'none';
+    updPanel.style.display  = 'none';
+    const tp2 = document.getElementById('tax-panel');
+    if (tp2) tp2.style.display = 'none';
+    disclaimer.style.display = '';
+    return;
+  }
+  modePanel.style.display = 'none';
+  if (mode === 'new') {
+    regArea.style.display   = '';
+    updPanel.style.display  = 'none';
+    disclaimer.style.display = '';
+  } else if (mode === 'update') {
+    regArea.style.display   = 'none';
+    updPanel.style.display  = 'block';
+    const tp = document.getElementById('tax-panel');
+    if (tp) tp.style.display = 'none';
+    disclaimer.style.display = 'none';
+    showUpdStep(1);
+  } else {
+    // taxes mode
+    regArea.style.display   = 'none';
+    updPanel.style.display  = 'none';
+    const tp = document.getElementById('tax-panel');
+    if (tp) { tp.style.display = ''; showTaxStep(1); }
+    disclaimer.style.display = 'none';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('reg-form-area').style.display = 'none';
+  document.getElementById('upd-panel').style.display     = 'none';
+  document.getElementById('tax-panel').style.display     = 'none';
+  // Clear citizen portal session when returning to front page
+  try { ArkSession.removeItem('ark_portal_session'); } catch(e) {}
+
+  // Intro audio — click is the only event iOS respects for audio unlock
+  var introAudio = document.getElementById('intro-audio');
+  var introPlayed = false;
+  function playIntroOnce() {
+    if (introPlayed || !introAudio) return;
+    introPlayed = true;
+    introAudio.volume = 0.5;
+    introAudio.play().catch(function(){});
+  }
+  var overlay = document.getElementById('welcome-overlay');
+  if (overlay) {
+    overlay.addEventListener('click', playIntroOnce, {once: true});
+  }
+  // Load monthly visitor stats
+  fetch('/api/visitors/count').then(function(r){return r.json();}).then(function(d){
+    var el = document.getElementById('visitor-count');
+    if (el && d.unique_ips_30d !== undefined) el.textContent = d.unique_ips_30d.toLocaleString();
+    var er = document.getElementById('visitor-registered');
+    if (er) er.textContent = (d.total_registered||0).toLocaleString();
+    var et = document.getElementById('visitor-total-reg');
+    if (et) et.textContent = (d.total_registered||0).toLocaleString();
+    var ep = document.getElementById('visitor-pct');
+    if (ep) ep.textContent = (d.pct_registered||0) + '%';
+  }).catch(function(){});
+  // Audio starts muted (required for autoplay); user can toggle
+  const v = document.getElementById('ark-video');
+  const icon2 = document.getElementById('audio-icon');
+  const btn2  = document.getElementById('audio-btn');
+  if (v) {
+    v.volume = 0.2; v.muted = false;
+    v.play().then(() => {
+      if (icon2) icon2.textContent = '🔊';
+      if (btn2) btn2.style.borderColor = 'rgba(201,168,76,.9)';
+    }).catch(() => {
+      v.muted = true;
+      if (icon2) icon2.textContent = '🔇';
+      if (btn2) btn2.style.borderColor = 'rgba(201,168,76,.5)';
+    });
+  }
+});
+
+// ═══ UPDATE STEP NAVIGATION ════════════════════════════════════════════════
+function showUpdStep(n) {
+  [1,2,3].forEach(i => {
+    const el = document.getElementById('upd-step'+i);
+    if (!el) return;
+    el.style.display = (i===n) ? 'block' : 'none';
+    if (i===n) el.classList.add('active');
+    else       el.classList.remove('active');
+  });
+}
+
+function updBack() {
+  // From step 2 back to step 1 (re-verify)
+  showUpdStep(1);
+  updResId = null;
+  document.getElementById('upd-field-select').value = '';
+  document.getElementById('upd-input-area').style.display = 'none';
+  document.getElementById('upd-save-btn').style.display = 'none';
+  document.getElementById('upd-field-err').classList.remove('show');
+}
+
+function updAnother() {
+  // Stay on step 2, just reset field select
+  showUpdStep(2);
+  document.getElementById('upd-field-select').value = '';
+  document.getElementById('upd-input-area').style.display = 'none';
+  document.getElementById('upd-save-btn').style.display = 'none';
+  document.getElementById('upd-field-err').classList.remove('show');
+}
+
+// ═══ UPDATE STEP 1: VERIFY ════════════════════════════════════════════════
+async function updVerify() {
+  const btn = document.getElementById('upd-verify-btn');
+  const lbl = document.getElementById('upd-verify-label');
+  const spn = document.getElementById('upd-verify-spin');
+  const err = document.getElementById('upd-login-err');
+
+  const resnum = document.getElementById('upd-resnum').value.trim();
+  const pin    = document.getElementById('upd-pin').value.trim();
+  let ok = true;
+  if (!resnum) { document.getElementById('f-uid').classList.add('bad'); ok=false; }
+  else          document.getElementById('f-uid').classList.remove('bad');
+  if (!/^\d{4}$/.test(pin)) { document.getElementById('f-upin').classList.add('bad'); ok=false; }
+  else                        document.getElementById('f-upin').classList.remove('bad');
+  if (!ok) return;
+
+  err.classList.remove('show');
+  btn.disabled=true; lbl.style.display='none'; spn.style.display='block';
+
+  try {
+    const res  = await fetch('/verify-pin', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({residentId: resnum, pin})
+    });
+    const data = await res.json();
+    if (data.valid) {
+      updResId     = data.residentId;
+      updFirstName = data.firstName;
+      updLastName  = data.lastName;
+      document.getElementById('upd-name').textContent = data.firstName + ' ' + data.lastName;
+      document.getElementById('upd-resnum-display').textContent = data.residentId;
+      showUpdStep(2);
+    } else {
+      err.textContent = data.error || 'Verification failed.';
+      err.classList.add('show');
+    }
+  } catch(e) {
+    err.textContent = 'Cannot reach server.';
+    err.classList.add('show');
+  } finally {
+    btn.disabled=false; lbl.style.display='inline'; spn.style.display='none';
+  }
+}
+
+// ═══ UPDATE STEP 2: FIELD SELECT + SAVE ═══════════════════════════════════
+const UPD_FIELD_META = {
+  email:          { label:'New Email Address',        type:'text',    hint:'',  inputId:'upd-val-text' },
+  last_name:      { label:'New Last Name',            type:'text',    hint:'',  inputId:'upd-val-text' },
+  first_name:     { label:'New First Name',           type:'text',    hint:'',  inputId:'upd-val-text' },
+  address:        { label:'New Address',              type:'text',    hint:'Leave blank if unhoused', inputId:'upd-val-text' },
+  year_born:      { label:'Year Born',                type:'number',  hint:'e.g. 1990', inputId:'upd-val-num', min:1900, max:2025 },
+  sex:            { label:'Sex',                      type:'select',  hint:'',  inputId:'upd-val-sex' },
+  sqft1:          { label:'Property 1 — Sq-ft',       type:'number',  hint:'Enter 0 if you do not own property', inputId:'upd-val-num', min:0 },
+  sqft2:          { label:'Property 2 — Sq-ft',       type:'number',  hint:'',  inputId:'upd-val-num', min:0 },
+  hex_sides:      { label:'Outer Hex Sides',          type:'select',  hint:'Sunlight exposure', inputId:'upd-val-hex' },
+  shared:         { label:'Shared Residents in Unit', type:'number',  hint:'Divides sunlight tax equally', inputId:'upd-val-num', min:1, max:20 },
+  wealth_m:       { label:'Net Worth ($M USD)',       type:'number',  hint:'Enter 0 if under $1M', inputId:'upd-val-num', min:0, step:'0.01' },
+  mort_date:      { label:'Month Home Purchased',     type:'date',    hint:'Leave blank if renting', inputId:'upd-val-date' },
+  spouse_id:      { label:'Spouse Resident ID',       type:'text',    hint:'',  inputId:'upd-val-text' },
+  marriage_date:  { label:'Marriage Date',            type:'date',    hint:'Men only — marriage benefit', inputId:'upd-val-date' },
+  child1:         { label:'Child 1 — Date of Birth',  type:'date',    hint:'',  inputId:'upd-val-date' },
+  child2:         { label:'Child 2 — Date of Birth',  type:'date',    hint:'',  inputId:'upd-val-date' },
+  child3:         { label:'Child 3 — Date of Birth',  type:'date',    hint:'',  inputId:'upd-val-date' },
+  child4:         { label:'Child 4 — Date of Birth',  type:'date',    hint:'',  inputId:'upd-val-date' },
+  child5:         { label:'Child 5 — Date of Birth',  type:'date',    hint:'',  inputId:'upd-val-date' },
+  jury:           { label:'Jury Duty Willingness',    type:'select',  hint:'',  inputId:'upd-val-jury' },
+  deputy:         { label:'Deputy Role',              type:'select',  hint:'Subject to council review', inputId:'upd-val-deputy' },
+  disabled:       { label:'Disability Status',        type:'select',  hint:'',  inputId:'upd-val-disabled' },
+  bch:            { label:'BCH Wallet Address',       type:'text',    hint:'bitcoincash:q...', inputId:'upd-val-text' },
+  ref1:           { label:'Reference 1 (First Last | Phone)', type:'text', hint:'Format: First Last | 555-0100', inputId:'upd-val-text' },
+  ref2:           { label:'Reference 2 (First Last | Phone)', type:'text', hint:'Format: First Last | 555-0100', inputId:'upd-val-text' },
+  pin_col:        { label:'New PIN',                  type:'pin',     hint:'4 digits only', inputId:'upd-val-pin1' },
+  phone:          { label:'My Phone Number',             type:'text',    hint:'For auditor contact only — not shared publicly', inputId:'upd-val-text' },
+  //ref2_phone: REMOVED          type:'text',    hint:'You will only be called to double check references', inputId:'upd-val-text' },
+};
+
+const ALL_INPUT_IDS = ['upd-val-text','upd-val-num','upd-val-month','upd-val-date',
+                       'upd-val-sex','upd-val-jury','upd-val-deputy','upd-val-disabled',
+                       'upd-val-hex','upd-val-pin1','upd-val-pin2'];
+
+function updFieldChange() {
+  const key  = document.getElementById('upd-field-select').value;
+  const area = document.getElementById('upd-input-area');
+  const save = document.getElementById('upd-save-btn');
+  document.getElementById('upd-field-err').classList.remove('show');
+
+  if (!key) { area.style.display='none'; save.style.display='none'; return; }
+
+  const meta = UPD_FIELD_META[key];
+  if (!meta) return;
+
+  // Hide all inputs
+  ALL_INPUT_IDS.forEach(id => document.getElementById(id).style.display='none');
+
+  // Show the right one(s)
+  const el = document.getElementById(meta.inputId);
+  el.style.display = '';
+  el.value = '';
+  if (meta.min !== undefined) el.min = meta.min;
+  if (meta.max !== undefined) el.max = meta.max;
+  if (meta.step) el.step = meta.step;
+
+
+  document.getElementById('upd-input-label').textContent = meta.label;
+  document.getElementById('upd-val-hint').textContent     = meta.hint || '';
+  area.style.display = '';
+  save.style.display = '';
+}
+
+function getUpdValue(key) {
+  const meta = UPD_FIELD_META[key];
+  if (!meta) return null;
+  const el = document.getElementById(meta.inputId);
+  if (meta.type === 'pin') {
+    const p1 = document.getElementById('upd-val-pin1').value.trim();
+    const p2 = document.getElementById('upd-val-pin2').value.trim();
+    if (!/^\d{4}$/.test(p1)) return {error: 'New PIN must be exactly 4 digits.'};
+    if (p1 !== p2)             return {error: 'PINs do not match.'};
+    return {value: p1};
+  }
+  return {value: el.value.trim()};
+}
+
+async function updSave() {
+  const key = document.getElementById('upd-field-select').value;
+  if (!key) return;
+  const err = document.getElementById('upd-field-err');
+  err.classList.remove('show');
+
+  const result = getUpdValue(key);
+  if (result.error) { err.textContent=result.error; err.classList.add('show'); return; }
+  const value = result.value;
+
+  const btn = document.getElementById('upd-save-btn');
+  const lbl = document.getElementById('upd-save-label');
+  const spn = document.getElementById('upd-save-spin');
+  btn.disabled=true; lbl.style.display='none'; spn.style.display='block';
+
+  try {
+    const reason = document.getElementById('upd-reason')?.value?.trim() || '';
+    const res  = await fetch('/update', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ residentId: updResId, pin: document.getElementById('upd-pin').value.trim(), field: key, value, reason })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showUpdCivic(updResId, data.taxes);
+    } else {
+      err.textContent = data.error || 'Update failed.';
+      err.classList.add('show');
+    }
+  } catch(e) {
+    err.textContent = 'Cannot reach server.';
+    err.classList.add('show');
+  } finally {
+    btn.disabled=false; lbl.style.display='inline'; spn.style.display='none';
+  }
+}
+
+// ═══ UPDATE CIVIC PANEL ═══════════════════════════════════════════════════
+function showUpdCivic(resId, t) {
+  showUpdStep(3);
+  document.getElementById('upd-ok-resnum').textContent = '#'+resId;
+
+  const net=t.net_tax;
+  const netEl=document.getElementById('upd-ok-nettax');
+  const noteEl=document.getElementById('upd-ok-nettax-note');
+  const card=document.getElementById('upd-nettax-card');
+  card.classList.remove('receives','owes');
+  const a19Pct = t.a19 ? (t.a19*100).toFixed(1)+'%' : '';
+  if(net>0){ netEl.textContent='+$'+fmt(net)+'/mo'; noteEl.textContent='Community pays you'+(a19Pct?' · A19 multiplier: '+a19Pct:''); card.classList.add('receives'); }
+  else if(net<0){ netEl.textContent='−$'+fmt(Math.abs(net))+'/mo'; noteEl.textContent='You owe the community monthly'; card.classList.add('owes'); }
+  else { netEl.textContent='$0.00/mo'; noteEl.textContent='Balanced'; }
+
+  const maternityRows=[];
+  if(t.maternity_each&&t.maternity_each.length){
+    t.maternity_each.forEach((a,i)=>{if(a>0)maternityRows.push([`Maternity — Child ${i+1}`,a]);});
+  } else if(t.maternity>0) maternityRows.push(['Maternity Pay',t.maternity]);
+
+  const incomeRows=[
+    [`Age-Based UBI (age ${t.age})`,t.ubi],
+    ['Disability Pay',t.disability_pay],
+    ['Deputy Pay',t.deputy_pay],
+    ...maternityRows,
+    ['Marriage Bonus',t.marriage_bonus],
+    ['Mortgage Assistance',t.mort_assist],
+  ].filter(([,v])=>v>0);
+
+  const taxRows=[
+    [`Property Tax (${(t.total_sqft||0).toLocaleString()} sq-ft)`,t.prop_tax],
+    ['Sunlight Tax',t.sunlight_tax],
+    [`Child Tax (${t.num_children} children)`,t.child_tax],
+    ['Public Projects Tax',t.public_projects_tax],
+    [`Wealth Tax (${(t.wealth_rate||0).toFixed(3)}%/yr)`,t.wealth_tax],
+    ['Charity (community fund)',t.charity_tax],
+  ].filter(([,v])=>v>0);
+
+  const bkIncome=document.getElementById('upd-bk-income');
+  const bkTaxes =document.getElementById('upd-bk-taxes');
+  bkIncome.innerHTML=incomeRows.length
+    ?incomeRows.map(([l,v])=>`<div class="bk-row"><span class="bk-label">${l}</span><span class="bk-val plus">+$${fmt(v)}</span></div>`).join('')
+    :'<div class="bk-row"><span class="bk-label" style="color:var(--muted);font-style:italic">No community benefits</span><span class="bk-val">$0.00</span></div>';
+  bkTaxes.innerHTML=taxRows.length
+    ?taxRows.map(([l,v])=>`<div class="bk-row"><span class="bk-label">${l}</span><span class="bk-val minus">−$${fmt(v)}</span></div>`).join('')
+    :'<div class="bk-row"><span class="bk-label" style="color:var(--muted);font-style:italic">No taxes owed</span><span class="bk-val">$0.00</span></div>';
+
+  const totalEl=document.getElementById('upd-bk-total');
+  if(net>0){ totalEl.textContent='+$'+fmt(net)+'/mo'; totalEl.className='bk-val plus'; }
+  else if(net<0){ totalEl.textContent='−$'+fmt(Math.abs(net))+'/mo'; totalEl.className='bk-val minus'; }
+  else { totalEl.textContent='$0.00/mo'; totalEl.className='bk-val'; }
+}
+
+async function updSaveJPG() {
+  const el=document.getElementById('upd-result-section');
+  try {
+    const canvas=await html2canvas(el,{backgroundColor:'#0a0e1a',scale:2,useCORS:true,allowTaint:true,logging:false,windowWidth:document.documentElement.scrollWidth,windowHeight:document.documentElement.scrollHeight});
+    const link=document.createElement('a');
+    link.download='ark-citizen-record.jpg';
+    link.href=canvas.toDataURL('image/jpeg',0.92);
+    link.click();
+  } catch(e){ alert('Could not save image. Try right-clicking and Save as...'); }
+}
+
+
+
+// ═══ PAY TAXES FLOW ════════════════════════════════════════════════════════
+let taxResId=null, taxOwedUSD=0, taxBchAmount=0, taxBchRate=43000, taxFeePct=0, taxTotalWithFee=0, taxMonthsUnpaid=0, taxDaysOverdue=0;
+let taxReceiptText='', taxReceiptNum='', taxBchAddress='', taxMemo='', taxPayUri='';
+
+async function fetchBchRate() {
+  // Try to get live BCH/USD rate
+  try {
+    const r = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin-cash&vs_currencies=usd');
+    const d = await r.json();
+    return d['bitcoin-cash']?.usd || 43000;
+  } catch { return 43000; }
+}
+
+async function taxVerify() {
+  const btn=document.getElementById('tax-verify-btn');
+  const lbl=document.getElementById('tax-verify-label');
+  const spn=document.getElementById('tax-verify-spin');
+  const err=document.getElementById('tax-login-err');
+  const rn=document.getElementById('tax-resnum').value.trim();
+  const pin=document.getElementById('tax-pin').value.trim();
+  let ok=true;
+  if(!rn){document.getElementById('f-taxuid').classList.add('bad');ok=false;}
+  else document.getElementById('f-taxuid').classList.remove('bad');
+  if(!/^\d{4}$/.test(pin)){document.getElementById('f-taxpin').classList.add('bad');ok=false;}
+  else document.getElementById('f-taxpin').classList.remove('bad');
+  if(!ok) return;
+  err.classList.remove('show');
+  btn.disabled=true; lbl.style.display='none'; spn.style.display='block';
+  try {
+    const res = await fetch('/taxes-owed',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:rn,pin})});
+    const d = await res.json();
+    if(d.success) {
+      taxResId=d.residentId; taxOwedUSD=d.taxes_owed_usd;
+      taxFeePct=d.fee_pct||0; taxTotalWithFee=d.total_with_fee||taxOwedUSD;
+      taxMonthsUnpaid=d.months_unpaid||0; taxDaysOverdue=d.days_overdue||0;
+      taxBchAddress=d.bch_address; taxMemo=d.payment_memo;
+      document.getElementById('tax-name').textContent=d.name;
+      document.getElementById('tax-resnum-display').textContent=d.residentId;
+      showTaxStep(2);
+      renderTaxStep2();
+    } else {
+      err.textContent=d.error||'Verification failed.'; err.classList.add('show');
+    }
+  } catch { err.textContent='Cannot reach server.'; err.classList.add('show'); }
+  finally { btn.disabled=false; lbl.style.display='inline'; spn.style.display='none'; }
+}
+
+async function renderTaxStep2() {
+  if(taxOwedUSD<=0) {
+    document.getElementById('tax-zero-msg').style.display='block';
+    document.getElementById('tax-payment-area').style.display='none';
+    return;
+  }
+  document.getElementById('tax-zero-msg').style.display='none';
+  document.getElementById('tax-payment-area').style.display='block';
+  document.getElementById('tax-owed-display').textContent='$'+fmt(taxOwedUSD);
+  // Show months and fee info
+  const monthsNote = document.getElementById('tax-months-note');
+  const feeBanner  = document.getElementById('tax-fee-banner');
+  const feeTotal   = document.getElementById('tax-fee-total');
+  if(taxMonthsUnpaid>0) {
+    monthsNote.textContent = taxMonthsUnpaid.toFixed(1)+' months unpaid';
+  }
+  if(taxFeePct>0) {
+    feeBanner.style.display='block';
+    feeBanner.style.background='rgba(192,57,43,.08)';
+    feeBanner.style.border='1px solid rgba(192,57,43,.3)';
+    feeBanner.style.color='#e07070';
+    feeBanner.innerHTML='⚠ <strong>'+taxFeePct+'% LATE FEE APPLIED</strong> — '+(taxFeePct===90?'180+':'90+')
+      +' days overdue. Total due with fee: <strong>$'+fmt(taxTotalWithFee)+'</strong>';
+    feeTotal.style.display='block';
+    feeTotal.innerHTML='Amount to pay (including '+taxFeePct+'% late fee): <strong>$'+fmt(taxTotalWithFee)+'</strong>';
+  } else {
+    feeBanner.style.display='none'; feeTotal.style.display='none';
+  }
+
+  // Fetch live BCH rate
+  const rateNote=document.getElementById('tax-rate-note');
+  rateNote.textContent='Fetching live rate...';
+  try {
+    taxBchRate = await fetchBchRate();
+    taxBchAmount = (taxFeePct>0 ? taxTotalWithFee : taxOwedUSD) / taxBchRate;
+    document.getElementById('tax-bch-display').textContent=taxBchAmount.toFixed(5)+' BCH';
+    rateNote.textContent='Rate: $'+taxBchRate.toLocaleString()+' USD/BCH';
+  } catch {
+    taxBchAmount = (taxFeePct>0 ? taxTotalWithFee : taxOwedUSD) / 43000;
+    document.getElementById('tax-bch-display').textContent=taxBchAmount.toFixed(5)+' BCH';
+    rateNote.textContent='Estimated rate';
+  }
+
+  // BCH address display
+  document.getElementById('tax-bch-addr').textContent=taxBchAddress;
+  document.getElementById('tax-memo-display').textContent='Memo: '+taxMemo;
+
+  // BIP21 BCH payment URI — encodes address + amount + memo
+  // Electron Cash / most BCH wallets scan this and pre-fill the payment
+  const bchAddr = taxBchAddress.startsWith('bitcoincash:')
+    ? taxBchAddress : 'bitcoincash:'+taxBchAddress;
+  const payUri = bchAddr + '?amount=' + taxBchAmount.toFixed(8)
+               + '&label=' + encodeURIComponent('Ark Community Tax')
+               + '&message=' + encodeURIComponent(taxMemo);
+  taxPayUri = payUri;
+
+  // QR using qrcode.js (works offline, no broken image links)
+  const c=document.getElementById('tax-qr-container');
+  c.innerHTML='';
+  arkQR(c, payUri, 220);
+
+  // Text-based payment request for mobile / copy-paste
+  const textReq = [
+    '── BCH PAYMENT REQUEST ──────────────────────',
+    'Amount:  ' + taxBchAmount.toFixed(8) + ' BCH',
+    '         (~$' + fmt(taxOwedUSD) + ' USD)',
+    'To:      ' + taxBchAddress,
+    'Memo:    ' + taxMemo,
+    '',
+    'Payment URI (paste into any BCH wallet):',
+    payUri,
+    '─────────────────────────────────────────────',
+  ].join('\n');
+  const textEl = document.getElementById('tax-text-request');
+  if(textEl) textEl.textContent = textReq;
+}
+
+async function taxConfirmPayment() {
+  // Step 1: Verify payment on blockchain before recording it
+  const verifyBtn=document.querySelector('#tax-payment-area .btn-s');
+  const verifyLabel=document.getElementById('tax-confirm-label');
+  const verifySpin=document.getElementById('tax-confirm-spin');
+  if(verifyBtn){verifyBtn.disabled=true; verifyLabel&&(verifyLabel.style.display='none'); verifySpin&&(verifySpin.style.display='block');}
+  // Remove any old verify-status
+  const oldStatus = document.getElementById('verify-status');
+  if(oldStatus) oldStatus.remove();
+  document.getElementById('tax-step2').insertAdjacentHTML('beforeend',
+    '<div id="verify-status" style="margin-top:10px;padding:9px 14px;background:rgba(201,168,76,.08);border:1px solid rgba(201,168,76,.2);border-radius:3px;font-size:.75rem;color:#c9a84c;font-family:monospace">⟳ Checking blockchain for your transaction…</div>');
+
+  let paymentVerified = false;
+  try {
+    const vRes = await fetch('/verify-bch-payment', {method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({expected_bch: taxBchAmount, memo: taxMemo})});
+    const vData = await vRes.json();
+    const statusEl = document.getElementById('verify-status');
+    if(vData.success && vData.verified) {
+      if(statusEl) statusEl.innerHTML='✓ Payment verified on blockchain! Recording…';
+      paymentVerified = true;
+    } else if(vData.success && !vData.verified) {
+      if(statusEl) { statusEl.style.borderColor='rgba(192,57,43,.4)'; statusEl.style.color='#e07070';
+        statusEl.innerHTML='⚠ Payment not yet detected.<br>Wait 1–2 minutes for the network to confirm, then try again.'; }
+      if(verifyBtn){verifyBtn.disabled=false; verifyLabel&&(verifyLabel.style.display='inline'); verifySpin&&(verifySpin.style.display='none');}
+      return;
+    } else {
+      if(statusEl) { statusEl.style.borderColor='rgba(192,57,43,.4)'; statusEl.style.color='#e07070';
+        statusEl.innerHTML='⚠ Could not verify payment on blockchain.<br>Please ensure you have sent the BCH and try again in a few minutes.'; }
+      if(verifyBtn){verifyBtn.disabled=false; verifyLabel&&(verifyLabel.style.display='inline'); verifySpin&&(verifySpin.style.display='none');}
+      return;
+    }
+  } catch(e) {
+    const statusEl=document.getElementById('verify-status');
+    if(statusEl) { statusEl.style.borderColor='rgba(192,57,43,.4)'; statusEl.style.color='#e07070';
+      statusEl.innerHTML='⚠ Blockchain check unavailable. Please try again in a moment.'; }
+    if(verifyBtn){verifyBtn.disabled=false; verifyLabel&&(verifyLabel.style.display='inline'); verifySpin&&(verifySpin.style.display='none');}
+    return;
+  }
+
+  if(!paymentVerified) return;
+
+  const btn=document.querySelector('#tax-payment-area .btn-s');
+  const lbl=document.getElementById('tax-confirm-label');
+  const spn=document.getElementById('tax-confirm-spin');
+  btn.disabled=true; lbl.style.display='none'; spn.style.display='block';
+  try {
+    const res=await fetch('/confirm-payment',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        residentId:taxResId,
+        pin:document.getElementById('tax-pin').value.trim(),
+        amount_paid:taxOwedUSD,
+        bch_amount:taxBchAmount,
+        bch_rate:taxBchRate
+      })});
+    const d=await res.json();
+    if(d.success) {
+      taxReceiptText=d.receipt_text; taxReceiptNum=d.receipt_num;
+      showTaxStep(3);
+      document.getElementById('tax-receipt-display').textContent=taxReceiptText;
+    } else {
+      alert(d.error||'Payment confirmation failed.'); btn.disabled=false;
+      lbl.style.display='inline'; spn.style.display='none';
+    }
+  } catch { alert('Cannot reach server.'); btn.disabled=false; lbl.style.display='inline'; spn.style.display='none'; }
+}
+
+function taxDownloadReceipt() {
+  const blob=new Blob([taxReceiptText],{type:'text/plain'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='receipt_'+taxReceiptNum+'.txt';
+  a.click();
+}
+
+function showTaxStep(n) {
+  [1,2,3].forEach(i=>{
+    const el=document.getElementById('tax-step'+i);
+    if(el) el.style.display=(i===n)?'block':'none';
+  });
+}
+
+function copyTaxRequest() {
+  const btn = document.getElementById('tax-copy-btn');
+  if (!btn || !taxPayUri) return;
+  const text = taxPayUri;
+  const doSuccess = () => {
+    btn.textContent='✓ Copied!'; btn.style.color='#6fcf97';
+    setTimeout(()=>{btn.textContent='📋 Copy URI'; btn.style.color='var(--gold-light)';}, 2000);
+  };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(doSuccess).catch(()=>fallbackCopy(text,doSuccess));
+  } else {
+    fallbackCopy(text, doSuccess);
+  }
+}
+function fallbackCopy(text, onSuccess) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0,99999);
+  try { document.execCommand('copy'); onSuccess(); } catch(e) {}
+  document.body.removeChild(ta);
+}
+
+</script>
+
+<!-- Glitter cursor canvas -->
+<canvas id="glitter-canvas"></canvas>
+
+<script>
+// ═══ OPTIMISED GLITTER CURSOR ════════════════════════════════════════════════
+(function(){
+  const c = document.getElementById('glitter-canvas');
+  if (!c) return;
+  // No glitter on touch-primary devices (phones/tablets) or reduced-motion users:
+  // full-screen per-frame canvas work is the main reported source of mobile lag.
+  if (window.matchMedia('(pointer: coarse)').matches ||
+      window.matchMedia('(hover: none)').matches ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches) { c.remove(); return; }
+  const ctx = c.getContext('2d', {alpha: true});
+  let W, H, particles = [], mx = -100, my = -100, moved = false;
+  let lastSpawnX = -100, lastSpawnY = -100;
+
+  function resize() { W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
+  resize(); window.addEventListener('resize', resize, {passive:true});
+
+  var running = false;
+  function wake(){ if (!running) { running = true; requestAnimationFrame(loop); } }
+  document.addEventListener('mousemove', function(e) { mx = e.clientX; my = e.clientY; moved = true; wake(); }, {passive:true});
+
+  function hsl(h) { return 'hsl('+h+',90%,72%)'; }
+
+  // Pre-build offscreen bloom circles (avoid repeated shadowBlur)
+  var offscreenCache = {};
+  function getBloom(size, hue) {
+    var key = (size|0)+'_'+(hue|0);
+    if (offscreenCache[key]) return offscreenCache[key];
+    var os = document.createElement('canvas');
+    var d = Math.ceil(size * 6);
+    os.width = os.height = d;
+    var oc = os.getContext('2d');
+    var g = oc.createRadialGradient(d/2,d/2,0, d/2,d/2,d/2);
+    g.addColorStop(0, 'hsla('+hue+',100%,85%,0.9)');
+    g.addColorStop(0.4, 'hsla('+hue+',100%,70%,0.5)');
+    g.addColorStop(1, 'hsla('+hue+',100%,70%,0)');
+    oc.fillStyle = g;
+    oc.beginPath(); oc.arc(d/2,d/2,d/2,0,Math.PI*2); oc.fill();
+    if (Object.keys(offscreenCache).length < 40) offscreenCache[key] = os;
+    return os;
+  }
+
+  var frame = 0;
+  function loop() {
+    frame++;
+    ctx.clearRect(0, 0, W, H);
+
+    // Only spawn when mouse actually moved a meaningful distance
+    var dx = mx - lastSpawnX, dy = my - lastSpawnY;
+    if (moved && (dx*dx + dy*dy) > 16) {
+      var count = 8;
+      for (var i = 0; i < count; i++) {
+        var angle = Math.random() * Math.PI * 2;
+        var speed = Math.random() * 1.5 + 0.3;
+        particles.push({
+          x: mx + (Math.random()-0.5)*6,
+          y: my + (Math.random()-0.5)*6,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.6,
+          life: 1,
+          decay: Math.random() * 0.025 + 0.018,
+          size: Math.random() * 5 + 2,
+          hue: Math.random() * 360 | 0
+        });
+      }
+      lastSpawnX = mx; lastSpawnY = my; moved = false;
+    }
+
+    // Draw all particles — no shadowBlur, use pre-rendered offscreen bloom
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.x += p.vx; p.y += p.vy;
+      p.vy += 0.07;
+      p.life -= p.decay;
+      p.hue = (p.hue + 3) % 360;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+
+      // Bloom via pre-rendered gradient (no shadowBlur needed)
+      var bloom = getBloom(p.size, p.hue);
+      var bd = bloom.width;
+      ctx.globalAlpha = p.life * 0.4;
+      ctx.drawImage(bloom, p.x - bd/2, p.y - bd/2, bd, bd);
+
+      // Core dot — single fillRect is faster than arc+fill for tiny circles
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = hsl(p.hue);
+      var sz = p.size * p.life;
+      ctx.fillRect(p.x - sz, p.y - sz, sz*2, sz*2);
+    }
+    ctx.globalAlpha = 1;
+
+    if (particles.length > 480) particles.length = 480;
+    // Sleep when idle — no full-screen clearRect at 60fps for zero particles
+    if (particles.length === 0 && !moved) { running = false; return; }
+    requestAnimationFrame(loop);
+  }
+  wake();
+})();
+
+// ═══ ENERGY CHARTS ═══════════════════════════════════════════════════════════
+(function(){
+  const target = document.getElementById('energy-charts-section');
+  if (!target) return;
+
+  const scenarios = [
+    { label:"US Today", kwh:200, panels:133, arc:false },
+    { label:"World Avg", kwh:55, panels:37, arc:false },
+    { label:"US Bare", kwh:6, panels:4, arc:false },
+    { label:"Arcology Comfy", kwh:17.5, panels:11, arc:true },
+    { label:"Arcology Surv.", kwh:6.5, panels:4.5, arc:true },
+    { label:"Arcology Min", kwh:2, panels:1.3, arc:true },
+  ];
+
+  function makeChart(title, field, maxVal, unit, note, ratio, ratioPct) {
+    let html = '<div class="echart-wrap"><div class="echart-title">' + title + '</div>';
+    html += '<div style="text-align:center;margin:-4px 0 12px"><div class="echart-ratio" style="font-family:\'Playfair Display\',serif;font-size:1.8rem;font-weight:700;color:#ffe066;text-shadow:0 0 20px rgba(244,196,48,.4)">' + ratioPct + '% Reduction</div>';
+    html += '<div class="echart-ratio-sub" style="font-size:.65rem;color:#e85d04;letter-spacing:.1em">Arcology Comfy vs US Today (' + ratio + ')</div></div>';
+    html += '<div class="echart-bars">';
+    scenarios.forEach(s => {
+      const pct = Math.min(s[field] / maxVal, 1);
+      const maxH = window.innerWidth >= 900 ? 362 : 208;
+      const h = Math.round(pct * maxH);
+      html += '<div class="echart-bar-g"><div class="echart-val">' + s[field] + (unit||'') + '</div><div class="echart-bar' + (s.arc ? ' arc' : '') + '" style="height:' + h + 'px"></div></div>';
+    });
+    html += '</div><div class="echart-labels">';
+    scenarios.forEach(s => {
+      html += '<div class="echart-lbl' + (s.arc ? ' hi' : '') + '">' + s.label + '</div>';
+    });
+    html += '</div>';
+    if (note) html += '<div class="echart-note">' + note + '</div>';
+    html += '</div>';
+    return html;
+  }
+
+  target.innerHTML =
+    makeChart('kWh / Person / Day', 'kwh', 200, ' kWh', '* Arcology minimum excludes vertical farming', '17.5 vs 200', '91') +
+    makeChart('Solar Panels / Person', 'panels', 140, '', '* Based on 400W panel @ 4.5 peak sun hours', '11 vs 133', '92');
+})();
+</script>
+
+<!-- Previous Election Modal -->
+
+<!-- ═══ BUDGET HISTORY MODAL ════════════════════════════════════════════════ -->
+<div id="budget-history-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9000;align-items:center;justify-content:center;padding:20px">
+  <div style="background:linear-gradient(160deg,#0e0e0e,#131310);border:1px solid rgba(201,168,76,.3);border-radius:5px;width:100%;max-width:720px;max-height:88vh;overflow-y:auto;position:relative;padding:32px 28px">
+    <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#c9a84c,transparent);border-radius:5px 5px 0 0"></div>
+    <button onclick="document.getElementById('budget-history-modal').style.display='none'" style="position:absolute;top:12px;right:16px;background:none;border:none;color:#6b7a9c;font-size:1.2rem;cursor:pointer">✕</button>
+    <div style="font-family:'Playfair Display',serif;font-size:1.4rem;color:#e2c87a;margin-bottom:4px">Budget History</div>
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.18em;text-transform:uppercase;color:#6b7a9c;margin-bottom:20px">Balancing Multiplier · Community Budget Record</div>
+    <div id="bh-loading" style="color:#6b7a9c;font-style:italic;text-align:center;padding:30px">Loading…</div>
+    <div id="bh-wrap" style="display:none">
+      <canvas id="bh-chart" style="width:100%;height:200px;display:block;margin-bottom:24px"></canvas>
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse;font-size:.78rem;font-family:'Josefin Sans',sans-serif">
+          <thead>
+            <tr style="border-bottom:1px solid rgba(201,168,76,.3)">
+              <th style="text-align:left;padding:7px 10px;color:#c9a84c;font-weight:600;letter-spacing:.1em;font-size:.62rem;text-transform:uppercase">Month</th>
+              <th style="text-align:right;padding:7px 10px;color:#c9a84c;font-weight:600;letter-spacing:.1em;font-size:.62rem;text-transform:uppercase">Multiplier</th>
+              <th style="text-align:right;padding:7px 10px;color:#c9a84c;font-weight:600;letter-spacing:.1em;font-size:.62rem;text-transform:uppercase">Total Budget</th>
+              <th style="text-align:right;padding:7px 10px;color:#c9a84c;font-weight:600;letter-spacing:.1em;font-size:.62rem;text-transform:uppercase">Citizens</th>
+              <th style="text-align:right;padding:7px 10px;color:#c9a84c;font-weight:600;letter-spacing:.1em;font-size:.62rem;text-transform:uppercase">Per Capita</th>
+            </tr>
+          </thead>
+          <tbody id="bh-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+async function showBudgetHistory() {
+  const modal = document.getElementById('budget-history-modal');
+  const loading = document.getElementById('bh-loading');
+  const wrap = document.getElementById('bh-wrap');
+  modal.style.display = 'flex';
+  loading.style.display = 'block';
+  loading.textContent = 'Loading…';
+  wrap.style.display = 'none';
+  try {
+    const d = await fetch('/api/budget-history').then(r => r.json());
+    const rows = d.rows || [];
+    loading.style.display = 'none';
+    if (!rows.length) {
+      loading.style.display = 'block';
+      loading.textContent = 'No budget history on record yet.';
+      return;
+    }
+    wrap.style.display = 'block';
+    // Table
+    const today = new Date();
+    document.getElementById('bh-tbody').innerHTML = [...rows].reverse().map(r => {
+      const isNow = r.year === today.getFullYear() && r.month === (today.getMonth()+1);
+      return `<tr style="border-bottom:1px solid rgba(201,168,76,.08);${isNow?'background:rgba(201,168,76,.06)':''}">
+        <td style="padding:6px 10px;color:${isNow?'#e2c87a':'#c0b89a'}">${esc(r.label)}${isNow?' ◀':''}</td>
+        <td style="text-align:right;padding:6px 10px;color:#6fcf97;font-weight:600">${r.multiplier.toFixed(4)}</td>
+        <td style="text-align:right;padding:6px 10px;color:#c0b89a">$${r.totalBudget.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+        <td style="text-align:right;padding:6px 10px;color:#6b7a9c">${r.citizens}</td>
+        <td style="text-align:right;padding:6px 10px;color:#c0b89a">$${r.perCapita.toFixed(2)}</td>
+      </tr>`;
+    }).join('');
+    // Chart
+    const canvas = document.getElementById('bh-chart');
+    const dpr = window.devicePixelRatio || 1;
+    const W = canvas.offsetWidth || 620;
+    const H = 200;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    const PAD = {top:18, right:24, bottom:44, left:54};
+    const cW = W - PAD.left - PAD.right;
+    const cH = H - PAD.top - PAD.bottom;
+    const vals = rows.map(r => r.multiplier);
+    const maxV = Math.max(...vals) * 1.15 || 0.1;
+    const minV = 0;
+    function xp(i) { return PAD.left + (i / (rows.length - 1 || 1)) * cW; }
+    function yp(v) { return PAD.top + cH - ((v - minV) / (maxV - minV)) * cH; }
+    // Grid
+    ctx.strokeStyle = 'rgba(201,168,76,.1)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = PAD.top + (cH / 4) * i;
+      ctx.beginPath(); ctx.moveTo(PAD.left, y); ctx.lineTo(PAD.left + cW, y); ctx.stroke();
+      const v = maxV - (maxV / 4) * i;
+      ctx.fillStyle = '#6b7a9c'; ctx.font = `${10}px sans-serif`; ctx.textAlign = 'right';
+      ctx.fillText(v.toFixed(3), PAD.left - 6, y + 4);
+    }
+    // X labels
+    ctx.fillStyle = '#6b7a9c'; ctx.font = '9px sans-serif'; ctx.textAlign = 'center';
+    rows.forEach((r, i) => {
+      if (rows.length <= 12 || i % Math.ceil(rows.length / 12) === 0)
+        ctx.fillText(String(r.label || '').slice(0, 7), xp(i), PAD.top + cH + 18);
+    });
+    // Gradient fill
+    if (rows.length > 1) {
+      const grad = ctx.createLinearGradient(0, PAD.top, 0, PAD.top + cH);
+      grad.addColorStop(0, 'rgba(111,207,151,.3)');
+      grad.addColorStop(1, 'rgba(111,207,151,.02)');
+      ctx.beginPath();
+      ctx.moveTo(xp(0), yp(vals[0]));
+      rows.forEach((r, i) => ctx.lineTo(xp(i), yp(vals[i])));
+      ctx.lineTo(xp(rows.length - 1), PAD.top + cH);
+      ctx.lineTo(xp(0), PAD.top + cH);
+      ctx.closePath();
+      ctx.fillStyle = grad; ctx.fill();
+    }
+    // Line
+    ctx.beginPath(); ctx.strokeStyle = '#6fcf97'; ctx.lineWidth = 2;
+    rows.forEach((r, i) => i === 0 ? ctx.moveTo(xp(i), yp(vals[i])) : ctx.lineTo(xp(i), yp(vals[i])));
+    ctx.stroke();
+    // Dots
+    rows.forEach((r, i) => {
+      const isNow = r.year === today.getFullYear() && r.month === (today.getMonth()+1);
+      ctx.beginPath(); ctx.arc(xp(i), yp(vals[i]), isNow ? 5 : 3, 0, Math.PI*2);
+      ctx.fillStyle = isNow ? '#c9a84c' : '#6fcf97'; ctx.fill();
+    });
+  } catch(e) {
+    document.getElementById('bh-loading').textContent = 'Failed to load budget data.';
+    document.getElementById('bh-loading').style.display = 'block';
+    document.getElementById('bh-wrap').style.display = 'none';
+  }
+}
+</script>
+<div id="prev-election-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9000;align-items:center;justify-content:center;padding:20px">
+  <div style="background:linear-gradient(160deg,#0e0e0e,#131310);border:1px solid rgba(201,168,76,.3);border-radius:5px;width:100%;max-width:640px;max-height:85vh;overflow-y:auto;position:relative;padding:32px 28px">
+    <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#c9a84c,transparent);border-radius:5px 5px 0 0"></div>
+    <button onclick="document.getElementById('prev-election-modal').style.display='none'" style="position:absolute;top:12px;right:16px;background:none;border:none;color:#6b7a9c;font-size:1.2rem;cursor:pointer">✕</button>
+    <div style="font-family:'Playfair Display',serif;font-size:1.4rem;color:#e2c87a;margin-bottom:4px">Previous Election Results</div>
+    <div id="prev-election-content" style="margin-top:16px;font-size:.85rem;color:#c0b89a;line-height:1.7"></div>
+  </div>
+</div>
+<script>
+function stopIntroAudio() {
+  var a = document.getElementById('intro-audio');
+  if (a) { a.pause(); a.currentTime = 0; }
+}
+
+function showArchitecturePanel() {
+  document.getElementById('mode-select-panel').style.display = 'none';
+  document.getElementById('architecture-panel').style.display = '';
+  window.scrollTo(0, 0);
+}
+function hideArchitecturePanel() {
+  document.getElementById('architecture-panel').style.display = 'none';
+  document.getElementById('mode-select-panel').style.display = '';
+}
+
+async function showPreviousElection() {
+  const modal = document.getElementById('prev-election-modal');
+  const content = document.getElementById('prev-election-content');
+  modal.style.display = 'flex';
+  content.innerHTML = '<div style="color:#6b7a9c;font-style:italic;text-align:center;padding:30px">Loading…</div>';
+  try {
+    const d = await fetch('/api/previous-election').then(r => r.json());
+    if (!d.available) {
+      content.innerHTML = '<div style="color:#6b7a9c;text-align:center;padding:30px;font-style:italic">No election results on record yet. Results appear after the first election is applied.</div>';
+      return;
+    }
+    let html = '';
+    html += '<div style="font-family:\'Josefin Sans\',sans-serif;font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;color:#6b7a9c;margin-bottom:16px">' + esc(d.election_name) + ' · Applied ' + esc(d.applied_at.slice(0,10)) + '</div>';
+
+    // Hexarchy results
+    if (d.hexarchy_results && d.hexarchy_results.length) {
+      html += '<div style="font-family:\'Playfair Display\',serif;font-size:1rem;color:#e2c87a;margin-bottom:10px;border-bottom:1px solid rgba(201,168,76,.2);padding-bottom:6px">⬡ Hexarchy</div>';
+      html += '<div style="display:grid;gap:6px;margin-bottom:20px">';
+      d.hexarchy_results.forEach((c, i) => {
+        const inSeat = i < 6;
+        html += '<div style="display:flex;justify-content:space-between;padding:8px 12px;border:1px solid ' + (inSeat ? 'rgba(201,168,76,.25)' : 'rgba(100,100,100,.15)') + ';border-radius:3px;background:' + (inSeat ? 'rgba(201,168,76,.05)' : 'rgba(10,10,10,.3)') + '">';
+        html += '<span style="font-family:\'Playfair Display\',serif;color:' + (inSeat ? '#e2c87a' : '#6a6052') + '">' + esc('#' + (i+1)) + ' ' + esc(c.name) + (inSeat ? ' <span style=\'font-size:.6rem;letter-spacing:.1em;color:#c9a84c\'>★ SEAT</span>' : '') + '</span>';
+        html += '<span style="color:#6fcf97;font-family:\'Josefin Sans\',sans-serif;font-size:.8rem">' + (c.rating_sum||0).toFixed(1) + ' pts</span>';
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+
+    // Charity results
+    if (d.charity_results && d.charity_results.length) {
+      // Sort by total_rating descending
+      var sortedCharities = [...d.charity_results].sort((a,b) => ((b.total_rating||b.rating||0)) - ((a.total_rating||a.rating||0)));
+      html += '<div style="font-family:\'Playfair Display\',serif;font-size:1rem;color:#e2c87a;margin-bottom:10px;border-bottom:1px solid rgba(201,168,76,.2);padding-bottom:6px">💝 Charity Ratings</div>';
+      html += '<div style="display:grid;gap:6px;margin-bottom:20px">';
+      sortedCharities.forEach((c, i) => {
+        var totalR = (c.total_rating != null ? c.total_rating : c.rating) || 0;
+        var voteCnt = c.vote_count || 0;
+        var avgRating = voteCnt > 0 ? (totalR / voteCnt) : 0;
+        html += '<div style="padding:10px 14px;border:1px solid rgba(201,168,76,.12);border-radius:3px;background:rgba(10,10,10,.3)">';
+        html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px">';
+        html += '<span style="color:#c9c0a0;font-family:\'Playfair Display\',serif">' + esc(c.name) + '</span>';
+        html += '<span style="color:#c9a84c;font-family:\'Josefin Sans\',sans-serif;font-size:.75rem">#' + (i+1) + '</span>';
+        html += '</div>';
+        html += '<div style="display:flex;gap:16px;margin-top:4px">';
+        html += '<span style="font-family:\'Josefin Sans\',sans-serif;font-size:.68rem;color:#6fcf97">Avg: <strong>' + avgRating.toFixed(2) + ' / 10</strong></span>';
+        html += '<span style="font-family:\'Josefin Sans\',sans-serif;font-size:.68rem;color:#c9a84c">Total: <strong>' + totalR.toFixed(0) + '</strong></span>';
+        html += '<span style="font-family:\'Josefin Sans\',sans-serif;font-size:.68rem;color:#6b7a9c">' + voteCnt + ' votes</span>';
+        html += '</div>';
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+
+    // Direct Democracy / Proposals
+    if (d.proposal_results && d.proposal_results.length) {
+      html += '<div style="font-family:\'Playfair Display\',serif;font-size:1rem;color:#e2c87a;margin-bottom:10px;border-bottom:1px solid rgba(201,168,76,.2);padding-bottom:6px">📜 Direct Democracy</div>';
+      html += '<div style="display:grid;gap:8px;margin-bottom:20px">';
+      d.proposal_results.forEach((p) => {
+        var passed = p.passed;
+        var borderColor = passed ? 'rgba(111,207,151,.3)' : 'rgba(224,112,112,.25)';
+        var badge = passed ? '<span style="color:#6fcf97;font-family:\'Josefin Sans\',sans-serif;font-size:.62rem;letter-spacing:.1em">✓ PASSED</span>' : '<span style="color:#e07070;font-family:\'Josefin Sans\',sans-serif;font-size:.62rem;letter-spacing:.1em">✗ FAILED</span>';
+        html += '<div style="padding:12px 14px;border:1px solid ' + borderColor + ';border-radius:3px;background:rgba(10,10,10,.3)">';
+        html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">';
+        html += '<span style="color:#c9c0a0;font-family:\'Playfair Display\',serif;font-size:.9rem">' + esc(p.title) + '</span>';
+        html += badge;
+        html += '</div>';
+        if (p.type === 'alliance' && p.options) {
+          html += '<div style="display:grid;gap:3px;margin-top:6px">';
+          (p.options||[]).forEach(function(opt) {
+            var optName = opt.option || opt.option_name || '?';
+            var optTotal = opt.total_rating != null ? opt.total_rating : (opt.rating_sum || 0);
+            var optCnt = opt.vote_count || opt.cnt || 0;
+            var optAvg = optCnt > 0 ? optTotal / optCnt : (opt.avg || 0);
+            html += '<div style="display:flex;justify-content:space-between;font-family:\'Josefin Sans\',sans-serif;font-size:.68rem;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.04)">';
+            html += '<span style="color:#c0b89a">' + esc(optName) + '</span>';
+            html += '<span style="color:#c9a84c">' + optTotal.toFixed(0) + ' pts · avg ' + optAvg.toFixed(1) + '</span>';
+            html += '</div>';
+          });
+          html += '</div>';
+        } else {
+          var yes = p.yes_votes || 0; var no = p.no_votes || 0; var total = yes + no;
+          var yesPct = total > 0 ? (yes/total*100).toFixed(1) : '0.0';
+          var noPct = total > 0 ? (no/total*100).toFixed(1) : '0.0';
+          html += '<div style="font-family:\'Josefin Sans\',sans-serif;font-size:.68rem;color:#6b7a9c;margin-top:4px">';
+          html += 'Yes: <span style="color:#6fcf97">' + yes + ' (' + yesPct + '%)</span>  ·  No: <span style="color:#e07070">' + no + ' (' + noPct + '%)</span>';
+          html += '  ·  Threshold: ' + esc(p.threshold||'?');
+          html += '</div>';
+        }
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+
+    content.innerHTML = html;
+  } catch(e) {
+    content.innerHTML = '<div style="color:#e07070;text-align:center;padding:20px">Failed to load results.</div>';
+  }
+}
+function esc(s) { const d = document.createElement('div'); d.textContent = String(s || ''); return d.innerHTML; }
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js', {scope: '/'})
+    .catch(function(){/* SW not critical — fail silently */});
+}
+// Heartbeat — tracks active session time every 30s
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

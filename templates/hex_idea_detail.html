@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Idea — Ark Hex Forum</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0a0e1a;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#e8dcc8;--muted:#7a8099;--border:rgba(201,168,76,.2);--green:#6fcf97}
+body{background:var(--navy);color:var(--cream);font-family:'Spectral',serif;min-height:100vh;padding-bottom:60px}
+.page-header{background:linear-gradient(180deg,rgba(17,24,39,.98),rgba(10,14,26,.95));border-bottom:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+
+.share-btn{padding:6px 12px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.share-btn:hover{border-color:var(--gold);color:var(--gold-light)}
+.share-btn.copied{border-color:var(--green);color:var(--green)}
+.back-btn{padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-size:.7rem;letter-spacing:.15em;text-transform:uppercase;text-decoration:none;font-family:'Spectral',serif}
+.content{max-width:760px;margin:0 auto;padding:28px 16px}
+.section-label{font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.btn{padding:10px 18px;border:none;border-radius:2px;font-family:'Spectral',serif;font-size:.72rem;font-weight:600;letter-spacing:.15em;text-transform:uppercase;cursor:pointer}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.field{margin-bottom:12px}
+.field label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px}
+.field input,.field textarea{width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none}
+.field textarea{resize:vertical}
+.comment-card{border:1px solid var(--border);border-radius:3px;padding:12px 16px;margin-bottom:8px}
+.img-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}
+.img-row img{width:140px;height:100px;object-fit:cover;border-radius:3px;cursor:zoom-in;border:1px solid var(--border)}
+.err{display:none;padding:9px 12px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.8rem;margin-bottom:10px}
+.ok{display:none;padding:9px 12px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:var(--green);font-size:.8rem;margin-bottom:10px}
+/* Score bar */
+.score-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.score-num{font-family:'Playfair Display',serif;font-size:1.4rem}
+.score-label-row{display:flex;justify-content:space-between;font-family:'Josefin Sans',sans-serif;font-size:.46rem;color:var(--muted);margin-top:4px}
+input[type=range]{width:100%;cursor:pointer;height:6px}
+/* Slider color */
+input[type=range]{accent-color:var(--gold)}
+#img-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:9999;align-items:center;justify-content:center;cursor:zoom-out}
+#img-overlay.open{display:flex}
+#img-overlay img{max-width:94vw;max-height:94vh;border-radius:4px}
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <a href="/hexarchy#forum" class="back-btn">← Hex Forum</a>
+    <button class="share-btn" id="share-btn" onclick="shareCurrentUrl()">&#128279; Share</button>
+  <div style="font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold-light)" id="page-title">Loading…</div>
+</div>
+
+<div class="content" id="idea-content">
+  <div style="text-align:center;padding:60px;color:var(--muted);font-style:italic">Loading…</div>
+</div>
+
+<div id="img-overlay" onclick="this.classList.remove('open')"><img id="img-overlay-src"></div>
+
+<script>
+var IDEA_ID = parseInt(location.pathname.split('/').pop()) || 0;
+var SESSION = null;
+var MY_PREV_SCORE = null;
+
+function esc(s){var d=document.createElement('div');d.textContent=String(s||'');return d.innerHTML;}
+function fmt(n){return Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function timeAgo(ts){
+  if(!ts) return '';
+  var d=new Date(ts.replace(' ','T')), now=new Date(), diff=Math.floor((now-d)/1000);
+  if(diff<120) return 'just now';
+  if(diff<3600) return Math.floor(diff/60)+' minutes ago';
+  if(diff<86400) return Math.floor(diff/3600)+' hours ago';
+  if(diff<86400*2) return 'yesterday';
+  if(diff<86400*30) return Math.floor(diff/86400)+' days ago';
+  if(diff<86400*365) return Math.floor(diff/86400/30)+' months ago';
+  return Math.floor(diff/86400/365)+' years ago';
+}
+
+function scoreColor(avg){
+  if(avg===null||avg===undefined) return 'var(--muted)';
+  if(avg>=8) return '#6fcf97'; if(avg>=6) return '#e6c828';
+  if(avg>=3) return '#e07070'; return '#c03030';
+}
+
+function loadSession(){
+  try{var r=ArkSession.getItem('ark_portal_session');if(r)SESSION=JSON.parse(r);}catch(e){}
+}
+
+async function loadMyVote(){
+  if(!SESSION) return;
+  try{
+    var r=await fetch('/api/hex/idea/my-vote',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password,ideaId:IDEA_ID})});
+    var d=await r.json();
+    if(d.score!==null&&d.score!==undefined){
+      MY_PREV_SCORE=d.score;
+      var slider=document.getElementById('vote-slider');
+      if(slider){slider.value=d.score;document.getElementById('vote-val').textContent=d.score;updateSliderColor();}
+    }
+  }catch(e){}
+}
+
+async function loadIdea(){
+  if(!IDEA_ID){document.getElementById('idea-content').innerHTML='<div style="text-align:center;padding:60px;color:#e07070">Invalid idea ID.</div>';return;}
+  loadSession();
+  try{
+    var d=await fetch('/api/hex/idea/'+IDEA_ID).then(function(r){return r.json();});
+    if(d.error){document.getElementById('idea-content').innerHTML='<div style="text-align:center;padding:60px;color:#e07070">Idea not found.</div>';return;}
+    document.getElementById('page-title').textContent=d.title;
+    document.title=d.title+' — Ark Hex Forum';
+    renderIdea(d);
+  }catch(e){document.getElementById('idea-content').innerHTML='<div style="color:#e07070;padding:20px">Failed to load.</div>';}
+}
+
+function renderIdea(d){
+  var html='';
+
+  // Header meta
+  html+='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px">';
+  html+='<span style="font-family:Josefin Sans,sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);border:1px solid rgba(201,168,76,.25);padding:3px 9px;border-radius:2px">'+esc(d.category)+'</span>';
+  if(d.isHexarchy) html+='<span style="background:rgba(201,168,76,.85);color:#0a0e1a;font-family:Josefin Sans,sans-serif;font-size:.44rem;padding:3px 9px;border-radius:2px;font-weight:700">⚖️ Hexarchy</span>';
+  html+='<span style="font-size:.72rem;color:var(--muted)">by '+esc(d.posterName||'Anonymous')+' · '+timeAgo(d.createdAt)+'</span>';
+  html+='</div>';
+
+  // Current score display
+  var scoreClr=scoreColor(d.avgScore);
+  html+='<div style="padding:14px 18px;border:1px solid rgba(201,168,76,.15);border-radius:3px;background:rgba(201,168,76,.04);margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">';
+  html+='<div><div style="font-family:Josefin Sans,sans-serif;font-size:.5rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Community Score</div>';
+  html+='<div style="display:flex;align-items:baseline;gap:6px"><span style="font-family:Playfair Display,serif;font-size:2rem;color:'+scoreClr+'">'+(d.avgScore!==null&&d.avgScore!==undefined?d.avgScore:'—')+'</span><span style="font-size:.72rem;color:var(--muted)">/ 10</span></div></div>';
+  html+='<div style="font-size:.72rem;color:var(--muted)">'+d.voteCount+' vote'+(d.voteCount!==1?'s':'')+'</div></div>';
+
+  // Images
+  if(d.images&&d.images.length){
+    html+='<div class="img-row">';
+    d.images.forEach(function(img){if(img)html+='<img src="/api/hex/media/'+esc(img)+'" onclick="showImg(this.src)" loading="lazy">';});
+    html+='</div>';
+  }
+
+  // Video
+  if(d.video) html+='<video controls style="width:100%;max-height:360px;border-radius:3px;margin-bottom:20px;background:#000"><source src="/api/hex/media/'+esc(d.video)+'" type="video/mp4"></video>';
+
+  // Description
+  html+='<div class="section-label">Description</div>';
+  html+='<div style="font-size:.92rem;line-height:1.75;color:var(--cream);white-space:pre-wrap;margin-bottom:28px">'+esc(d.description)+'</div>';
+
+  // Vote — login required
+  html+='<div class="section-label">Rate This Idea</div>';
+  html+='<div style="padding:18px;border:1px solid var(--border);border-radius:3px;background:rgba(201,168,76,.03);margin-bottom:28px">';
+  if(!SESSION){
+    html+='<div id="vote-login-section">';
+    html+='<div style="font-size:.82rem;color:var(--muted);margin-bottom:10px">Log in to rate this idea. One vote per Res#.</div>';
+    html+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">';
+    html+='<input type="number" id="idea-login-res" placeholder="Res#" style="width:80px;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:7px 10px;color:var(--cream);font-family:Spectral,serif;font-size:.82rem;outline:none">';
+    html+='<input type="password" id="idea-login-pw" placeholder="Password" style="width:130px;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:7px 10px;color:var(--cream);font-family:Spectral,serif;font-size:.82rem;outline:none" onkeydown="if(event.key===\'Enter\')ideaLogin()">';
+    html+='<button class="btn btn-gold" style="padding:7px 14px;font-size:.6rem" onclick="ideaLogin()">Log In</button>';
+    html+='</div><div id="idea-login-err" style="color:#e07070;font-size:.72rem;display:none"></div></div>';
+  } else {
+    html+='<div style="font-size:.82rem;color:var(--muted);margin-bottom:12px">Rate this idea 0 (strongly oppose) to 10 (strongly support). One vote per Res#. You can update anytime.</div>';
+    html+='<div style="display:flex;align-items:center;gap:14px;margin-bottom:8px">';
+    html+='<input type="range" id="vote-slider" min="0" max="10" value="5" oninput="document.getElementById(\'vote-val\').textContent=this.value;updateSliderColor()">';
+    html+='<span id="vote-val" style="font-family:Playfair Display,serif;font-size:1.4rem;color:var(--gold-light);min-width:24px">5</span></div>';
+    html+='<div class="score-label-row"><span>0 — Oppose</span><span>5 — Neutral</span><span>10 — Support</span></div>';
+    html+='<div id="vote-err" class="err"></div><div id="vote-ok" class="ok"></div>';
+    html+='<button class="btn btn-gold" style="margin-top:12px" id="vote-btn" onclick="submitVote()">Submit Rating</button>';
+  }
+  html+='</div>';
+
+  // Comments — login required, max 6 per res#
+  html+='<div class="section-label">Comments ('+d.comments.length+')</div>';
+  if(d.comments.length){
+    html+='<div style="margin-bottom:20px">';
+    d.comments.forEach(function(c){
+      html+='<div class="comment-card"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span style="font-size:.75rem;color:var(--muted)">'+esc(c.name||'Anonymous')+'</span><span style="font-size:.65rem;color:var(--muted)">'+timeAgo(c.date)+'</span></div><div style="font-size:.85rem;line-height:1.6;color:var(--cream)">'+esc(c.body)+'</div></div>';
+    });
+    html+='</div>';
+  } else {
+    html+='<div style="color:var(--muted);font-style:italic;font-size:.82rem;margin-bottom:16px">No comments yet — be the first.</div>';
+  }
+
+  // Comment form — login required, name optional (anonymous)
+  html+='<div style="padding:18px;border:1px solid var(--border);border-radius:3px;background:rgba(201,168,76,.03)">';
+  if(!SESSION){
+    html+='<div style="font-size:.82rem;color:var(--muted)">Log in to comment. Up to 6 comments per Res# per idea. Your name can be shown as anonymous.</div>';
+  } else {
+    html+='<div class="field"><label>Display Name (optional — can be anonymous)</label><input id="comment-name" placeholder="Anonymous"></div>';
+    html+='<div class="field"><label>Comment</label><textarea id="comment-body" rows="4" maxlength="600" placeholder="Share your thoughts…"></textarea></div>';
+    html+='<div id="comment-err" class="err"></div><div id="comment-ok" class="ok"></div>';
+    html+='<button class="btn btn-gold" id="comment-btn" onclick="submitComment()">Post Comment</button>';
+  }
+  html+='</div>';
+
+  document.getElementById('idea-content').innerHTML=html;
+  updateSliderColor();
+  if(SESSION) loadMyVote();
+}
+
+function updateSliderColor(){
+  var val=parseInt(document.getElementById('vote-slider').value);
+  var color=val>=8?'#6fcf97':val>=6?'#e6c828':val>=3?'#e07070':'#c03030';
+  document.getElementById('vote-val').style.color=color;
+}
+
+async function ideaLogin(){
+  var res=parseInt(document.getElementById('idea-login-res').value);
+  var pw=document.getElementById('idea-login-pw').value;
+  var errEl=document.getElementById('idea-login-err'); errEl.style.display='none';
+  if(!res||!pw){errEl.textContent='Enter Res# and password.';errEl.style.display='';return;}
+  try{
+    var r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:res,password:pw})});
+    var d=await r.json();
+    if(!d.firstName){errEl.textContent='Invalid credentials.';errEl.style.display='';return;}
+    SESSION={resId:res,name:d.firstName+' '+(d.lastName||''),password:pw};
+    ArkSession.setItem('ark_portal_session',JSON.stringify(SESSION));
+    loadIdea(); // re-render with logged-in state
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+}
+
+async function submitVote(){
+  if(!SESSION){return;}
+  var score=parseInt(document.getElementById('vote-slider').value);
+  var errEl=document.getElementById('vote-err');var okEl=document.getElementById('vote-ok');
+  errEl.style.display='none';okEl.style.display='none';
+  var btn=document.getElementById('vote-btn');btn.disabled=true;btn.textContent='Saving…';
+  try{
+    var r=await fetch('/api/hex/idea/vote',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ideaId:IDEA_ID,score:score,residentId:SESSION.resId,password:SESSION.password})});
+    var d=await r.json();
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';}
+    else{okEl.textContent='Rating saved! Avg: '+d.avgScore+' ('+d.voteCount+' votes)';okEl.style.display='';setTimeout(loadIdea,1200);}
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;btn.textContent='Submit Rating';
+}
+
+async function submitComment(){
+  if(!SESSION){return;}
+  var name=document.getElementById('comment-name').value.trim()||'Anonymous';
+  var body=document.getElementById('comment-body').value.trim();
+  var errEl=document.getElementById('comment-err');var okEl=document.getElementById('comment-ok');
+  errEl.style.display='none';okEl.style.display='none';
+  if(!body){errEl.textContent='Comment cannot be empty.';errEl.style.display='';return;}
+  var btn=document.getElementById('comment-btn');btn.disabled=true;btn.textContent='Posting…';
+  try{
+    var r=await fetch('/api/hex/idea/comment',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ideaId:IDEA_ID,displayName:name,body:body,residentId:SESSION.resId,password:SESSION.password})});
+    var d=await r.json();
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';}
+    else{okEl.textContent='Comment posted!';okEl.style.display='';document.getElementById('comment-body').value='';setTimeout(loadIdea,800);}
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;btn.textContent='Post Comment';
+}
+
+function showImg(src){document.getElementById('img-overlay-src').src=src;document.getElementById('img-overlay').classList.add('open');}
+loadIdea();
+
+function shareCurrentUrl(){
+  var url='https://arkology.org'+location.pathname;
+  function fallback(){
+    var ta=document.createElement('textarea');
+    ta.value=url;ta.style.cssText='position:fixed;top:-9999px;left:-9999px;opacity:0';
+    document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,99999);
+    var ok=document.execCommand('copy');document.body.removeChild(ta);
+    if(ok){flash();}else{prompt('Copy this link:',url);}
+  }
+  function flash(){
+    var btn=document.getElementById('share-btn');
+    if(btn){btn.innerHTML='Copied!';btn.classList.add('copied');
+      setTimeout(function(){btn.innerHTML='&#128279; Share';btn.classList.remove('copied');},2000);}
+  }
+  if(navigator.clipboard&&window.isSecureContext){
+    navigator.clipboard.writeText(url).then(flash).catch(fallback);
+  }else{fallback();}
+}
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

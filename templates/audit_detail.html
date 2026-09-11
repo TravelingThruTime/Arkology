@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Audit Entry — Ark</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0a0e1a;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#e8dcc8;--muted:#7a8099;--border:rgba(201,168,76,.2);--green:#6fcf97}
+body{background:var(--navy);color:var(--cream);font-family:'Spectral',serif;min-height:100vh;padding-bottom:60px}
+.page-header{background:linear-gradient(180deg,rgba(17,24,39,.98),rgba(10,14,26,.95));border-bottom:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;gap:14px}
+
+.share-btn{padding:6px 12px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.share-btn:hover{border-color:var(--gold);color:var(--gold-light)}
+.share-btn.copied{border-color:var(--green);color:var(--green)}
+.back-btn{padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Spectral',serif;font-size:.7rem;letter-spacing:.15em;text-transform:uppercase;text-decoration:none}
+.content{max-width:760px;margin:0 auto;padding:28px 16px}
+.section-label{font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.btn{padding:10px 18px;border:none;border-radius:2px;font-family:'Spectral',serif;font-size:.72rem;font-weight:600;letter-spacing:.15em;text-transform:uppercase;cursor:pointer}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.field{margin-bottom:12px}
+.field label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px}
+.field input,.field textarea{width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none}
+.field textarea{resize:vertical}
+.err{display:none;padding:9px 12px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.8rem;margin-bottom:10px}
+.ok{display:none;padding:9px 12px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:var(--green);font-size:.8rem;margin-bottom:10px}
+.comment-card{border:1px solid var(--border);border-radius:3px;padding:12px 16px;margin-bottom:8px}
+.flag-card{border:1px solid rgba(224,112,112,.2);border-radius:3px;padding:10px 14px;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between}
+/* Severity slider */
+input[type=range]{width:100%;accent-color:var(--gold);height:6px;cursor:pointer}
+.severity-labels{display:flex;justify-content:space-between;font-family:'Josefin Sans',sans-serif;font-size:.46rem;color:var(--muted);margin-top:4px}
+/* Login bar */
+.login-bar{background:rgba(201,168,76,.05);border-bottom:1px solid var(--border);padding:10px 24px;display:none;align-items:center;gap:10px;flex-wrap:wrap}
+.login-bar input{background:rgba(10,14,26,.7);border:1px solid var(--border);border-radius:2px;padding:6px 10px;color:var(--cream);font-family:Spectral,serif;font-size:.82rem;outline:none}
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <a href="/hexarchy#audit" class="back-btn">← Audit Log</a>
+    <button class="share-btn" id="share-btn" onclick="shareCurrentUrl()">&#128279; Share</button>
+  <div style="font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light)" id="page-title">Audit Entry</div>
+</div>
+
+<div class="login-bar" id="login-bar">
+  <span style="font-size:.72rem;color:var(--muted)">Log in to flag or comment:</span>
+  <input type="number" id="lb-res" placeholder="Res#" style="width:80px">
+  <input type="password" id="lb-pw" placeholder="Password" style="width:130px" onkeydown="if(event.key==='Enter')doLogin()">
+  <button class="btn btn-gold" style="padding:7px 16px;font-size:.6rem" onclick="doLogin()">Log In</button>
+  <span id="lb-err" style="color:#e07070;font-size:.72rem;display:none"></span>
+</div>
+
+<div class="content">
+
+  <!-- Entry details -->
+  <div id="entry-details" style="margin-bottom:28px;padding:20px;border:1px solid var(--border);border-radius:4px;background:linear-gradient(160deg,rgba(26,36,64,.7),rgba(10,14,26,.9))">
+    <div style="text-align:center;color:var(--muted);font-style:italic">Loading…</div>
+  </div>
+
+  <!-- Flag section -->
+  <div id="flag-section" style="margin-bottom:28px">
+    <div class="section-label">Flags</div>
+    <div id="flags-list" style="margin-bottom:14px"></div>
+    <div id="flag-form" style="display:none;padding:16px;border:1px solid rgba(224,112,112,.2);border-radius:3px;background:rgba(192,57,43,.04)">
+      <div style="font-family:'Playfair Display',serif;font-size:.9rem;color:#e07070;margin-bottom:12px">🚩 Flag This Change</div>
+      <div class="field">
+        <label>Severity Rating: <span id="severity-val">5</span> / 10</label>
+        <input type="range" id="severity-slider" min="1" max="10" value="5" oninput="document.getElementById('severity-val').textContent=this.value">
+        <div class="severity-labels"><span>1 — Minor</span><span>5 — Moderate</span><span>10 — Critical</span></div>
+      </div>
+      <div class="err" id="flag-err"></div>
+      <div class="ok" id="flag-ok"></div>
+      <button class="btn btn-gold" id="flag-submit-btn" onclick="submitFlag()">Submit Flag</button>
+    </div>
+    <div id="flag-login-msg" style="display:none;font-size:.78rem;color:var(--muted);font-style:italic">Log in as an auditor, deputy, or judge to flag this change.</div>
+  </div>
+
+  <!-- Comments -->
+  <div>
+    <div class="section-label">Comments (Anonymous)</div>
+    <div id="comments-list" style="margin-bottom:16px"></div>
+    <div id="comment-login-msg" style="color:var(--muted);font-style:italic;font-size:.82rem;padding:10px 0">Log in as an auditor, deputy, or judge to leave a comment.</div>
+    <div id="comment-form" style="display:none;padding:16px;border:1px solid var(--border);border-radius:3px;background:rgba(201,168,76,.03)">
+      <div class="field">
+        <label>Display Name (leave blank to be anonymous)</label>
+        <input id="comment-name" placeholder="Anonymous">
+      </div>
+      <div class="field">
+        <label>Comment (up to 600 characters)</label>
+        <textarea id="comment-body" rows="3" maxlength="600" placeholder="Share your thoughts on this change…"></textarea>
+      </div>
+      <div class="err" id="comment-err"></div>
+      <div class="ok" id="comment-ok"></div>
+      <button class="btn btn-gold" id="comment-submit-btn" onclick="submitComment()">Post Comment</button>
+    </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+var SESSION = null;
+var IS_FLAGGABLE = false;
+var AUDIT_ID = parseInt(location.pathname.split('/').pop()) || 0;
+var ENTRY = null;
+
+function esc(s){var d=document.createElement('div');d.textContent=String(s||'');return d.innerHTML;}
+function fmt(n){return Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+
+function loadSession(){
+  try{var r=ArkSession.getItem('ark_portal_session');if(r)SESSION=JSON.parse(r);}catch(e){}
+  if(!SESSION) document.getElementById('login-bar').style.display='flex';
+}
+
+async function doLogin(){
+  var res=parseInt(document.getElementById('lb-res').value);
+  var pw=document.getElementById('lb-pw').value;
+  var errEl=document.getElementById('lb-err'); errEl.style.display='none';
+  if(!res||!pw){errEl.textContent='Enter Res# and password.';errEl.style.display='';return;}
+  try{
+    var r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:res,password:pw})});
+    var d=await r.json();
+    if(!d.firstName){errEl.textContent='Invalid credentials.';errEl.style.display='';return;}
+    SESSION={resId:res,name:d.firstName+' '+(d.lastName||''),password:pw};
+    ArkSession.setItem('ark_portal_session',JSON.stringify(SESSION));
+    document.getElementById('login-bar').style.display='none';
+    checkFlagAuth();
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+}
+
+async function checkFlagAuth(){
+  if(!SESSION) return;
+  try{
+    var r=await fetch('/api/jury/auth-check',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password})});
+    var d=await r.json();
+    // Auditors, deputies, judges can flag
+    IS_FLAGGABLE = d.authorized && (d.is_judge_or_hex || d.is_deputy || d.role==='Auditor' || (d.role||'').toLowerCase().includes('audit'));
+    if(IS_FLAGGABLE){
+      document.getElementById('flag-form').style.display='';
+      document.getElementById('flag-login-msg').style.display='none';
+      document.getElementById('comment-form').style.display='';
+      document.getElementById('comment-login-msg').style.display='none';
+    }
+  }catch(e){}
+}
+
+async function loadEntry(){
+  if(!AUDIT_ID) return;
+  try{
+    var d=await fetch('/api/hex/audit/'+AUDIT_ID).then(function(r){return r.json();});
+    if(d.error){document.getElementById('entry-details').innerHTML='<div style="color:#e07070;text-align:center;padding:20px">Entry not found.</div>';return;}
+    ENTRY=d;
+    document.getElementById('page-title').textContent='Audit #'+d.id+' — '+esc(d.action);
+    document.title='Audit #'+d.id+' — Ark';
+    renderEntry(d);
+    renderFlags(d.flags||[]);
+    renderComments(d.comments||[]);
+  }catch(e){document.getElementById('entry-details').innerHTML='<div style="color:#e07070">Failed to load.</div>';}
+}
+
+function renderEntry(d){
+  var isReverted = !!d.revertedAt;
+  var html='<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px 24px;font-size:.85rem">';
+  html+='<div><div style="font-family:Josefin Sans,sans-serif;font-size:.46rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin-bottom:3px">Action</div><div style="color:var(--cream)">'+esc(d.action)+'</div></div>';
+  html+='<div><div style="font-family:Josefin Sans,sans-serif;font-size:.46rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin-bottom:3px">Timestamp</div><div style="color:var(--muted)">'+esc(d.createdAt||'')+'</div></div>';
+  html+='<div><div style="font-family:Josefin Sans,sans-serif;font-size:.46rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin-bottom:3px">Field Changed</div><div style="font-family:Josefin Sans,sans-serif;color:var(--gold-light)">'+esc(d.fieldName)+'</div></div>';
+  html+='<div><div style="font-family:Josefin Sans,sans-serif;font-size:.46rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin-bottom:3px">Target Resident</div><div>'+esc(d.targetName)+(d.targetResId?' (Res#'+d.targetResId+')':'')+'</div></div>';
+  html+='<div><div style="font-family:Josefin Sans,sans-serif;font-size:.46rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin-bottom:3px">Value Before</div><div style="color:#e07070;word-break:break-all">'+esc(String(d.valueBefore||'(blank)'))+'</div></div>';
+  html+='<div><div style="font-family:Josefin Sans,sans-serif;font-size:.46rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin-bottom:3px">Value After</div><div style="color:#6fcf97;word-break:break-all">'+esc(String(d.valueAfter||'(blank)'))+'</div></div>';
+  html+='<div><div style="font-family:Josefin Sans,sans-serif;font-size:.46rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin-bottom:3px">Changed By</div><div>'+esc(d.changedByName)+' (Res#'+d.changedByRes+')</div></div>';
+  html+='<div><div style="font-family:Josefin Sans,sans-serif;font-size:.46rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin-bottom:3px">Status</div>';
+  html+=isReverted
+    ?'<div style="color:#6fcf97">✓ Reverted</div>'
+    :'<div style="color:var(--muted)">Active</div>';
+  html+='</div>';
+  if(d.flagCount>0){
+    html+='<div><div style="font-family:Josefin Sans,sans-serif;font-size:.46rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin-bottom:3px">Flags</div>'
+         +'<div style="color:#e07070">🚩 '+d.flagCount+' flag'+(d.flagCount!==1?'s':'')+' — avg severity '+d.avgSeverity+'/10</div></div>';
+  }
+  html+='</div>';
+  document.getElementById('entry-details').innerHTML=html;
+}
+
+function renderFlags(flags){
+  var el=document.getElementById('flags-list');
+  if(!flags.length){el.innerHTML='<div style="color:var(--muted);font-style:italic;font-size:.82rem;padding:10px 0">No flags yet.</div>';return;}
+  el.innerHTML=flags.map(function(f){
+    var bars='';
+    for(var i=1;i<=10;i++) bars+='<span style="display:inline-block;width:12px;height:8px;border-radius:1px;margin-right:2px;background:'+(i<=f.severity?'#e07070':'rgba(255,255,255,.1)')+'"></span>';
+    return '<div class="flag-card"><div>'
+      +'<div style="font-size:.78rem;color:var(--muted);font-style:italic">Anonymous Official</div>'
+      +'<div style="font-size:.65rem;color:var(--muted)">'+esc(f.date||'')+'</div>'
+      +'</div>'
+      +'<div style="text-align:right"><div style="margin-bottom:4px">'+bars+'</div><div style="font-size:.65rem;color:#e07070">Severity '+f.severity+'/10</div></div>'
+      +'</div>';
+  }).join('');
+}
+
+function renderComments(comments){
+  var el=document.getElementById('comments-list');
+  if(!comments.length){el.innerHTML='<div style="color:var(--muted);font-style:italic;font-size:.82rem;padding:10px 0">No comments yet.</div>';return;}
+  el.innerHTML=comments.map(function(c){
+    return '<div class="comment-card">'
+      +'<div style="display:flex;justify-content:space-between;margin-bottom:6px">'
+      +'<span style="font-size:.75rem;color:var(--muted)">'+esc(c.name||'Anonymous')+'</span>'
+      +'<span style="font-size:.65rem;color:var(--muted)">'+esc((c.date||'').split(' ')[0])+'</span>'
+      +'</div>'
+      +'<div style="font-size:.85rem;line-height:1.6;color:var(--cream)">'+esc(c.body)+'</div>'
+      +'</div>';
+  }).join('');
+}
+
+async function submitFlag(){
+  if(!SESSION){alert('Log in first.');return;}
+  var errEl=document.getElementById('flag-err');
+  var okEl=document.getElementById('flag-ok');
+  errEl.style.display='none'; okEl.style.display='none';
+  var severity=parseInt(document.getElementById('severity-slider').value)||5;
+  var btn=document.getElementById('flag-submit-btn');btn.disabled=true;btn.textContent='Flagging…';
+  try{
+    var r=await fetch('/api/hex/audit/flag',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password,auditId:AUDIT_ID,severity:severity})});
+    var d=await r.json();
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';}
+    else{okEl.textContent='Flag submitted!';okEl.style.display='';setTimeout(loadEntry,1000);}
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;btn.textContent='Submit Flag';
+}
+
+async function submitComment(){
+  var errEl=document.getElementById('comment-err');
+  var okEl=document.getElementById('comment-ok');
+  errEl.style.display='none'; okEl.style.display='none';
+  var body=document.getElementById('comment-body').value.trim();
+  var name=document.getElementById('comment-name').value.trim()||'Anonymous';
+  if(!body){errEl.textContent='Comment cannot be empty.';errEl.style.display='';return;}
+  var btn=document.getElementById('comment-submit-btn');btn.disabled=true;btn.textContent='Posting…';
+  try{
+    var r=await fetch('/api/hex/audit/comment',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({auditId:AUDIT_ID,displayName:name,body:body,
+        residentId:SESSION?SESSION.resId:null,password:SESSION?SESSION.password:null})});
+    var d=await r.json();
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';}
+    else{
+      okEl.textContent='Comment posted!';okEl.style.display='';
+      document.getElementById('comment-body').value='';
+      document.getElementById('comment-name').value='';
+      setTimeout(loadEntry,800);
+    }
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;btn.textContent='Post Comment';
+}
+
+// Show flag login msg if not logged in
+function setupFlagSection(){
+  if(!SESSION){
+    document.getElementById('flag-form').style.display='none';
+    document.getElementById('flag-login-msg').style.display='';
+  }
+}
+
+loadSession();
+loadEntry();
+checkFlagAuth();
+setupFlagSection();
+
+function shareCurrentUrl(){
+  var url='https://arkology.org'+location.pathname;
+  function fallback(){
+    var ta=document.createElement('textarea');
+    ta.value=url;ta.style.cssText='position:fixed;top:-9999px;left:-9999px;opacity:0';
+    document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,99999);
+    var ok=document.execCommand('copy');document.body.removeChild(ta);
+    if(ok){flash();}else{prompt('Copy this link:',url);}
+  }
+  function flash(){
+    var btn=document.getElementById('share-btn');
+    if(btn){btn.innerHTML='Copied!';btn.classList.add('copied');
+      setTimeout(function(){btn.innerHTML='&#128279; Share';btn.classList.remove('copied');},2000);}
+  }
+  if(navigator.clipboard&&window.isSecureContext){
+    navigator.clipboard.writeText(url).then(flash).catch(fallback);
+  }else{fallback();}
+}
+</script>
+<script>
+// Visitor heartbeat — tracks active session time site-wide
+setInterval(function(){
+  fetch('/api/visitors/heartbeat',{method:'POST'}).catch(function(){});
+}, 30000);
+</script>
+</body>
+</html>

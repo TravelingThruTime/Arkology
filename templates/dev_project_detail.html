@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Development Project — Ark</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&family=Josefin+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0a0e1a;--gold:#c9a84c;--gold-light:#e2c87a;--cream:#e8dcc8;--muted:#7a8099;--border:rgba(201,168,76,.2);--green:#6fcf97}
+body{background:var(--navy);color:var(--cream);font-family:'Spectral',serif;min-height:100vh;padding-bottom:60px}
+
+.share-btn{padding:6px 12px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.share-btn:hover{border-color:var(--gold);color:var(--gold-light)}
+.share-btn.copied{border-color:var(--green);color:var(--green)}
+
+.del-page-btn{padding:6px 14px;background:transparent;border:1px solid rgba(224,112,112,.4);border-radius:2px;color:#e07070;font-family:'Josefin Sans',sans-serif;font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;transition:all .2s;display:none;white-space:nowrap}
+.del-page-btn:hover{background:rgba(224,112,112,.08)}
+.back-btn{padding:7px 14px;background:transparent;border:1px solid rgba(255,255,255,.25);border-radius:2px;color:rgba(255,255,255,.75);font-size:.7rem;letter-spacing:.15em;text-transform:uppercase;text-decoration:none;font-family:'Spectral',serif}
+.content{max-width:820px;margin:0 auto;padding:0 0 40px}
+.section-label{font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.btn{padding:10px 18px;border:none;border-radius:2px;font-family:'Spectral',serif;font-size:.72rem;font-weight:600;letter-spacing:.15em;text-transform:uppercase;cursor:pointer}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.banner{width:100%;max-height:340px;aspect-ratio:16/9;background:linear-gradient(160deg,rgba(5,15,35,.95),rgba(10,14,26,.98));position:relative;overflow:hidden}
+.banner img{width:100%;height:100%;object-fit:cover;display:block}
+.banner-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:2.5rem;min-height:80px}
+.page-header-overlay{position:absolute;bottom:0;left:0;right:0;padding:16px 24px;background:linear-gradient(transparent,rgba(10,14,26,.92));display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.profile-body{padding:24px}
+.profile-top{display:flex;gap:20px;align-items:flex-start;margin-bottom:24px;flex-wrap:wrap}
+.entity-icon{width:90px;height:90px;border-radius:12px;border:2px solid var(--gold);background:rgba(201,168,76,.08);display:flex;align-items:center;justify-content:center;font-size:2.2rem;flex-shrink:0}
+.entity-name{font-family:'Playfair Display',serif;font-size:1.6rem;color:var(--gold-light)}
+.entity-sub{font-style:italic;font-size:.88rem;color:var(--cream);margin-top:4px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:28px}
+@media(max-width:580px){.stat-grid{grid-template-columns:1fr}}
+.stat-card{border:1px solid rgba(201,168,76,.2);border-radius:3px;padding:12px 14px;background:rgba(201,168,76,.04)}
+.stat-val{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light)}
+.stat-label{font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+.gallery-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:28px}
+.gallery-row img{width:140px;height:100px;object-fit:cover;border-radius:3px;cursor:zoom-in;border:1px solid var(--border)}
+.people-table{width:100%;border-collapse:collapse;font-size:.82rem;margin-bottom:28px}
+.people-table th{font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);padding:7px 10px;border-bottom:1px solid var(--border);text-align:left}
+.people-table td{padding:8px 10px;border-bottom:1px solid rgba(201,168,76,.06)}
+.people-table a{color:var(--gold-light);text-decoration:none}
+.star-btn{font-size:1.3rem;cursor:pointer;background:none;border:none;color:var(--muted);transition:color .1s;padding:0 2px;line-height:1}
+.comment-card{border:1px solid var(--border);border-radius:3px;padding:12px 16px;margin-bottom:8px}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:1000;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto}
+.modal-bg.open{display:flex}
+.modal{background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid var(--border);border-radius:4px;width:100%;max-width:660px;padding:28px 24px;margin:auto}
+.modal h2{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:18px}
+.field{margin-bottom:12px}
+.field label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:5px}
+.field input,.field textarea,.field select{width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none}
+.field textarea{resize:vertical}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.err{display:none;padding:9px 12px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.8rem;margin-bottom:10px}
+.ok{display:none;padding:9px 12px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:var(--green);font-size:.8rem;margin-bottom:10px}
+#img-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:9999;align-items:center;justify-content:center;cursor:zoom-out}
+#img-overlay.open{display:flex}
+#img-overlay img{max-width:94vw;max-height:94vh;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="banner" id="banner-area">
+  <div class="banner-placeholder" id="banner-placeholder">🏗️</div>
+  <div class="page-header-overlay">
+    <a href="#" onclick="history.length>1?history.back():window.location='/dev-projects';return false;" class="back-btn">← Development Projects</a>
+    <button class="share-btn" id="share-btn" onclick="shareCurrentUrl()">&#128279; Share</button>
+    <button class="share-btn" id="edit-btn" onclick="openEdit()" style="display:none">✎ Edit</button>
+    <button class="del-page-btn" id="delete-btn" onclick="openDelete()">&#128465; Delete</button>
+  </div>
+</div>
+<div class="content"><div class="profile-body" id="body"><div style="text-align:center;padding:60px;color:var(--muted);font-style:italic">Loading…</div></div></div>
+<div id="img-overlay" onclick="this.classList.remove('open')"><img id="img-overlay-src"></div>
+<script>
+function compressImg(b64){
+  return new Promise(function(resolve){
+    var bytes=(b64.length*3)/4;
+    if(bytes<=500*1024){resolve(b64);return;}
+    var img=new Image();
+    img.onload=function(){
+      var c=document.createElement('canvas');
+      c.width=Math.round(img.naturalWidth/2);
+      c.height=Math.round(img.naturalHeight/2);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      resolve(c.toDataURL('image/jpeg',0.88));
+    };
+    img.onerror=function(){resolve(b64);};
+    img.src=b64;
+  });
+}
+
+var SESSION=null,DATA=null;
+var PID=parseInt(location.pathname.split('/').pop())||0;
+
+function esc(s){var d=document.createElement('div');d.textContent=String(s||'');return d.innerHTML;}
+function fmt(n){return Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function loadSession(){try{var r=ArkSession.getItem('ark_portal_session');if(r)SESSION=JSON.parse(r);}catch(e){}}
+function showImg(src){document.getElementById('img-overlay-src').src=src;document.getElementById('img-overlay').classList.add('open');}
+function handleImages(e,arr,thumbsId,max){
+  Array.from(e.target.files).slice(0,max-arr.length).forEach(function(f){
+    if(f.size>2*1024*1024){alert(f.name+' exceeds 2MB');return;}
+    var r=new FileReader();
+    r.onload=function(ev){
+      compressImg(ev.target.result).then(function(c64){
+        arr.push(c64);
+        var img=document.createElement('img');
+        img.src=c64;img.style.cssText='width:70px;height:50px;object-fit:cover;border-radius:3px;border:1px solid var(--border)';
+        document.getElementById(thumbsId).appendChild(img);
+      });
+    };r.readAsDataURL(f);
+  });e.target.value='';
+}
+function handleVideo(e,statusId){var f=e.target.files[0];if(!f||f.size>20*1024*1024){if(f)alert('Video >20MB');return;}var r=new FileReader();r.onload=function(ev){window._editVideo=ev.target.result;document.getElementById(statusId).textContent='Ready: '+f.name;};r.readAsDataURL(f);e.target.value='';}
+function setBanner(images,apiPrefix){
+  if(images&&images[0]){
+    var img=document.createElement('img');img.src=apiPrefix+images[0];
+    img.style.cssText='position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover';
+    var ph=document.getElementById('banner-placeholder');if(ph)ph.remove();
+    document.getElementById('banner-area').insertBefore(img,document.getElementById('banner-area').firstChild);
+  }
+}
+
+function loadSession(){try{var r=ArkSession.getItem('ark_portal_session');if(r)SESSION=JSON.parse(r);}catch(e){}}
+async function load(){
+  if(!PID)return;
+  try{
+    var d=await fetch('/api/dev/project/'+PID).then(function(r){return r.json();});
+    if(d.error){document.getElementById('body').innerHTML='<div style="text-align:center;padding:60px;color:#e07070">Project not found.</div>';return;}
+    DATA=d; document.title=d.title+' — Ark Development Project';
+    setBanner(d.images,'/api/dev/media/');
+    render(d);
+    // Show edit for hexarchy or dev council
+    if(SESSION){
+      fetch('/api/me',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password})})
+        .then(function(r){return r.json();})
+        .then(function(me){if(me.valid&&(me.isHexarchy||me.isDevCouncil))document.getElementById('edit-btn').style.display='inline-block';})
+        .catch(function(){});
+    }
+  }catch(e){document.getElementById('body').innerHTML='<div style="color:#e07070;padding:20px">Failed to load.</div>';}
+}
+function render(d){
+  DATA=d;
+  // Update banner
+  if(d.banner){
+    var banArea=document.getElementById('banner-area');
+    var bp=document.getElementById('banner-placeholder');
+    if(bp)bp.remove();
+    var bi=document.createElement('img');
+    bi.src='/api/dev/media/'+encodeURIComponent(d.banner);
+    bi.style.cssText='position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover';
+    banArea.insertBefore(bi,banArea.firstChild);
+  }
+  var statusColor=d.status==='Resolved'?'rgba(111,207,151,.12)':'rgba(201,168,76,.06)';
+  var statusBorder=d.status==='Resolved'?'rgba(111,207,151,.3)':'rgba(201,168,76,.15)';
+  var statusText=d.status==='Resolved'?'#6fcf97':'var(--gold-light)';
+  var profilePicHtml=d.profilePic
+    ?'<img src="/api/dev/media/'+esc(d.profilePic)+'" style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);margin-right:14px;flex-shrink:0">'
+    :'<div class="entity-icon">🏗️</div>';
+  var html='<div class="profile-top">'+profilePicHtml+'<div style="flex:1">';
+  html+='<div class="entity-name">'+esc(d.title)+'</div>';
+  if(d.slogan)html+='<div style="font-style:italic;color:var(--muted);font-size:.85rem;margin-top:4px">&ldquo;'+esc(d.slogan)+'&rdquo;</div>';
+  var subs=[];if(d.location)subs.push('📍 '+d.location);
+  if(subs.length)html+='<div class="entity-sub">'+subs.map(esc).join(' · ')+'</div>';
+  html+='<div style="display:inline-block;margin-top:8px;padding:3px 10px;border-radius:2px;border:1px solid '+statusBorder+';background:'+statusColor+';font-family:Josefin Sans,sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;color:'+statusText+'">'+esc(d.status)+'</div>';
+  html+='</div></div>';
+  html+='<div class="stat-grid">';
+  if(d.estCost)html+='<div class="stat-card"><div class="stat-val">$'+fmt(d.estCost)+'</div><div class="stat-label">Est. Cost</div></div>';
+  if(d.estMonths)html+='<div class="stat-card"><div class="stat-val">'+d.estMonths+'</div><div class="stat-label">Est. Months</div></div>';
+  if(d.totalContributed)html+='<div class="stat-card"><div class="stat-val">$'+fmt(d.totalContributed)+'</div><div class="stat-label">Contributed</div></div>';
+  if(d.contributorCount)html+='<div class="stat-card"><div class="stat-val">'+d.contributorCount+'</div><div class="stat-label">Contributors</div></div>';
+  html+='</div>';
+  if(d.description)html+='<div class="section-label">Description</div><div style="font-size:.9rem;line-height:1.8;color:var(--cream);white-space:pre-wrap;margin-bottom:28px">'+esc(d.description)+'</div>';
+  var gallery=(d.images||[]).slice(1).filter(Boolean);
+  if(gallery.length){html+='<div class="section-label">Gallery</div><div class="gallery-row">';gallery.forEach(function(img){html+='<img src="/api/dev/media/'+esc(img)+'" onclick="showImg(this.src)" loading="lazy">';});html+='</div>';}
+  if(d.video)html+='<div class="section-label">Video</div><video controls style="width:100%;max-height:360px;border-radius:3px;margin-bottom:28px;background:#000"><source src="/api/dev/media/'+esc(d.video)+'" type="video/mp4"></video>';
+  if(d.contractors&&d.contractors.length){
+    html+='<div class="section-label">Contractors</div><table class="people-table"><thead><tr><th></th><th>Contractor</th><th>Task</th><th>Points</th><th>Compensation</th></tr></thead><tbody>';
+    d.contractors.forEach(function(a){
+      var pic=a.profilePic?'<img src="/api/dev/media/'+esc(a.profilePic)+'" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid var(--border);vertical-align:middle">'
+        :'<div style="width:32px;height:32px;border-radius:50%;background:rgba(201,168,76,.1);border:1px solid var(--border);display:inline-flex;align-items:center;justify-content:center;vertical-align:middle">🏗️</div>';
+      var name=a.resId?'<a href="/contractor/'+a.resId+'" target="_blank">'+esc(a.name)+'</a>':esc(a.name);
+      html+='<tr><td>'+pic+'</td><td>'+name+'</td><td>'+esc(a.task)+'</td><td style="color:var(--gold-light)">'+a.points+'</td><td>$'+fmt(a.compensation)+'</td></tr>';
+    });
+    html+='</tbody></table>';
+  }
+  html+='<div id="ratings-wrap" style="margin-top:32px"></div>';
+  document.getElementById('body').innerHTML=html;
+  loadRatings();
+}
+
+var MY_DEV_RATING=null, MY_DEV_COMMENT_COUNT=0;
+async function loadRatings(){
+  try{
+    var d=await fetch('/api/dev/project-ratings/'+PID).then(function(r){return r.json();});
+    renderRatings(d);
+  }catch(e){}
+}
+
+function ratingBg(avg){
+  if(avg===null||avg===undefined) return 'rgba(26,36,64,.55)';
+  if(avg>=8) return 'rgba(30,80,40,.55)';   // green
+  if(avg>=6) return 'rgba(70,65,10,.55)';   // yellow
+  if(avg>=3) return 'rgba(80,20,20,.55)';   // red
+  return 'rgba(8,4,4,.75)';                  // near-black
+}
+function ratingBorder(avg){
+  if(avg===null||avg===undefined) return 'var(--border)';
+  if(avg>=8) return 'rgba(111,207,151,.45)';
+  if(avg>=6) return 'rgba(230,200,40,.45)';
+  if(avg>=3) return 'rgba(224,112,112,.45)';
+  return 'rgba(180,30,30,.6)';
+}
+function ratingBadgeColor(avg){
+  if(avg===null||avg===undefined) return 'var(--muted)';
+  if(avg>=8) return '#6fcf97';
+  if(avg>=6) return '#e6c828';
+  if(avg>=3) return '#e07070';
+  return '#c03030';
+}
+
+function renderRatings(d){
+  var wrap=document.getElementById('ratings-wrap');if(!wrap)return;
+  var TH='font-family:\'Josefin Sans\',sans-serif;font-size:.5rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border)';
+  var _bc=ratingBadgeColor(d.avgRating);var _bg=ratingBg(d.avgRating);var _bd=ratingBorder(d.avgRating);
+  var avgHtml=d.avgRating!=null
+    ?'<span style="font-family:\'Playfair Display\',serif;font-size:1.6rem;color:'+_bc+'">'+Number(d.avgRating).toFixed(1)+'</span><span style="color:var(--muted);font-size:.8rem"> / 10 &nbsp;('+d.ratingCount+' rating'+(d.ratingCount===1?'':'s')+')</span>'
+    :'<span style="color:var(--muted);font-size:.8rem">No ratings yet</span>';
+  var ratingForm='',commentForm='';
+  if(SESSION){
+    var sv=MY_DEV_RATING||5;
+    ratingForm='<div style="margin-top:14px"><div style="'+TH+'">Your Rating</div>'
+      +'<div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><input type="range" id="r-slider" min="1" max="10" value="'+sv+'" style="flex:1;accent-color:var(--gold)" oninput="document.getElementById(\'r-val\').textContent=this.value">'
+      +'<span id="r-val" style="font-family:\'Playfair Display\',serif;font-size:1.2rem;color:var(--gold-light);min-width:22px">'+sv+'</span><span style="color:var(--muted);font-size:.76rem">/ 10</span></div>'
+      +'<div style="display:flex;justify-content:space-between;font-size:.6rem;color:var(--muted);margin-bottom:10px"><span>1 — Poor</span><span>5 — Adequate</span><span>10 — Excellent</span></div>'
+      +'<div id="r-err" style="display:none;padding:6px 10px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.78rem;margin-bottom:8px"></div>'
+      +'<div id="r-ok" style="display:none;padding:6px 10px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:#6fcf97;font-size:.78rem;margin-bottom:8px"></div>'
+      +'<button style="padding:8px 18px;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a;border:none;border-radius:2px;font-family:\'Josefin Sans\',sans-serif;font-size:.58rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;cursor:pointer" id="r-btn" onclick="submitRating()">Submit Rating</button></div>';
+    var rem=3-MY_DEV_COMMENT_COUNT;
+    commentForm='<div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border)"><div style="'+TH+'">Leave a Comment</div>'
+      +(rem<=0?'<div style="font-size:.76rem;color:var(--muted);font-style:italic">You\'ve used all 3 comments on this project.</div>'
+        :'<div style="font-size:.72rem;color:var(--muted);margin-bottom:8px">'+rem+' comment'+(rem===1?'':'s')+' remaining</div>'
+          +'<input id="c-name" placeholder="Display name (optional)" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:8px 12px;color:var(--cream);font-family:\'Spectral\',serif;font-size:.85rem;outline:none;margin-bottom:8px">'
+          +'<textarea id="c-body" rows="3" maxlength="600" placeholder="Your comment…" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:8px 12px;color:var(--cream);font-family:\'Spectral\',serif;font-size:.85rem;outline:none;resize:vertical;margin-bottom:8px"></textarea>'
+          +'<div id="c-err" style="display:none;padding:6px 10px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.78rem;margin-bottom:8px"></div>'
+          +'<div id="c-ok" style="display:none;padding:6px 10px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:#6fcf97;font-size:.78rem;margin-bottom:8px"></div>'
+          +'<button style="padding:8px 18px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:\'Josefin Sans\',sans-serif;font-size:.58rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;cursor:pointer" id="c-btn" onclick="submitComment()">Post Comment</button>'
+      )+'</div>';
+  } else {
+    commentForm='<div style="font-size:.74rem;color:var(--muted);margin-top:10px">Log in via Citizen Portal to rate or comment.</div>';
+  }
+  var commentsList='';
+  if(d.comments&&d.comments.length){
+    commentsList='<div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">';
+    commentsList+=d.comments.map(function(c){return '<div style="padding:12px 14px;border:1px solid var(--border);border-left:3px solid '+_bc+';border-radius:3px;background:rgba(201,168,76,.02)"><div style="font-family:\'Josefin Sans\',sans-serif;font-size:.44rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:5px">'+esc(c.displayName)+'</div><div style="font-size:.84rem;line-height:1.65;color:var(--cream)">'+esc(c.body)+'</div></div>';}).join('');
+    commentsList+='</div>';
+  } else { commentsList='<div style="color:var(--muted);font-style:italic;font-size:.8rem;margin-top:12px">No comments yet.</div>'; }
+  var _cnt=(d.comments?d.comments.length:0);
+  wrap.innerHTML='<div style="'+TH+';color:'+_bc+'">Community Ratings &amp; Comments <span style="font-family:\'Josefin Sans\',serif;font-size:.46rem;letter-spacing:.1em;color:var(--muted)">💬 '+_cnt+' comment'+(_cnt===1?'':'s')+'</span></div><div style="padding:12px 16px;border:1px solid '+_bd+';border-radius:3px;background:'+_bg+';margin-bottom:16px">'+avgHtml+'</div>'+ratingForm+commentForm+'<div style="margin-top:20px"><div style="font-family:\'Josefin Sans\',sans-serif;font-size:.46rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px">'+(d.comments?d.comments.length:0)+' Comment'+((d.comments&&d.comments.length===1)?'':'s')+'</div>'+commentsList+'</div>';
+}
+async function submitRating(){
+  var errEl=document.getElementById('r-err');errEl.style.display='none';var okEl=document.getElementById('r-ok');okEl.style.display='none';
+  var btn=document.getElementById('r-btn');btn.disabled=true;btn.textContent='Saving…';
+  var rating=parseInt(document.getElementById('r-slider').value);
+  try{var d=await fetch('/api/dev/rate-project',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password,projectId:PID,rating:rating})}).then(function(r){return r.json();});
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';}else{MY_DEV_RATING=rating;okEl.textContent='✓ Rating saved!';okEl.style.display='';setTimeout(function(){loadRatings();},800);}
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;btn.textContent='Submit Rating';
+}
+async function submitComment(){
+  var errEl=document.getElementById('c-err');errEl.style.display='none';var okEl=document.getElementById('c-ok');okEl.style.display='none';
+  var body=(document.getElementById('c-body')||{}).value||'';body=body.trim();
+  if(!body){errEl.textContent='Comment cannot be empty.';errEl.style.display='';return;}
+  var name=(document.getElementById('c-name')||{}).value||'Anonymous';
+  var btn=document.getElementById('c-btn');btn.disabled=true;btn.textContent='Posting…';
+  try{var d=await fetch('/api/dev/comment-project',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:SESSION.resId,password:SESSION.password,projectId:PID,body:body,displayName:name})}).then(function(r){return r.json();});
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';}else{MY_DEV_COMMENT_COUNT++;okEl.textContent='✓ Comment posted!';okEl.style.display='';if(document.getElementById('c-body'))document.getElementById('c-body').value='';setTimeout(function(){loadRatings();},800);}
+  }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
+  btn.disabled=false;btn.textContent='Post Comment';
+}
+
+loadSession();load();
+
+function shareCurrentUrl(){
+  var url='https://arkology.org'+location.pathname;
+  function fallback(){
+    var ta=document.createElement('textarea');
+    ta.value=url;ta.style.cssText='position:fixed;top:-9999px;left:-9999px;opacity:0';
+    document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,99999);
+    var ok=document.execCommand('copy');document.body.removeChild(ta);
+    if(ok){flash();}else{prompt('Copy this link:',url);}
+  }
+  function flash(){
+    var btn=document.getElementById('share-btn');
+    if(btn){btn.innerHTML='Copied!';btn.classList.add('copied');
+      setTimeout(function(){btn.innerHTML='&#128279; Share';btn.classList.remove('copied');},2000);}
+  }
+  if(navigator.clipboard&&window.isSecureContext){
+    navigator.clipboard.writeText(url).then(flash).catch(fallback);
+  }else{fallback();}
+}
+
+function openDelete(){
+  if(!DATA)return;
+  document.getElementById('del-name').textContent=DATA.title||'this project';
+  document.getElementById('del-input').value='';
+  document.getElementById('del-err').style.display='none';
+  document.getElementById('del-btn').disabled=false;document.getElementById('del-btn').textContent='Permanently Delete';
+  document.getElementById('modal-delete').style.display='flex';
+}
+async function confirmDelete(){
+  var typed=document.getElementById('del-input').value.trim().toLowerCase();
+  var errEl=document.getElementById('del-err');errEl.style.display='none';
+  if(typed!=='delete'){errEl.textContent='Type "delete" to confirm.';errEl.style.display='';return;}
+  var btn=document.getElementById('del-btn');btn.disabled=true;btn.textContent='Deleting…';
+  try{
+    var d=await fetch('/api/dev/delete-project',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({residentId:SESSION?SESSION.resId:null,password:SESSION?SESSION.password:'',projectId:PID})}).then(function(r){return r.json();});
+    if(d.error){errEl.textContent=d.error;errEl.style.display='';btn.disabled=false;btn.textContent='Permanently Delete';return;}
+    window.location.href='/dev-projects';
+  }catch(e){errEl.textContent='Error: '+e.message;errEl.style.display='';btn.disabled=false;btn.textContent='Permanently Delete';}
+}
+</script>
+
+<!-- Delete confirm modal -->
+<div id="modal-delete" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9000;align-items:center;justify-content:center">
+  <div style="background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid rgba(224,112,112,.3);border-radius:5px;width:100%;max-width:420px;padding:28px 24px;margin:16px;position:relative">
+    <div style="font-family:'Playfair Display',serif;font-size:1.05rem;color:#e07070;margin-bottom:10px">&#9888; Delete</div>
+    <p style="font-size:.8rem;color:var(--muted);margin-bottom:16px">This will permanently delete <strong id="del-name" style="color:var(--cream)"></strong>. This cannot be undone.</p>
+    <div style="margin-bottom:14px">
+      <label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:#e07070;margin-bottom:6px">Type <strong>delete</strong> to confirm</label>
+      <input id="del-input" placeholder="Type delete here" style="width:100%;background:rgba(10,14,26,.8);border:1px solid rgba(224,112,112,.3);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none">
+    </div>
+    <div id="del-err" style="display:none;padding:7px 10px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.78rem;margin-bottom:10px"></div>
+    <div style="display:flex;gap:10px">
+      <button style="flex:1;padding:9px;background:transparent;border:1px solid rgba(255,255,255,.15);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer" onclick="document.getElementById('modal-delete').style.display='none'">Cancel</button>
+      <button id="del-btn" style="flex:1;padding:9px;background:linear-gradient(135deg,#c03030,#e07070);color:#fff;border:none;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer" onclick="confirmDelete()">Permanently Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Project Modal -->
+<div id="modal-edit" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;align-items:flex-start;justify-content:center;overflow-y:auto;padding:20px" onclick="if(event.target===this)this.style.display='none'">
+  <div style="background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid var(--border);border-radius:4px;width:100%;max-width:640px;padding:28px 24px;margin:auto;position:relative">
+    <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent)"></div>
+    <div style="font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:18px">✎ Edit Project</div>
+    <div style="margin-bottom:10px"><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Title</label><input id="ep-title" maxlength="200" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:8px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none"></div>
+    <div style="margin-bottom:10px"><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Slogan (100 chars)</label><input id="ep-slogan" maxlength="100" placeholder="A short tagline…" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:8px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none"></div>
+    <div style="margin-bottom:10px"><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Description</label><textarea id="ep-desc" rows="5" maxlength="3600" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:8px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none;resize:vertical"></textarea></div>
+    <div style="margin-bottom:10px"><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Status</label><select id="ep-status" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:8px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none"><option>Active</option><option>Completed</option><option>On Hold</option><option>Resolved</option></select></div>
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin:16px 0 8px">Profile Picture (JPG/PNG, 2MB)</div>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+      <div id="ep-pic-preview" style="width:64px;height:64px;border-radius:50%;border:2px solid var(--border);background:rgba(201,168,76,.08);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:1.5rem;flex-shrink:0">🏗️</div>
+      <div><input type="file" id="ep-pic-input" accept="image/jpeg,image/png" style="display:none" onchange="epHandleFile(event,'pic')"><button onclick="document.getElementById('ep-pic-input').click()" style="padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">Upload Photo</button><div id="ep-pic-status" style="font-size:.6rem;color:var(--muted);margin-top:3px"></div></div>
+    </div>
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:8px">Banner Image — 16:9 (JPG/PNG, 2MB)</div>
+    <input type="file" id="ep-banner-input" accept="image/jpeg,image/png" style="display:none" onchange="epHandleFile(event,'banner')">
+    <div style="margin-bottom:14px"><button onclick="document.getElementById('ep-banner-input').click()" style="padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">Upload Banner</button><span id="ep-banner-status" style="font-size:.6rem;color:var(--muted);margin-left:10px"></span></div>
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:8px">Gallery Images (up to 6, JPG/PNG, 2MB each)</div>
+    <input type="file" id="ep-gallery-input" accept="image/jpeg,image/png" multiple style="display:none" onchange="epHandleGallery(event)">
+    <div style="margin-bottom:6px"><button onclick="document.getElementById('ep-gallery-input').click()" style="padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">+ Add Images</button></div>
+    <div id="ep-gallery-thumbs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"></div>
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:8px">Video (MP4, 20MB)</div>
+    <input type="file" id="ep-video-input" accept="video/mp4" style="display:none" onchange="epHandleFile(event,'video')">
+    <div style="margin-bottom:14px"><button onclick="document.getElementById('ep-video-input').click()" style="padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">Upload Video</button><span id="ep-video-status" style="font-size:.6rem;color:var(--muted);margin-left:10px"></span></div>
+    <div style="font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:8px">PDF Document (5MB)</div>
+    <input type="file" id="ep-pdf-input" accept="application/pdf" style="display:none" onchange="epHandleFile(event,'pdf')">
+    <div style="margin-bottom:18px"><button onclick="document.getElementById('ep-pdf-input').click()" style="padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">Upload PDF</button><span id="ep-pdf-status" style="font-size:.6rem;color:var(--muted);margin-left:10px"></span></div>
+
+    <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border)">
+      <div style="font-family:'Josefin Sans',sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:10px">Contractors</div>
+      <div id="ep-artists-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px"></div>
+      <button type="button" onclick="epAddPerson('contractors')" style="padding:6px 14px;background:transparent;border:1px solid rgba(201,168,76,.4);border-radius:2px;color:var(--gold);font-family:'Josefin Sans',sans-serif;font-size:.54rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer">+ Add Contractor</button>
+    </div>
+    <div id="ep-err" style="display:none;padding:8px 12px;border:1px solid rgba(192,57,43,.4);border-radius:2px;background:rgba(192,57,43,.07);color:#e07070;font-size:.78rem;margin-bottom:10px"></div>
+    <div id="ep-ok" style="display:none;padding:8px 12px;border:1px solid rgba(111,207,151,.3);border-radius:2px;background:rgba(111,207,151,.06);color:#6fcf97;font-size:.78rem;margin-bottom:10px"></div>
+    <div style="display:flex;gap:10px">
+      <button onclick="document.getElementById('modal-edit').style.display='none'" style="padding:10px 18px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;cursor:pointer">Cancel</button>
+      <button id="ep-save-btn" onclick="submitEdit()" style="padding:10px 24px;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a;border:none;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer">Save Changes</button>
+    </div>
+  </div>
+</div>
+<script>
+var EP_PIC=null,EP_BANNER=null,EP_VIDEO=null,EP_PDF=null,EP_NEW_IMGS=[],EP_KEEP_IMGS=[];
+function openEdit(){
+  if(!DATA)return;
+  document.getElementById('ep-title').value=DATA.title||'';
+  document.getElementById('ep-slogan').value=DATA.slogan||'';
+  document.getElementById('ep-desc').value=DATA.description||'';
+  document.getElementById('ep-status').value=DATA.status||'Active';
+  EP_PIC=null;EP_BANNER=null;EP_VIDEO=null;EP_PDF=null;EP_NEW_IMGS=[];
+  EP_KEEP_IMGS=(DATA.images||[]).slice(0);
+  ['ep-pic-status','ep-banner-status','ep-video-status','ep-pdf-status'].forEach(function(id){document.getElementById(id).textContent='';});
+  document.getElementById('ep-err').style.display='none';
+  document.getElementById('ep-ok').style.display='none';
+  var pp=document.getElementById('ep-pic-preview');
+  pp.innerHTML=DATA.profilePic?'<img src="/api/dev/media/'+esc(DATA.profilePic)+'" style="width:100%;height:100%;object-fit:cover">':'🏗️';
+  var thumbs=document.getElementById('ep-gallery-thumbs');thumbs.innerHTML='';
+  (DATA.images||[]).forEach(function(img){
+    var wrap=document.createElement('div');wrap.style.cssText='position:relative;display:inline-block';
+    var im=document.createElement('img');im.src='/api/dev/media/'+encodeURIComponent(img);
+    im.style.cssText='width:70px;height:50px;object-fit:cover;border-radius:3px;border:1px solid var(--border)';
+    var rm=document.createElement('button');rm.textContent='✕';
+    rm.style.cssText='position:absolute;top:-6px;right:-6px;width:16px;height:16px;background:#e07070;color:#fff;border:none;border-radius:50%;font-size:9px;cursor:pointer;line-height:1;padding:0';
+    rm.onclick=(function(i){return function(){EP_KEEP_IMGS=EP_KEEP_IMGS.filter(function(x){return x!==i;});wrap.remove();};})(img);
+    wrap.appendChild(im);wrap.appendChild(rm);thumbs.appendChild(wrap);
+  });
+  document.getElementById('modal-edit').style.display='flex';
+}
+function epHandleFile(e,type){
+  var f=e.target.files[0];if(!f)return;
+  var maxMB=type==='video'?20:type==='pdf'?5:2;
+  if(f.size>maxMB*1024*1024){alert(f.name+' exceeds '+maxMB+'MB');e.target.value='';return;}
+  var r=new FileReader();
+  r.onload=function(ev){
+    if(type==='pic'){
+      compressImg(ev.target.result).then(function(c64){
+        EP_PIC=c64;
+        document.getElementById('ep-pic-preview').innerHTML='<img src="'+c64+'" style="width:100%;height:100%;object-fit:cover">';
+        document.getElementById('ep-pic-status').textContent='\u2713 '+f.name;
+      });
+    }
+    else if(type==='banner'){EP_BANNER=ev.target.result;document.getElementById('ep-banner-status').textContent='\u2713 '+f.name;}
+    else if(type==='video'){EP_VIDEO=ev.target.result;document.getElementById('ep-video-status').textContent='\u2713 '+f.name;}
+    else if(type==='pdf'){EP_PDF=ev.target.result;document.getElementById('ep-pdf-status').textContent='\u2713 '+f.name;}
+  };r.readAsDataURL(f);e.target.value='';
+}

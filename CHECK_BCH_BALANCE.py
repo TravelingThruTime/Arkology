@@ -183,7 +183,7 @@ def main():
         bch=str(row[COL["bch"]-1] or "").strip()
         first=str(row[COL["first_name"]-1] or ""); last=str(row[COL["last_name"]-1] or "")
         name=f"{first} {last}".strip() or f"Res#{int(rn)}"
-        if alive==0: continue
+        if alive!=1: continue
         if ref!=1:   skipped.append((int(rn),name,"ref not checked")); continue
         if immig!=1: skipped.append((int(rn),name,"immigration not passed")); continue
         vals={k:row[c-1] for k,c in COL.items()}
