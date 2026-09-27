@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/static/ark-security.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ark — Wealth Tax Estimates</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Josefin+Sans:wght@300;400;600&family=Spectral:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root{--gold:#c9a84c;--gold-light:#e2c87a;--cream:#e8dcc8;--muted:#7a8a9a;--border:rgba(201,168,76,.25);--green:#6fcf97;--red:#e07070}
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0e1a;color:var(--cream);font-family:'Spectral',serif}
+  .wrap{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-family:'Playfair Display',serif;color:var(--gold-light);font-size:1.6rem;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:.8rem;margin-bottom:22px}
+  .back{color:var(--muted);text-decoration:none;font-family:'Josefin Sans',sans-serif;font-size:.6rem;letter-spacing:.14em;text-transform:uppercase}
+  .card{background:linear-gradient(160deg,rgba(26,36,64,.9),rgba(17,24,39,.95));border:1px solid var(--border);border-radius:4px;padding:22px 20px;margin-bottom:16px;position:relative}
+  .card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+  label{display:block;font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:6px}
+  input{width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:10px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:1rem;outline:none}
+  input:focus{border-color:var(--gold)}
+  button{margin-top:12px;padding:10px 22px;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a;border:none;border-radius:2px;font-family:'Josefin Sans',sans-serif;font-size:.62rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
+  .err{display:none;color:var(--red);font-size:.85rem;margin-top:10px}
+  .row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(201,168,76,.08);font-size:.9rem}
+  .row .v{color:var(--gold-light);font-family:'Playfair Display',serif;white-space:nowrap}
+  .row{gap:16px}.row span:first-child{overflow-wrap:anywhere;min-width:0}
+  .grand,.subtotal{gap:12px;flex-wrap:wrap}
+  .section-h{font-family:'Josefin Sans',sans-serif;font-size:.55rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin:16px 0 6px}
+  .subtotal{display:flex;justify-content:space-between;font-size:.95rem;margin-top:6px;color:var(--cream)}
+  .subtotal .v{color:var(--gold-light);font-weight:700;font-family:'Playfair Display',serif}
+  .grand{display:flex;justify-content:space-between;font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--gold-light);border-top:2px solid var(--border);margin-top:14px;padding-top:12px}
+  .muted{color:var(--muted);font-style:italic;font-size:.82rem}
+  .name{color:var(--cream);font-size:1rem;margin-bottom:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/citizen-portal">← Citizen Portal</a>
+  <h1 style="margin-top:10px">💰 Wealth Tax Estimates</h1>
+  <div class="sub">Auditor / Hexarchy only. Shows property, construction bonds, Coin Aurum, and linked Arena investments, then adds them together.</div>
+
+  <div class="card">
+    <label for="target">Resident Number</label>
+    <input id="target" type="number" min="1" step="1" placeholder="e.g. 42" onchange="run()" oninput="selectionChanged()" onkeydown="if(event.key==='Enter'){event.preventDefault();run()}">
+    <button id="estimate-button" onclick="run()">Estimate Wealth</button>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div id="result"></div>
+</div>
+<script>
+var requestSequence=0;
+function selectionChanged(){requestSequence++;document.getElementById('result').innerHTML='';showErr('');}
+function fmt(n){return '$'+(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function esc(s){var d=document.createElement('div');d.textContent=String(s==null?'':s);return d.innerHTML;}
+function showErr(m){var e=document.getElementById('err');e.textContent=m;e.style.display=m?'block':'none';}
+
+async function run(){
+  var sequence=++requestSequence;
+  showErr('');
+  document.getElementById('result').innerHTML='';
+  var target=Number(document.getElementById('target').value);
+  if(!Number.isSafeInteger(target)||target<=0){showErr('Enter a valid resident number.');return;}
+  var session=null;try{session=JSON.parse(ArkSession.getItem('ark_portal_session'));}catch(e){}
+  if(!session||!session.resId){showErr('Please log in through the Citizen Portal, then reopen Wealth Tax Estimates.');return;}
+  document.getElementById('result').innerHTML='<div class="card muted">Calculating…</div>';
+  try{
+    var r=await fetch('/api/wealth-tax-estimate',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({residentId:Number(session.resId),password:session.password,targetRes:target})});
+    var d=await r.json();
+    if(sequence!==requestSequence)return;
+    if(!r.ok||d.error){document.getElementById('result').innerHTML='';showErr(d.error||'Unable to calculate this estimate.');return;}
+    render(d);
+  }catch(e){if(sequence===requestSequence){document.getElementById('result').innerHTML='';showErr('Connection error. Please try again.');}}
+}
+
+function section(title,total,items,labeler){
+  var h='<div class="section-h">'+title+'</div>';
+  if(items&&items.length){
+    items.forEach(function(it){h+='<div class="row"><span>'+labeler(it)+'</span><span class="v">'+fmt(it.value)+'</span></div>';});
+  }else{h+='<div class="muted">None.</div>';}
+  h+='<div class="subtotal"><span>'+title+' subtotal</span><span class="v">'+fmt(total)+'</span></div>';
+  return h;
+}
+
+function render(d){
+  var h='<div class="card">';
+  h+='<div class="name">Res #'+d.targetRes+(d.name?' · '+esc(d.name):'')+'</div>';
+  if(d.warnings&&d.warnings.length)h+='<div role="alert" style="color:var(--red);margin:12px 0">Incomplete estimate: '+d.warnings.map(esc).join(' ')+'</div>';
+  if(!d.found){h+='<div class="muted">No matching resident or holdings found.</div></div>';document.getElementById('result').innerHTML=h;return;}
+  h+=section('Property (from transactions)',d.property.total,d.property.items,function(it){
+    return 'Property '+esc(it.property)+(it.address?' · '+esc(it.address):'');});
+  h+=section('Ark Construction Bonds',d.bonds.total,d.bonds.items,function(it){
+    return 'Bond '+esc(it.serial);});
+  h+=section('Coin Aurum (Syndication)',d.aurum.total,d.aurum.items,function(it){
+    return (it.company?esc(it.company)+' · ':'')+esc(it.series)+' · '+it.aurum+' aurum';});
+  if(d.arena){
+    h+=section('Arena Auction Investments',d.arena.total,d.arena.items,function(it){
+      return esc(it.company)+(it.type?' · '+esc(it.type):'')+(it.event?' · '+esc(it.event):'');});
+  }
+  h+='<div class="muted" style="margin-top:16px">'+[d.property.total,d.bonds.total,d.aurum.total,d.arena?d.arena.total:0].map(fmt).join(' + ')+'</div>';
+  h+='<div class="grand"><span>'+(d.complete===false?'Available-source subtotal':'Wealth Inside Arkology')+'</span><span>'+fmt(d.grand_total)+'</span></div>';
+  h+='<div class="grand"><span>Wealth outside of Arkology</span><span>'+fmt(d.wealth_outside)+'</span></div>';
+  h+='<div class="grand"><span>Combined estimated wealth</span><span>'+fmt(d.combined_wealth)+'</span></div>';
+  h+='<div class="grand"><span>Estimated wealth tax / month'+(d.complete===false?' (partial estimate)':'')+'</span><span>'+fmt(d.estimated_wealth_tax_monthly)+'</span></div>';
+  h+='<div class="muted">Annual wealth-tax rate: '+Number(d.estimated_wealth_tax_rate||0).toFixed(4)+'%. Calculated using the existing Arkology wealth-tax formula on combined wealth. This estimate does not change recorded taxes owed.</div>';
+  h+='<div class="muted" style="margin-top:8px">Recorded holdings only. Property uses its latest ledger transaction amount. Bonds, active Coin Aurum and Arena investments use recorded investment amounts, not current market values. Arena accounts must be linked to this Res#. This total is estimated wealth, not a tax bill.</div>';
+  h+='</div>';
+  document.getElementById('result').innerHTML=h;
+}
+</script>
+</body>
+</html>

@@ -347,6 +347,13 @@ function setupInput(){
 //  INIT & LOBBY
 // ═══════════════════════════════════════════════════════════
 async function initPage(){
+  try {
+    var sessionResponse=await fetch('/api/portal-session',{credentials:'same-origin'});
+    if(sessionResponse.ok){
+      var session=await sessionResponse.json();RES_ID=String(session.resId);PW=session.password;
+      ArkSession.setItem('ark_portal_session',JSON.stringify(session));
+    } else {RES_ID=null;PW=null;}
+  } catch(e){RES_ID=null;PW=null;}
   if(!RES_ID||!PW){alert('Please access Hex Chess from the Citizen Portal.');return;}
   try{
     var r=await fetch('/api/chess/ensure-rating',{method:'POST',headers:{'Content-Type':'application/json'},

@@ -146,7 +146,23 @@ html,body{min-height:100%;background:var(--navy);color:var(--cream);font-family:
 
 <!-- Coin Series tab (Revenue-Based Financing) -->
 <div class="content" id="coin-tab" style="display:none">
-
+  <style>
+    .coin-subtabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+    .coin-subtabs button,.coin-action{padding:10px 14px;background:#172031;color:var(--gold-light);border:1px solid var(--border);border-radius:4px;cursor:pointer}
+    .coin-subtabs button[aria-selected="true"]{background:var(--gold);color:#0a0e1a}
+    .coin-grid{overflow-x:auto;max-width:100%}.coin-grid table{width:100%;border-collapse:collapse}
+    .coin-grid td,.coin-grid th{padding:12px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;font-size:.8rem}
+    .coin-grid th{color:var(--gold)}.coin-grid td:last-child{text-align:right}
+    #coin-payment-dialog{border:1px solid var(--gold);border-radius:8px;background:#111827;color:var(--cream);max-width:520px;width:calc(100% - 32px);padding:24px;margin:auto}
+    #coin-payment-dialog::backdrop{background:#000b}
+  </style>
+  <nav class="coin-subtabs" aria-label="Coin Aurum tabs">
+    <button id="coin-invest-button" aria-selected="true" onclick="coinView('invest')">Invest</button>
+    <button id="coin-investors-button" aria-selected="false" onclick="coinView('investors')">Investors List</button>
+    <button id="coin-dues-button" aria-selected="false" style="display:none" onclick="coinView('dues')">Dues</button>
+  </nav>
+  <div id="coin-private" style="display:none" aria-live="polite"></div>
+  <div id="coin-invest">
   <!-- Stats row -->
   <div id="series-stats" style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px"></div>
 
@@ -177,7 +193,19 @@ html,body{min-height:100%;background:var(--navy);color:var(--cream);font-family:
     <div style="font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)">Payout History</div>
     <div id="payout-history"></div>
   </div>
+  </div>
 </div>
+<dialog id="coin-payment-dialog">
+  <h3 id="coin-payment-title">Quarterly BCH payment</h3>
+  <p id="coin-payment-status" style="margin:16px 0" aria-live="polite"></p>
+  <textarea id="coin-payment-uri" readonly aria-label="BCH payment URI" style="width:100%;min-height:100px;word-break:break-all;background:#0a0e1a;color:var(--cream);padding:10px"></textarea>
+  <p style="margin:12px 0;font-size:.8rem">Send the exact amount in this URI. The small satoshi adjustment identifies this payment. Paid appears only after blockchain confirmation.</p>
+  <div class="coin-subtabs">
+    <button id="coin-copy" onclick="coinCopy()">Copy Payment URI</button>
+    <button id="coin-check" onclick="coinCheck()">Check Payment</button>
+    <button onclick="document.getElementById('coin-payment-dialog').close()">Close</button>
+  </div>
+</dialog>
 
 <!-- Issue Series modal (CEO) -->
 <div id="modal-issue" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:3000;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto">
@@ -192,10 +220,9 @@ html,body{min-height:100%;background:var(--navy);color:var(--cream);font-family:
         <input type="number" id="mi-mult" value="3" min="1.5" max="6" step="0.5" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none" oninput="updateIssueCalc()"></div>
     </div>
     <div style="display:flex;gap:10px;margin-bottom:12px">
-      <div style="flex:1"><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.46rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Price per Aurum (USD)</label>
-        <input type="number" id="mi-price" min="0.01" step="0.01" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none" oninput="updateIssueCalc()"></div>
-      <div style="flex:1"><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.46rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Aurum Offered</label>
-        <input type="number" id="mi-qty" min="1" step="1" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none" oninput="updateIssueCalc()"></div>
+      <div style="flex:1"><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.46rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Yield % (annual)</label>
+        <input type="number" id="mi-yield" min="0.1" step="0.1" placeholder="e.g. 5" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none" oninput="updateIssueCalc()"></div>
+
     </div>
     <div style="margin-bottom:12px"><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.46rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">% of Gross Revenue <span id="mi-headroom" style="color:var(--muted);text-transform:none;letter-spacing:0"></span></label>
       <input type="number" id="mi-royalty" min="0.1" max="10" step="0.1" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none" oninput="updateIssueCalc()"></div>
@@ -215,10 +242,11 @@ html,body{min-height:100%;background:var(--navy);color:var(--cream);font-family:
   <div style="background:linear-gradient(160deg,#111827,#0a0e1a);border:1px solid var(--border);border-radius:5px;width:100%;max-width:480px;padding:28px 24px;margin:auto;position:relative">
     <button onclick="document.getElementById('modal-purchase').style.display='none'" style="position:absolute;top:14px;right:16px;background:none;border:none;color:var(--muted);font-size:1.1rem;cursor:pointer">&#10005;</button>
     <h2 id="mp-title" style="font-family:'Playfair Display',serif;font-size:1.05rem;color:var(--gold-light);margin-bottom:4px">Purchase Coin</h2>
+    <p style="color:var(--muted);font-size:.8rem">Investment preview only: online Coin Aurum purchases are currently paused.</p>
     <div id="mp-terms" style="padding:10px 14px;background:rgba(201,168,76,.04);border:1px solid var(--border);border-radius:3px;font-size:.76rem;color:var(--muted);margin-bottom:16px;line-height:1.6"></div>
     <div style="display:flex;gap:10px;margin-bottom:12px">
-      <div style="flex:1"><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.46rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Aurum Qty</label>
-        <input type="number" id="mp-qty" min="1" step="1" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none" oninput="updatePurchaseCalc()"></div>
+      <div style="flex:1"><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.46rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Dollars (USD · $1,000 minimum)</label>
+        <input type="number" id="mp-qty" min="1000" step="0.01" style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none" oninput="updatePurchaseCalc()"></div>
     </div>
     <div style="margin-bottom:12px"><label style="display:block;font-family:'Josefin Sans',sans-serif;font-size:.46rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:5px">Your BCH Receive Address (payouts arrive here)</label>
       <input id="mp-bch" placeholder="bitcoincash:q..." style="width:100%;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.78rem;outline:none"></div>
@@ -640,6 +668,7 @@ function render(){
   html+='<div class="stat-pill">Coin <span>'+c.coin_pct+'%</span> &nbsp; Mind <span>'+c.mind_pct+'%</span> &nbsp; Hand <span>'+c.hand_pct+'%</span></div>';
   html+='</div>';
   // CEO
+  html+='<a class="pay-btn" href="/messages?to='+Number(c.ceo_res_id)+'">Message CEO</a>';
   html+='<div class="section-label">Chief Executive Officer</div>';
   html+='<div style="font-size:.88rem;margin-bottom:6px"><strong>'+esc(c.ceo_name)+'</strong> &mdash; Res #'+c.ceo_res_id+'</div>';
   // Contact
@@ -797,7 +826,7 @@ function renderMembers(canPay){
     }
     html+='<tr class="'+rowCls+'">';
     html+='<td>'+m.res_id+(m.is_ceo?' <span style="font-size:.48rem;color:var(--gold)">CEO</span>':'')+' </td>';
-    html+='<td>'+esc(m.name)+'</td>';
+    html+='<td>'+esc(m.name)+' <a class="pay-btn" href="/messages?to='+Number(m.res_id)+'">Message</a></td>';
     html+='<td>'+fmtN(m.mind_amount)+'</td><td>'+fmtN(m.hand_amount)+'</td>';
     html+='<td>'+(m.salary!=null?'$'+fmt(m.salary):'--')+'</td>';
     html+='<td>'+(m.hand_per_week!=null?m.hand_per_week+'/wk':'--')+'</td>';
@@ -1309,6 +1338,7 @@ function renderCeoTab(pd,candidates,ceoRat){
   if(isCeo) html+='<button onclick="openCeoProfileModal()" style="padding:6px 14px;background:transparent;border:1px solid rgba(201,168,76,.4);border-radius:2px;color:var(--gold);font-family:Josefin Sans,sans-serif;font-size:.56rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer">&#9998; Edit Profile</button>';
   if(isCeo||isEmp) html+='<button onclick="openCandidateModal()" style="padding:6px 14px;background:linear-gradient(135deg,var(--gold),var(--gold-light));color:#0a0e1a;border:none;border-radius:2px;font-family:Josefin Sans,sans-serif;font-size:.56rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer">+ Add Candidate</button>';
   html+='</div>';
+  html+='<a class="pay-btn" href="/messages?to='+Number(CORP.ceo_res_id)+'">Message CEO</a>';
   html+=personCard(CORP.ceo_res_id,CORP.ceo_name,p?p.slogan||'':'',p?p.bio||'':'',p?p.profile_pic||'':'',p?p.banner||'':'',p?p.gallery||'':'',p?p.video||'':'',p?p.pdf||'':'',p?[p.policy1,p.policy2,p.policy3,p.policy4,p.policy5,p.policy6]:[],ceoRat,isEmp,true,false);
   // Trustees (CEO only: Coin, Mind, Hand)
   if(isCeo){
@@ -1815,6 +1845,83 @@ async function removeTrusteeType(type){
 // ── Coin Series: Revenue-Based Financing ────────────────────────────────────
 var BCH_RATE_COIN=460, SERIES_DATA=null;
 var PAY_STEPS=[], PAY_STEP_IDX=0, PAY_MODE='payout';
+var COIN_VIEW='invest', COIN_PAYMENT=null, COIN_SEQUENCE=0;
+async function coinApi(endpoint, extra){
+  if(!SESSION)throw new Error('Log in through the Citizen Portal first.');
+  var r=await fetch('/api/coin-aurum/'+endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Ark-Request':'1'},
+    body:JSON.stringify(Object.assign({corpId:CORP_ID,residentId:SESSION.resId,password:SESSION.password},extra||{}))});
+  var d=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Unable to load Coin Aurum.');return d;
+}
+async function coinAccess(){
+  var allowed=false;
+  try{var d=await coinApi('access');allowed=d.dues;}catch(e){}
+  document.getElementById('coin-dues-button').style.display=allowed?'':'none';
+  if(COIN_VIEW!=='invest')coinView(COIN_VIEW);
+}
+async function coinView(view){
+  COIN_VIEW=view;var sequence=++COIN_SEQUENCE;
+  ['invest','investors','dues'].forEach(function(v){document.getElementById('coin-'+v+'-button').setAttribute('aria-selected',String(v===view));});
+  document.getElementById('coin-invest').style.display=view==='invest'?'':'none';
+  var el=document.getElementById('coin-private');el.style.display=view==='invest'?'none':'';
+  if(view==='invest')return;
+  el.textContent='Loading…';
+  try{
+    var d=await coinApi('report',{view:view});if(sequence!==COIN_SEQUENCE)return;
+    document.getElementById('coin-dues-button').style.display=d.rights.dues?'':'none';
+    var html='<p style="margin-bottom:16px">Current quarterly revenue: '+fmtUsd(d.revenue)+'. Payment estimates use the corporation’s recorded monthly revenue × 3 and each investor’s remaining return cap.</p>';
+    html+='<button class="coin-action" onclick="coinView(COIN_VIEW)">Refresh</button>';
+    if(!d.rows.length){el.innerHTML=html+'<p style="margin-top:16px">No Coin Aurum investors yet.</p>';return;}
+    html+='<div class="coin-grid"><table><thead><tr><th>Name</th><th>Res#</th>';
+    if(view==='investors')html+='<th>Amount invested</th><th>Current quarterly payment</th><th>% of revenue owned</th><th>Current annual yield</th>'+(d.rights.pay?'<th>BCH Payment</th>':'');
+    else html+='<th>Current quarterly payment</th>'+d.quarters.map(function(q){return '<th>'+esc(q)+'</th>';}).join('');
+    html+='</tr></thead><tbody>';
+    d.rows.forEach(function(r){
+      html+='<tr><td>'+esc(r.name)+'</td><td>'+r.res_id+'</td>';
+      if(view==='investors'){
+        html+='<td>'+fmtUsd(r.invested)+'</td><td>'+fmtUsd(r.quarterly)+'</td><td>'+fmtN2(r.revenue_pct)+'%</td><td>'+fmtN2(r.yield_pct)+'%</td>';
+        if(d.rights.pay)html+='<td><button class="coin-action" onclick="coinPay('+r.res_id+',\''+d.quarters[0]+'\')">BCH Payment Address</button></td>';
+      }else{
+        html+='<td>'+fmtUsd(r.quarterly)+'</td>';
+        d.quarters.forEach(function(q){var p=r.quarters[q],paid=p.status==='paid';
+          html+='<td><button class="coin-action" '+(paid||!d.rights.pay?'disabled':'onclick="coinPay('+r.res_id+',\''+q+'\')"')
+            +' style="'+(paid?'color:#6fcf97':'')+'" title="'+(p.usd!=null?'Recorded amount: '+fmtUsd(p.usd):'No payment recorded')+'">'+(paid?'Paid':'Unpaid')+'</button></td>';
+        });
+      }
+      html+='</tr>';
+    });
+    el.innerHTML=html+'</tbody></table></div>'+(view==='dues'?'<p style="margin-top:12px;font-size:.8rem">Current quarter and the previous three quarters. Only the CEO and Coin Aurum trustee can open payment instructions. Recorded amounts appear when you hover over a quarter.</p>':'<p style="margin-top:12px;font-size:.8rem">Annual yield = current quarterly payment × 4 ÷ amount invested. This is an estimate at current revenue, not a guaranteed return.</p>');
+  }catch(e){if(sequence===COIN_SEQUENCE)el.textContent=e.message;}
+}
+function coinShowQuote(d){
+  var status=document.getElementById('coin-payment-status'),uri=document.getElementById('coin-payment-uri');
+  uri.value=d.uri||'';document.getElementById('coin-copy').disabled=!d.uri;
+  if(d.status==='paid'){status.textContent='Paid — confirmed on the BCH blockchain.';coinView(COIN_VIEW);}
+  else if(d.status==='expired')status.textContent='The 24-hour quote expired. Close and reopen this payment to request a new quote. Do not send to the expired URI.';
+  else if(d.uri)status.textContent='Payment amount and address locked until '+new Date(d.expires*1000).toLocaleString()+'.';
+  else status.textContent='No confirmed payment detected yet.';
+}
+async function coinPay(rid,quarter){
+  var dialog=document.getElementById('coin-payment-dialog');if(dialog.open)return;
+  COIN_PAYMENT={investorId:rid,quarter:quarter};
+  document.getElementById('coin-payment-title').textContent=quarter+' payment · Res# '+rid;
+  document.getElementById('coin-payment-status').textContent='Preparing payment…';
+  document.getElementById('coin-payment-uri').value='';document.getElementById('coin-copy').disabled=true;
+  document.getElementById('coin-check').disabled=true;dialog.showModal();
+  try{coinShowQuote(await coinApi('payment',COIN_PAYMENT));}catch(e){document.getElementById('coin-payment-status').textContent=e.message;}
+  finally{document.getElementById('coin-check').disabled=false;}
+}
+async function coinCheck(){
+  if(!COIN_PAYMENT)return;var btn=document.getElementById('coin-check');btn.disabled=true;
+  document.getElementById('coin-payment-status').textContent='Checking the BCH blockchain…';
+  try{coinShowQuote(await coinApi('payment',Object.assign({checkOnly:true},COIN_PAYMENT)));}
+  catch(e){document.getElementById('coin-payment-status').textContent=e.message;}
+  finally{btn.disabled=false;}
+}
+async function coinCopy(){
+  var el=document.getElementById('coin-payment-uri');
+  try{await navigator.clipboard.writeText(el.value);}catch(e){el.focus();el.select();document.execCommand('copy');}
+}
+setInterval(function(){if(document.getElementById('coin-payment-dialog').open&&!document.getElementById('coin-check').disabled)coinCheck();},30000);
 
 async function fetchBchRateCoin(){
   try{var r=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin-cash&vs_currencies=usd');var d=await r.json();BCH_RATE_COIN=d['bitcoin-cash']['usd']||460;}catch(e){}
@@ -1832,6 +1939,7 @@ function quarterKeyNow(){var dn=new Date();return dn.getFullYear()+'-Q'+(Math.fl
 
 async function loadCoinTab(){
   if(!CORP)return;
+  coinAccess();
   var resParam=SESSION?'?res_id='+SESSION.resId:'';
   try{
     var d=await fetch('/api/series/list/'+CORP_ID+resParam).then(function(r){return r.json();});
@@ -1841,7 +1949,7 @@ async function loadCoinTab(){
     renderMyHoldings(d);
     renderPayoutHistory(d);
     document.getElementById('issue-series-btn').style.display=(SESSION&&CORP_IS_CEO)?'':'none';
-    document.getElementById('payout-btn').style.display=(SESSION&&CORP_IS_CEO)?'':'none';
+    document.getElementById('payout-btn').style.display='none';
   }catch(e){console.error('Series tab error:',e);}
 }
 
@@ -1939,7 +2047,7 @@ function openIssueSeries(){
   if(!SERIES_DATA)return;
   document.getElementById('mi-err').style.display='none';
   document.getElementById('mi-name').value='Series '+String.fromCharCode(65+SERIES_DATA.series.length);
-  document.getElementById('mi-price').value='';document.getElementById('mi-qty').value='';
+  document.getElementById('mi-yield').value='';
   document.getElementById('mi-royalty').value='';document.getElementById('mi-mult').value='3';
   document.getElementById('mi-headroom').textContent='('+SERIES_DATA.headroom.toFixed(1)+'% headroom available)';
   document.getElementById('mi-calc').innerHTML='&mdash;';
@@ -1947,14 +2055,18 @@ function openIssueSeries(){
   document.getElementById('modal-issue').style.display='flex';
 }
 function updateIssueCalc(){
-  var p=parseFloat(document.getElementById('mi-price').value)||0;
-  var q=parseFloat(document.getElementById('mi-qty').value)||0;
+  var y=parseFloat(document.getElementById('mi-yield').value)||0;
+  var annual=Number(CORP?.est_monthly_revenue||0)*12;
   var m=parseFloat(document.getElementById('mi-mult').value)||3;
   var roy=parseFloat(document.getElementById('mi-royalty').value)||0;
   var el=document.getElementById('mi-calc');
-  if(p<=0||q<=0){el.innerHTML='&mdash;';return;}
+  if(y<=0||roy<=0||annual<=0){el.textContent='Enter yield and revenue share. The corporation must have current monthly revenue recorded.';return;}
+  var q=annual*roy/100/1000;
+  var p=100000/y;                       // price per aurum = 100000 / yield% (arena formula)
   var raise=p*q, oblig=raise*m;
-  var html='Target raise: <span style="color:var(--gold-light)">'+fmtUsd(raise)+'</span><br>';
+  var html='Yield <span style="color:var(--gold-light)">'+y.toFixed(2)+'%</span> &rarr; price per aurum <span style="color:var(--gold-light)">'+fmtUsd(p)+'</span><br>';
+  html+='Annual revenue share offered: '+fmtUsd(annual*roy/100)+'<br>';
+  html+='Target raise: <span style="color:var(--gold-light)">'+fmtUsd(raise)+'</span><br>';
   html+='Total obligation if fully sold: <span style="color:var(--gold-light)">'+fmtUsd(oblig)+'</span> ('+m+'x)<br>';
   if(roy>0&&CORP&&CORP.est_monthly_revenue){
     var qRev=CORP.est_monthly_revenue*3, qPay=qRev*roy/100;
@@ -1967,8 +2079,7 @@ async function submitIssueSeries(){
   var errEl=document.getElementById('mi-err');errEl.style.display='none';
   var body={corpId:CORP_ID,residentId:SESSION.resId,password:SESSION.password,
     name:document.getElementById('mi-name').value.trim(),
-    priceUsd:parseFloat(document.getElementById('mi-price').value)||0,
-    totalAurum:parseFloat(document.getElementById('mi-qty').value)||0,
+    yieldPct:parseFloat(document.getElementById('mi-yield').value)||0,
     royaltyPct:parseFloat(document.getElementById('mi-royalty').value)||0,
     capMultiple:parseFloat(document.getElementById('mi-mult').value)||3,
     treasuryBch:document.getElementById('mi-bch').value.trim()};
@@ -1998,8 +2109,7 @@ function openPurchase(id){
   document.getElementById('mp-title').textContent='Purchase '+s.name;
   var avail=s.total_aurum-s.aurum_sold;
   document.getElementById('mp-terms').innerHTML=
-    'Price <span style="color:var(--cream)">'+fmtUsd(s.price_usd)+'</span> per aurum &bull; '
-    +'<span style="color:var(--cream)">'+fmtN2(avail)+'</span> available<br>'
+    '<span style="color:var(--cream)">'+fmtUsd(avail*s.price_usd)+'</span> available to invest. Enter dollars; fractional Aurum is calculated automatically.<br>'
     +'This series pays <span style="color:var(--gold-light)">'+s.royalty_pct+'% of gross revenue</span> to its investors each quarter, split by aurum held, until you have received <span style="color:var(--gold-light)">'+s.cap_multiple+'x</span> your purchase &mdash; then your aurum extinguishes. If the syndicate fails first, the loss is yours: no debt, no recourse.';
   document.getElementById('mp-qty').value='';
   document.getElementById('mp-calc').innerHTML='&mdash;';
@@ -2008,7 +2118,8 @@ function openPurchase(id){
 }
 function updatePurchaseCalc(){
   var s=PURCHASE_SERIES;if(!s)return;
-  var q=parseFloat(document.getElementById('mp-qty').value)||0;
+  var dollars=parseFloat(document.getElementById('mp-qty').value)||0;
+  var q=dollars/s.price_usd;
   var el=document.getElementById('mp-calc');
   if(q<=0){el.innerHTML='&mdash;';return;}
   var cost=q*s.price_usd, bch=cost/BCH_RATE_COIN;
@@ -2019,14 +2130,16 @@ async function submitPurchase(){
   var errEl=document.getElementById('mp-err');errEl.style.display='none';
   if(!SESSION){errEl.textContent='Log in via Citizen Portal first.';errEl.style.display='';return;}
   var s=PURCHASE_SERIES;
-  var q=parseFloat(document.getElementById('mp-qty').value)||0;
+  var dollars=parseFloat(document.getElementById('mp-qty').value)||0;
+  var q=dollars/s.price_usd;
   var bchAddr=document.getElementById('mp-bch').value.trim();
-  if(q<=0){errEl.textContent='Enter a valid quantity.';errEl.style.display='';return;}
+  if(!Number.isFinite(dollars)||dollars<1000){errEl.textContent='Enter at least $1,000.';errEl.style.display='';return;}
+  if(q>s.total_aurum-s.aurum_sold){errEl.textContent='This amount exceeds the remaining offering.';errEl.style.display='';return;}
   if(!bchAddr){errEl.textContent='Enter your BCH address to receive quarterly payouts.';errEl.style.display='';return;}
   var btn=document.getElementById('mp-submit');btn.disabled=true;btn.textContent='Reserving\u2026';
   try{
     var d=await fetch('/api/series/purchase',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({corpId:CORP_ID,seriesId:s.id,residentId:SESSION.resId,password:SESSION.password,aurumQty:q,bchAddress:bchAddr})
+      body:JSON.stringify({corpId:CORP_ID,seriesId:s.id,residentId:SESSION.resId,password:SESSION.password,amountUsd:dollars,aurumQty:q,bchAddress:bchAddr})
     }).then(function(r){return r.json();});
     if(d.error){errEl.textContent=d.error;errEl.style.display='';btn.disabled=false;btn.textContent='Continue to Payment';return;}
     document.getElementById('modal-purchase').style.display='none';
@@ -2080,10 +2193,7 @@ async function beginPayout(){
   }catch(e){errEl.textContent='Connection error.';errEl.style.display='';}
 }
 function resumePayout(qk){
-  document.getElementById('modal-payout').style.display='flex';
-  document.getElementById('pv-quarter').value=qk;
-  document.getElementById('pv-rev').value='0';
-  previewPayout();
+  coinView('dues');
 }
 
 // ── Generic BCH pay-steps runner (reuses modal-pay-steps) ──

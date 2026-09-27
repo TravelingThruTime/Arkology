@@ -292,6 +292,15 @@ async function loadOverview() {
           <button class="btn btn-danger" onclick="resetVotes('democracy')">Reset Democracy</button>
           <button class="btn btn-danger" style="border-color:#8b2020;color:#e87777" onclick="resetVotes('all')">Reset ALL</button>
         </div>
+      </div>
+
+      <div class="card">
+        <div class="label" style="margin-bottom:8px">Import Primary Data</div>
+        <p style="color:#6a5a40;font-size:13px;margin-bottom:16px">Pulls the current primary standings onto the general election ballot now: the top 18 Hexarchy candidates (with slogans), top 60 charities, and top 6 policies. Normally this happens automatically when the primary closes — use this to import early.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <button class="btn btn-primary" onclick="importPrimary()">Import Primary Data</button>
+          <span id="import-primary-status" style="color:#8a7d65;font-size:12px"></span>
+        </div>
       </div>`;
   } catch(e) {
     el.innerHTML = `<div style="color:#e87777;padding:40px;text-align:center">${e.message}</div>`;
@@ -320,6 +329,20 @@ async function toggleSection(key, current) {
   loadOverview();
 }
 
+async function importPrimary() {
+  confirm2('Import the current primary standings onto the general election ballot now? This sets the top 18 candidates, 60 charities, and 6 policies as the active ballot.', async () => {
+    const st = document.getElementById('import-primary-status');
+    if (st) st.textContent = 'Importing…';
+    try {
+      const d = await api('POST', '/api/primary/import-now', {});
+      if (st) st.textContent = d.message || 'Imported.';
+      toast(d.message || 'Primary data imported.');
+    } catch (e) {
+      if (st) st.textContent = '';
+      toast(e.message || 'Import failed.', 'err');
+    }
+  });
+}
 async function resetVotes(type) {
   confirm2(`Reset all ${type === 'all' ? '' : type + ' '}votes? This cannot be undone.`, async () => {
     await api('POST', '/api/admin/reset-votes', { type });
@@ -354,6 +377,7 @@ function renderCandidates(editing = null, adding = false) {
       <div class="item-actions">
         <button class="btn btn-ghost btn-sm" onclick="editCandidate(${c.id})">Edit</button>
         <button class="btn ${c.active ? 'btn-danger' : 'btn-success'} btn-sm" onclick="toggleItem('candidate',${c.id},${c.active})">${c.active ? 'Deactivate' : 'Reactivate'}</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteItem('candidate',${c.id},'${esc((c.name||'').replace(/'/g,""))}')">Delete</button>
       </div></div>`;
   });
   h += `</div><div class="muted" style="margin-top:10px">${CANDS.filter(c=>c.active).length} active · ${CANDS.filter(c=>!c.active).length} inactive</div>`;
@@ -384,6 +408,20 @@ async function saveCandidate(id) {
     toast(realId ? 'Candidate updated.' : 'Candidate added.');
     await loadCandidates();
   } catch(e) { toast(e.message, 'err'); }
+}
+function deleteItem(type, id, label) {
+  confirm2('Delete "' + (label || 'this item') + '" permanently? This cannot be undone.', async () => {
+    const url = `/api/admin/${type === 'candidate' ? 'candidates' : type === 'echarity' ? 'charities' : 'proposals'}/${id}`;
+    try {
+      await api('DELETE', url);
+      toast('Deleted.');
+      if (type === 'candidate') loadCandidates();
+      else if (type === 'echarity') loadCharities();
+      else loadProposals();
+    } catch (e) {
+      toast(e.message || 'Delete failed.', 'err');
+    }
+  });
 }
 async function toggleItem(type, id, active) {
   const url = `/api/admin/${type === 'candidate' ? 'candidates' : type === 'echarity' ? 'charities' : 'proposals'}/${id}`;
@@ -421,6 +459,7 @@ function renderCharities(editing = null, adding = false) {
       <div class="item-actions">
         <button class="btn btn-ghost btn-sm" onclick="editCharity(${c.id})">Edit</button>
         <button class="btn ${c.active ? 'btn-danger' : 'btn-success'} btn-sm" onclick="toggleItem('echarity',${c.id},${c.active})">${c.active ? 'Deactivate' : 'Reactivate'}</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteItem('echarity',${c.id},'${esc((c.name||'').replace(/'/g,""))}')">Delete</button>
       </div></div>`;
   });
   h += `</div>`;
@@ -486,6 +525,7 @@ function renderProposals(editing = null, adding = false) {
       <div class="item-actions">
         <button class="btn btn-ghost btn-sm" onclick="editProposal(${p.id})">Edit</button>
         <button class="btn ${p.active ? 'btn-danger' : 'btn-success'} btn-sm" onclick="toggleItem('proposals',${p.id},${p.active})">${p.active ? 'Deactivate' : 'Reactivate'}</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteItem('proposals',${p.id},'${esc((p.title||'').replace(/'/g,""))}')">Delete</button>
       </div></div>`;
   });
   h += `</div>`;

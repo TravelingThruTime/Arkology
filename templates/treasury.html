@@ -67,6 +67,7 @@ body{font-family:'Spectral',serif;padding:0 0 60px}
 .row-amount.green{color:var(--green);font-family:'Playfair Display',serif;font-weight:700}
 .row-amount.red{color:var(--red);font-family:'Playfair Display',serif;font-weight:700}
 .loading{text-align:center;padding:40px;color:var(--muted);font-style:italic}
+.spending-layout{display:grid;grid-template-columns:240px 1fr;gap:24px;align-items:center}.spending-pie{width:100%;max-width:240px;display:block;margin:auto}.spending-legend{width:100%;border-collapse:collapse;font-size:.8rem}.spending-legend th,.spending-legend td{padding:9px 5px;border-bottom:1px solid var(--border);text-align:right}.spending-legend th:first-child,.spending-legend td:first-child{text-align:left}.spending-legend .legend-dot{margin-right:7px}.spending-legend td:nth-child(2){white-space:nowrap}.spending-note{font-size:.8rem;color:#a8b4cb;margin-top:14px;line-height:1.5}@media(max-width:650px){.spending-layout{grid-template-columns:1fr}.spending-legend{font-size:.75rem}.spending-legend td{padding:9px 3px}.chart-card{padding:16px 12px}}
 </style>
 </head>
 <body>
@@ -103,10 +104,16 @@ body{font-family:'Spectral',serif;padding:0 0 60px}
 
   <!-- ── Last month's budget ───────────────────────────────────────────── -->
   <div class="section">
-    <div class="section-label">Last Month's Budget</div>
+    <div class="section-label">Monthly Budget Breakdown</div>
     <div id="budget-loading" class="loading">Loading budget data…</div>
     <div id="budget-content" style="display:none">
       <div class="stats" id="stats-row" style="margin-bottom:20px"></div>
+      <div class="chart-card" style="margin-bottom:20px">
+        <div class="col-title">Monthly Spending Allocation</div>
+        <div id="spending-breakdown"></div>
+        <p class="spending-note">Citizen benefits are multiplied by the displayed budget multiplier before being summed. These allocations are before tax deductions. Only active UBI recipients are included in the citizen count. Government payroll matches the Gov Employees page.</p>
+        <p class="spending-note">This breakdown uses current resident and employee records with the latest recorded budget multiplier. Other benefits include maternity, marriage, and deputy benefits.</p>
+      </div>
       <div class="cols">
         <div class="col-card">
           <div class="col-title green">Top 50 Benefit Receivers</div>
@@ -243,17 +250,20 @@ function renderTrend(rows) {
 /* ── Last month's budget ───────────────────────────────────────────────── */
 async function loadBudget() {
   try {
-    var d = await fetch('/api/last-month-budget').then(function(r){ return r.json(); });
+    var response = await fetch('/api/last-month-budget');
+    var d = await response.json();
+    if (!response.ok || d.error) throw new Error(d.error || 'Budget unavailable');
     document.getElementById('budget-loading').style.display = 'none';
     document.getElementById('budget-content').style.display = '';
     document.getElementById('stats-row').innerHTML =
-      card('Active UBI Recipients', (d.ubiCount||0)+' residents', fmtUsd(d.ubiTotal)+'/mo') +
+      card('Active UBI Recipients', (d.ubiCount||0)+' residents', fmtUsd(d.ubiTotal)+'/mo scaled benefits') +
       card('Charity Market', fmtUsd(d.charityTotal), 'monthly budget') +
       card('Gov Employee Salaries', fmtUsd(d.salaryTotal), (d.salaryCount||0)+' employees') +
       card('Large Public Projects', fmtUsd(d.projectTotal), 'this month') +
       card('Grand Total', fmtUsd(d.grandTotal), 'all spending', true) +
-      card('Per Capita', fmtUsd(d.grandPerCapita), 'per '+(d.activeCount||0)+' residents') +
+      card('Per Capita', fmtUsd(d.grandPerCapita), 'per '+(d.activeCount||0)+' active UBI recipients') +
       card('Budget Multiplier', (d.multiplier||0).toFixed(2)+'%', '');
+    renderSpending(d);
     document.getElementById('receivers-list').innerHTML = (d.receivers||[]).map(function(r,i){
       return '<div class="row-item"><span class="row-rank">#'+(i+1)+'</span><span class="row-name">Res#'+r.resId+' '+esc(r.name)+'</span><span class="row-amount green">+'+fmtUsd(r.amount)+'</span></div>';
     }).join('') || emptyRow('No benefit receivers this month.');
@@ -261,8 +271,33 @@ async function loadBudget() {
       return '<div class="row-item"><span class="row-rank">#'+(i+1)+'</span><span class="row-name">Res#'+r.resId+' '+esc(r.name)+'</span><span class="row-amount red">-'+fmtUsd(r.amount)+'</span></div>';
     }).join('') || emptyRow('No taxpayers this month.');
   } catch(e) {
-    document.getElementById('budget-loading').textContent = 'Failed to load budget data.';
+    document.getElementById('budget-loading').style.display = '';
+    document.getElementById('budget-content').style.display = 'none';
+    document.getElementById('budget-loading').textContent = e.message || 'Failed to load budget data.';
   }
+}
+
+function renderSpending(d) {
+  var colors=['#e2c87a','#89aafa','#6fcf97','#bd94ef','#61d5d2','#eea875','#e07070'];
+  var rows=d.spendingBreakdown||[],total=Number(d.grandTotal)||0,angle=-Math.PI/2;
+  var svg='<svg class="spending-pie" viewBox="0 0 240 240" role="img" aria-label="Monthly spending allocation"><title>Monthly spending allocation: '+fmtUsd(total)+'</title>';
+  rows.forEach(function(row,i){
+    var amount=Number(row.amount)||0;if(amount<=0||total<=0)return;
+    var sweep=amount/total*Math.PI*2,end=angle+sweep,color=colors[i%colors.length];
+    var title=esc(row.label)+': '+fmtUsd(amount)+' ('+Number(row.percent).toFixed(2)+'%)';
+    if(sweep>=Math.PI*2-0.000001)svg+='<circle cx="120" cy="120" r="112" fill="'+color+'"><title>'+title+'</title></circle>';
+    else svg+='<path d="M120 120 L'+(120+112*Math.cos(angle))+' '+(120+112*Math.sin(angle))+' A112 112 0 '+(sweep>Math.PI?1:0)+' 1 '+(120+112*Math.cos(end))+' '+(120+112*Math.sin(end))+' Z" fill="'+color+'" stroke="#111827" stroke-width="1"><title>'+title+'</title></path>';
+    angle=end;
+  });
+  if(total<=0)svg+='<circle cx="120" cy="120" r="112" fill="#1a2440"/><text x="120" y="120" text-anchor="middle" fill="#f0e8d5">No spending recorded</text>';
+  svg+='</svg>';
+  var table='<table class="spending-legend"><thead><tr><th>Allocation</th><th>Amount / month</th><th>Share</th></tr></thead><tbody>';
+  rows.forEach(function(row,i){
+    if(row.key==='projects'&&!row.amount)return;
+    table+='<tr><td><span class="legend-dot" style="background:'+colors[i%colors.length]+'"></span>'+esc(row.label)+'</td><td>'+fmtUsd(row.amount)+'</td><td>'+Number(row.percent).toFixed(2)+'%</td></tr>';
+  });
+  table+='<tr><th>Citizen benefits subtotal</th><th>'+fmtUsd(d.ubiTotal)+'</th><th>'+Number(d.benefitsPercent||0).toFixed(2)+'%</th></tr><tr><th>Total allocation</th><th>'+fmtUsd(total)+'</th><th>'+(total>0?'100.00':'0.00')+'%</th></tr></tbody></table>';
+  document.getElementById('spending-breakdown').innerHTML='<div class="spending-layout">'+svg+table+'</div>';
 }
 
 function card(label, val, sub, accent) {

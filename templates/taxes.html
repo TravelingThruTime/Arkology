@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pay Taxes · Arkology</title>
+<script src="/static/ark-security.js"></script><script src="/static/tax-reports.js"></script><script src="/static/qrcode.min.js"></script>
+<style>
+:root{--navy:#0a0e1a;--cream:#eee9de;--gold:#d5b65e;--gold-light:#edce7b;--muted:#b2bbcd;--border:#354057}*{box-sizing:border-box}body{margin:0;background:var(--navy);color:var(--cream);font:16px/1.55 system-ui,sans-serif}main{max-width:960px;margin:28px auto;padding:0 18px 40px}nav{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}a{color:var(--gold-light)}h1,h2{font-family:Georgia,serif;color:var(--gold-light)}section.panel{background:#141e30;border:1px solid var(--border);border-radius:10px;padding:24px;margin-top:22px}button,.wallet{padding:12px 18px;border:1px solid var(--gold);border-radius:5px;background:var(--gold);color:#101725;font:inherit;cursor:pointer;display:inline-block;text-decoration:none}button:disabled{opacity:.55;cursor:wait}.secondary{background:transparent;color:var(--gold-light)}.actions{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}.muted{color:var(--muted)}#error{color:#ffb1a5;white-space:pre-wrap}#error:empty{display:none}#status{font-weight:600}textarea{display:block;width:100%;min-height:96px;padding:12px;color:var(--cream);background:var(--navy);border:1px solid var(--border);font:14px/1.5 monospace;overflow-wrap:anywhere;resize:vertical}#qr{background:white;padding:12px;width:216px;max-width:100%;margin:18px 0}#qr img,#qr canvas{max-width:100%;height:auto}#details{overflow-wrap:anywhere}.paid{color:#9fe4ac}[hidden]{display:none!important}@media(max-width:480px){section.panel{padding:16px}main{padding:0 12px 24px}.actions>*{flex:1;text-align:center}h1{font-size:28px}}
+</style></head><body><main>
+<nav><a href="/citizen-portal">← Citizen Portal</a><a href="/payment_history/me">Payment History &amp; Receipts</a></nav>
+<h1>Pay Community Taxes</h1><p class="muted">Pay in Bitcoin Cash using your existing Citizen Portal login.</p>
+<p id="error" role="alert"></p><button id="retry" class="secondary" hidden>Try Again</button>
+<section class="panel" id="balance">Loading your tax balance…</section>
+<section class="panel" id="payment" hidden>
+<h2>BCH Payment</h2><p id="status" aria-live="polite"></p><div id="details"></div>
+<div id="send" hidden><p>Send the <strong>exact BCH amount</strong> below once, including its final digits. Your wallet's network fee is separate. The amount and exchange rate are locked for 24 hours.</p>
+<label for="uri">Payment URI</label><textarea id="uri" readonly></textarea><div id="qr"></div>
+<div class="actions"><button id="copy">Copy Payment URI</button><a id="wallet" class="wallet secondary">Open Wallet</a></div></div>
+<div class="actions"><button id="prepare" hidden>Get BCH Payment URI</button><button id="check" class="secondary" hidden>Check Payment</button></div>
+<p class="muted">The server checks the destination and exact satoshi amount. Payment is recorded after blockchain confirmation, even if you close this page. Your tax balance and receipt update together.</p>
+</section></main><script>
+(()=>{
+const $=id=>document.getElementById(id),usd=n=>'$'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+let invoice=null,summary=null,busy=false,waiting=false,ready=false,qrURI='';
+async function api(path,data={}){const r=await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Ark-Request':'1'},body:JSON.stringify(data)});let d;try{d=await r.json()}catch{throw Error('The server returned an unreadable response. Please try again.')}if(!r.ok||d.error)throw Error(d.error||'The request could not be completed.');return d}
+function draw(){
+ $('payment').hidden=!summary; if(!summary)return;
+ const expired=invoice&&invoice.status!=='paid'&&Date.now()/1000>=invoice.expires;
+ const paid=invoice&&invoice.status==='paid',pending=invoice&&!paid&&!expired;
+ $('prepare').hidden=!(ready&&summary.principal>0&&!pending&&!waiting);
+ $('check').hidden=!invoice||paid;
+ $('send').hidden=!pending||waiting;
+ $('status').className=paid?'paid':'';
+ $('status').textContent=paid?'Payment confirmed.':waiting?'Payment detected — awaiting blockchain confirmation. Do not pay again.':expired?'Payment request expired. Do not send to the old URI.':pending?'Awaiting your payment.':summary.principal>0?'Prepare your payment below.':'You have no outstanding taxes.';
+ $('details').replaceChildren();
+ if(invoice){const p=document.createElement('p');p.textContent=paid?'Receipt '+invoice.receipt_id+' · Balance after payment: '+usd(invoice.balance_after):'Tax principal: '+usd(invoice.principal)+' · Late fee: '+usd(invoice.late_fee)+' · Exact payment: '+Number(invoice.amount_bch).toFixed(8)+' BCH · Locked rate: '+usd(invoice.bch_rate)+'/BCH · Matching adjustment: $'+Number(invoice.matching_adjustment_usd).toFixed(8)+' · Expires '+new Date(invoice.expires*1000).toLocaleString();$('details').append(p);
+ if(paid&&invoice.unapplied_principal){const note=document.createElement('p');note.textContent=usd(invoice.unapplied_principal)+' was already cleared before this payment and needs administrator reconciliation. See your receipt.';$('details').append(note)}
+ }
+ if(pending&&!waiting){$('uri').value=invoice.uri;$('wallet').href=invoice.uri;if(qrURI!==invoice.uri){$('qr').replaceChildren();qrURI=invoice.uri;if(typeof QRCode==='function'){new QRCode($('qr'),{text:invoice.uri,width:192,height:192});$('qr').hidden=false}else $('qr').hidden=true}}
+ else{$('uri').value='';$('wallet').removeAttribute('href');$('qr').replaceChildren();qrURI=''}
+}
+async function balance(){const d=await api('/taxes-owed');summary=d.summary;$('balance').innerHTML=TaxReports.summary(summary)}
+async function refresh(){const d=await api('/api/tax-payment/status',invoice?{invoiceId:invoice.id}:{});invoice=d.invoice;waiting=!!d.awaiting_confirmation;ready=true;await balance();draw()}
+async function run(fn){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);$('error').textContent='';$('retry').hidden=true;try{await fn()}catch(e){$('error').textContent=e.message;$('retry').hidden=false}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);draw()}}
+async function init(){await balance();draw();await refresh()}
+ $('prepare').onclick=()=>run(async()=>{const d=await api('/api/tax-payment/prepare');invoice=d.invoice;waiting=!!d.awaiting_confirmation;await balance();draw()});
+ $('check').onclick=()=>run(refresh);$('retry').onclick=()=>run(init);
+ $('copy').onclick=async()=>{try{if(!invoice||invoice.status==='paid'||Date.now()/1000>=invoice.expires)throw Error('This payment URI is no longer active.');if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText($('uri').value);else{$('uri').focus();$('uri').select();if(!document.execCommand('copy'))throw Error('Select the payment URI and copy it manually.')} $('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy Payment URI',2000)}catch(e){$('error').textContent=e.message}};
+ $('wallet').onclick=e=>{if(!invoice||Date.now()/1000>=invoice.expires){e.preventDefault();draw()}};
+ setInterval(()=>{if(invoice&&invoice.status!=='paid')run(refresh)},30000);setInterval(draw,1000);run(init);
+})();
+</script></body></html>

@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <script src="/static/ark-security.js"></script>
+<script src="/static/tax-reports.js"></script>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Ark — Citizen Portal</title>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
@@ -118,6 +119,7 @@ footer{border-top:1px solid var(--border);padding:18px;text-align:center;font-si
   #portal-user-bar{flex-wrap:wrap;gap:6px;padding:8px 12px}
   #portal-user-bar button,#portal-user-bar span{font-size:.55rem!important}
 }
+#election-panel .mode-card{max-width:none;min-width:0;width:100%} #election-panel .mode-desc{overflow-wrap:anywhere}
 </style>
 <script>
 // ── QR Code helper (local qrcode.min.js — no CDN, no server required) ───
@@ -142,6 +144,9 @@ function arkQR(container, text, size) {
         <!-- Audio toggle -->
         <button id="audio-btn" onclick="toggleAudio()" aria-label="Toggle audio" style="position:absolute;top:10px;left:10px;z-index:10;background:rgba(10,14,26,.72);border:1px solid rgba(201,168,76,.9);border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;backdrop-filter:blur(4px);" title="Toggle audio">
           <span id="audio-icon" style="font-size:16px;line-height:1;user-select:none;">🔊</span>
+        </button>
+        <button id="fx-btn" onclick="toggleFx()" aria-label="Toggle MP4 and glitter" style="position:absolute;top:10px;left:54px;z-index:10;background:rgba(10,14,26,.72);border:1px solid rgba(201,168,76,.5);border-radius:16px;height:36px;padding:0 12px;display:flex;align-items:center;gap:6px;cursor:pointer;transition:all .2s;backdrop-filter:blur(4px);color:var(--gold-light);font-family:'Josefin Sans',sans-serif;font-size:10px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap" title="Turn the background video and glitter on or off">
+          <span id="fx-icon">✨</span><span id="fx-label">MP4 &amp; Glitter: Off</span>
         </button>
         <div class="mode-video-overlay">
           <!-- Header -->
@@ -280,10 +285,10 @@ function arkQR(container, text, size) {
                 <div class="mode-title">Taxes</div>
                 <div class="mode-desc">Pay taxes &amp; view your payment history</div>
               </div>
-              <div class="mode-card" onclick="window.location.href='/calendar'">
+              <div class="mode-card" onclick="showJobsCalendar()">
                 <div class="mode-icon">📅</div>
-                <div class="mode-title">Community Calendar</div>
-                <div class="mode-desc">Browse and create community events</div>
+                <div class="mode-title">Jobs/Calendar</div>
+                <div class="mode-desc">Community jobs and events</div>
               </div>
               <div class="mode-card" onclick="window.location.href='/bonds'">
                 <div class="mode-icon">📈</div>
@@ -325,10 +330,10 @@ function arkQR(container, text, size) {
                 <div class="mode-title">Jury Duty</div>
                 <div class="mode-desc">View cases &amp; vote on jury assignments</div>
               </div>
-              <div class="mode-card" onclick="window.location.href='/hex-chess?resId='+SESSION.resId">
-                <div class="mode-icon">♟️</div>
-                <div class="mode-title">Hex Chess</div>
-                <div class="mode-desc">3-Player hexagonal chess battle</div>
+              <div class="mode-card" id="messages-card" onclick="showMessages()">
+                <div class="mode-icon">💼</div>
+                <div class="mode-title">Messages</div>
+                <div class="mode-desc">Your unified resident inbox</div>
               </div>
               <div class="mode-card" onclick="window.location.href='/phone_book'">
                 <div class="mode-icon">📒</div>
@@ -358,11 +363,21 @@ function arkQR(container, text, size) {
           </div>
 
           <!-- ELECTION SUB-PANEL -->
-          <div id="election-panel" style="display:none;width:100%;max-width:480px">
+          <div id="election-panel" style="display:none;width:100%;max-width:760px">
             <div style="background:linear-gradient(160deg,rgba(26,36,64,.9),rgba(17,24,39,.95));border:1px solid var(--border);border-radius:4px;padding:28px 24px;position:relative">
               <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent)"></div>
               <div style="font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:18px">🗳️ Elections</div>
-              <div style="display:flex;flex-direction:column;gap:10px">
+              <div class="election-menu-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+              <div class="mode-card" onclick="window.location.href='/primary-election'">
+                <div class="mode-icon">🗳️</div>
+                <div class="mode-title">Primary Election</div>
+                <div class="mode-desc">Nominate Hexarchy candidates, charities &amp; policies</div>
+              </div>
+                <div class="mode-card" onclick="showPortalButtons();goPortal('liquid')" style="max-width:none">
+                  <div class="mode-icon">💧</div>
+                  <div class="mode-title">Liquid Democracy</div>
+                  <div class="mode-desc">Endorse a representative</div>
+                </div>
                 <div class="mode-card" id="election-card" onclick="goToElection()" style="max-width:none">
                   <div class="mode-icon">🗳️</div>
                   <div class="mode-title">Current Election</div>
@@ -379,7 +394,7 @@ function arkQR(container, text, size) {
                   <div class="mode-desc">Look up any resident's last ballot on file</div>
                 </div>
                 <!-- Ballot search area -->
-                <div id="ballot-search-area" style="display:none;padding:16px;border:1px solid rgba(201,168,76,.2);border-radius:3px;background:rgba(201,168,76,.03)">
+                <div id="ballot-search-area" style="grid-column:1/-1;display:none;padding:16px;border:1px solid rgba(201,168,76,.2);border-radius:3px;background:rgba(201,168,76,.03)">
                   <div style="font-family:'Josefin Sans',sans-serif;font-size:.5rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:8px">Search Ballot By Res#</div>
                   <div style="display:flex;gap:8px;margin-bottom:10px">
                     <input id="ballot-search-input" type="number" placeholder="Res# e.g. 15" style="flex:1;background:rgba(10,14,26,.8);border:1px solid var(--border);border-radius:2px;padding:8px 12px;color:var(--cream);font-family:'Spectral',serif;font-size:.88rem;outline:none" onkeydown="if(event.key==='Enter')searchBallot()">
@@ -406,12 +421,12 @@ function arkQR(container, text, size) {
               <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent)"></div>
               <div style="font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold-light);margin-bottom:18px">💰 Taxes</div>
               <div style="display:flex;flex-direction:column;gap:10px">
-                <div class="mode-card" onclick="showPortalButtons();goPortal('taxes')" style="max-width:none">
+                <div class="mode-card" onclick="window.location.href='/taxes'" style="max-width:none">
                   <div class="mode-icon">💳</div>
                   <div class="mode-title">Pay Taxes</div>
                   <div class="mode-desc">Pay your monthly community tax in BCH</div>
                 </div>
-                <div class="mode-card" onclick="window.location.href='/payment_history/'+SESSION.resId" style="max-width:none">
+                <div class="mode-card" onclick="window.location.href='/payment_history/me'" style="max-width:none">
                   <div class="mode-icon">📋</div>
                   <div class="mode-title">Payment History</div>
                   <div class="mode-desc">View your tax &amp; project payment records</div>
@@ -424,15 +439,33 @@ function arkQR(container, text, size) {
           </div>
 
           <!-- ADMINISTRATION SUB-PANEL -->
+          <div id="jobs-calendar-panel" style="display:none;width:100%;max-width:560px">
+            <div style="background:linear-gradient(160deg,rgba(26,36,64,.9),rgba(17,24,39,.95));border:1px solid var(--border);border-radius:4px;padding:28px 24px;position:relative">
+              <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent)"></div>
+              <div style="font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--gold-light);margin-bottom:16px">Jobs/Calendar</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <div class="mode-card" style="max-width:none" onclick="location.href='/community-jobs'"><div class="mode-icon">💼</div><div class="mode-title">Community Jobs</div><div class="mode-desc">Find work, offer skills &amp; post opportunities</div></div>
+                <div class="mode-card" style="max-width:none" onclick="location.href='/calendar'"><div class="mode-icon">📅</div><div class="mode-title">Community Calendar</div><div class="mode-desc">Browse events &amp; share what is happening</div></div>
+              </div>
+              <div style="margin-top:20px;text-align:center"><button onclick="showPortalButtons()" style="padding:10px 18px;background:transparent;border:1px solid var(--border);border-radius:2px;color:var(--muted);font-family:'Spectral',serif;font-size:.72rem;letter-spacing:.15em;text-transform:uppercase;cursor:pointer">← Back to Portal</button></div>
+            </div>
+          </div>
+
           <div id="admin-panel" style="display:none;width:100%;max-width:560px">
             <div style="background:linear-gradient(160deg,rgba(26,36,64,.9),rgba(17,24,39,.95));border:1px solid var(--border);border-radius:4px;padding:28px 24px;position:relative">
               <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent)"></div>
               <div style="font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--gold-light);margin-bottom:16px">Administration</div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <div class="mode-card" id="view-messages-card" style="display:none" onclick="showMessages(true)"><div class="mode-icon">✉</div><div class="mode-title">View Messages</div><div class="mode-desc">Resident history · Hexarchy, auditors and judges</div></div>
                 <div class="mode-card" onclick="showPortalButtons();goPortal('update')" style="max-width:none">
                   <div class="mode-icon">✏️</div>
                   <div class="mode-title">Update Information</div>
                   <div class="mode-desc">Change a field in a citizen record</div>
+                </div>
+                <div class="mode-card" onclick="window.location.href='/wealth-tax-estimates?resId='+SESSION.resId" style="max-width:none">
+                  <div class="mode-icon">💰</div>
+                  <div class="mode-title">Wealth Tax Estimates</div>
+                  <div class="mode-desc">Sum a resident's property, bonds &amp; aurum (Auditor/Hexarchy)</div>
                 </div>
                 <div class="mode-card" onclick="window.location.href='/property-database?resId='+SESSION.resId" style="max-width:none">
                   <div class="mode-icon">🏠</div>
@@ -478,6 +511,11 @@ function arkQR(container, text, size) {
                   <div class="mode-icon">🧾</div>
                   <div class="mode-title">Tax Receipts</div>
                   <div class="mode-desc">View any resident's payment history by Res#</div>
+                </div>
+                <div class="mode-card" onclick="adminViewPersonalBalance()" style="max-width:none">
+                  <div class="mode-icon">⚖️</div>
+                  <div class="mode-title">Personal Balance By Res#</div>
+                  <div class="mode-desc">View a resident balance (Hexarchy &amp; Auditors)</div>
                 </div>
               </div>
               <div style="margin-top:14px">
@@ -880,11 +918,7 @@ function arkQR(container, text, size) {
                   <div class="mode-title">Personal Balance</div>
                   <div class="mode-desc">Tax &amp; benefit breakdown</div>
                 </div>
-                <div class="mode-card" onclick="showPortalButtons();goPortal('liquid')" style="max-width:none">
-                  <div class="mode-icon">💧</div>
-                  <div class="mode-title">Liquid Democracy</div>
-                  <div class="mode-desc">Endorse a representative</div>
-                </div>
+
                 <a class="mode-card" href="/tribes" style="max-width:none;text-decoration:none;color:inherit">
                   <div class="mode-icon">🏡</div>
                   <div class="mode-title">Tribal Treaty</div>
@@ -1226,11 +1260,11 @@ function arkQR(container, text, size) {
 // ── Session state ─────────────────────────────────────────────────────────────
 let SESSION = null;  // { resId, name, password }
 
-function loadSession() {
-  try {
-    const raw = ArkSession.getItem('ark_portal_session');
-    if (raw) SESSION = JSON.parse(raw);
-  } catch(e) {}
+async function loadSession() {
+  const response=await fetch('/api/portal-session',{credentials:'same-origin'});
+  if(!response.ok){SESSION=null;return false;}
+  saveSession(await response.json());
+  return true;
 }
 
 function saveSession(data) {
@@ -1241,6 +1275,34 @@ function saveSession(data) {
 function clearSession() {
   SESSION = null;
   ArkSession.removeItem('ark_portal_session');
+}
+
+// ── MP4 + Glitter effects toggle (OFF by default, remembered) ─────────────────
+function _fxPref(){ try { return localStorage.getItem('ark_fx_on') === '1'; } catch(e){ return false; } }
+function applyFx(){
+  const on = _fxPref();
+  window.__arkFxOn = on;
+  const v = document.getElementById('ark-video');
+  if (v) {
+    // Use visibility (not display) so the video's layout box is preserved — on
+    // mobile the video is the sized background of the full-screen wrap, and
+    // display:none collapsed it, which broke the overlay/buttons layout.
+    v.loop=true;
+    if (on) { v.style.visibility=''; try{ v.play().catch(function(){}); }catch(e){} }
+    else    { try{ v.pause(); }catch(e){} v.style.visibility='hidden'; }
+  }
+  // Keep the audio button in the layout; just dim/disable it when there's no
+  // video, rather than removing it (removing shifted the button row on mobile).
+  const ab = document.getElementById('audio-btn');
+  if (ab) { ab.style.opacity = on ? '1' : '.4'; ab.style.pointerEvents = on ? '' : 'none'; }
+  const glc = document.getElementById('glitter-canvas');
+  if (glc && !on) { const gx = glc.getContext && glc.getContext('2d'); if (gx) gx.clearRect(0,0,glc.width,glc.height); }
+  const lbl = document.getElementById('fx-label'); if (lbl) lbl.textContent = 'MP4 & Glitter: ' + (on ? 'On' : 'Off');
+  const fb = document.getElementById('fx-btn'); if (fb) fb.style.borderColor = on ? 'rgba(201,168,76,.95)' : 'rgba(201,168,76,.5)';
+}
+function toggleFx(){
+  try { localStorage.setItem('ark_fx_on', _fxPref() ? '0' : '1'); } catch(e){}
+  applyFx();
 }
 
 // ── Audio ─────────────────────────────────────────────────────────────────────
@@ -1300,7 +1362,7 @@ async function doLogin() {
     });
     const d = await res.json();
     if (d.valid) {
-      saveSession({resId: d.residentId, name: d.firstName + ' ' + d.lastName, password: pw});
+      if(!await loadSession())throw new Error('The browser did not retain your portal login.');
       showPortalButtons();
       if (window.location.pathname === '/phone_book') showPhoneBook();
     } else if (d.locked) {
@@ -1351,7 +1413,7 @@ async function doEmailLogin() {
     });
     const d = await res.json();
     if (d.valid) {
-      saveSession({resId: d.residentId, name: d.firstName + ' ' + d.lastName, password: pw});
+      if(!await loadSession())throw new Error('The browser did not retain your portal login.');
       showPortalButtons();
       if (window.location.pathname === '/phone_book') showPhoneBook();
     } else if (d.locked) {
@@ -1412,6 +1474,7 @@ async function doForgotPassword() {
 }
 
 function doLogout() {
+  closeMessagePanels();
   clearSession();
   document.getElementById('login-section').style.display='';
   document.getElementById('portal-section').style.display='none';
@@ -1451,10 +1514,23 @@ function adminExportToExcel() {
 }
 
 function adminViewTaxReceipts() {
-  var rid = prompt('Enter Resident # to view payment history:');
-  rid = parseInt(rid);
-  if (!rid || isNaN(rid)) return;
-  window.open('/payment_history/' + rid, '_blank');
+  var value = prompt('Enter Resident # to view tax receipts:');
+  if(value===null)return;
+  var rid=Number(value.trim());
+  if(!/^\d+$/.test(value.trim())||!Number.isSafeInteger(rid)||rid<=0){
+    alert('Enter a positive whole Resident #.');return;
+  }
+  window.location.assign('/payment_history/'+rid);
+}
+
+function adminViewPersonalBalance() {
+  var value = prompt('Enter Resident # to view Personal Balance:');
+  if (value === null) return;
+  var text = value.trim(), rid = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(rid) || rid <= 0) {
+    alert('Enter a positive whole Resident #.'); return;
+  }
+  window.location.assign('/personal-balance?resId=' + rid);
 }
 
 function exportDatabases() {
@@ -1518,6 +1594,8 @@ async function searchBallot() {
 }
 
 function showPortalButtons() {
+  closeMessagePanels();
+  setTimeout(checkMessages,0);
   if (!SESSION) { doLogout(); return; }
   document.getElementById('login-section').style.display='none';
   document.getElementById('upd-panel').style.display='none';
@@ -1642,7 +1720,25 @@ async function checkElectionAlert(){
   }catch(e){}
 }
 
+
+function closeMessagePanels(){
+  document.getElementById('jobs-calendar-panel').style.display='none';
+}
+function showJobsCalendar(){showPortalButtons();document.getElementById('portal-section').style.display='none';document.getElementById('jobs-calendar-panel').style.display='';}
+function showMessages(admin=false,to=null){location.href=admin?'/viewmessages':'/messages'+(Number(to)>0?'?to='+Number(to):'');}
+async function checkMessages(){
+ if(!SESSION)return;
+ try{const r=await fetch('/api/messages/status',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const d=await r.json();if(!r.ok)return;
+ document.getElementById('messages-card').classList.toggle('jury-alert',d.count>0);
+ document.querySelector('#messages-card .mode-desc').textContent=d.count?d.count+' unread messages':'Your unified resident inbox';
+ document.getElementById('view-messages-card').style.display=d.can_view?'':'none';
+ const params=new URLSearchParams(location.search);if(params.has('messages')){const target=params.get('messages');params.delete('messages');history.replaceState(null,'',location.pathname+(params.size?'?'+params:'')+location.hash);showMessages(false,target);}
+ }catch(e){}
+}
+setInterval(checkMessages,15000);
+
 function goPortal(mode) {
+  closeMessagePanels();
   document.getElementById('portal-section').style.display='none';
   document.getElementById('admin-panel').style.display='none';
   document.getElementById('immig-mgmt-panel').style.display='none';
@@ -1657,8 +1753,7 @@ function goPortal(mode) {
     document.getElementById('upd-s4').style.display='none';
     updCheckAuth();
   } else if (mode === 'taxes') {
-    document.getElementById('tax-panel').style.display='';
-    renderTaxUI();
+    window.location.href='/taxes';
   } else if (mode === 'admin') {
     document.getElementById('admin-panel').style.display='';
   } else if (mode === 'immigration') {
@@ -2364,7 +2459,7 @@ function showImmigrationStatus() {
     const refChecked = d.refChecked === 1 || d.refChecked === true;
     const immigration= d.immigrationInterview === 1 || d.immigrationInterview === true;
     const hasBCH     = d.bchAddress && String(d.bchAddress).startsWith('bitcoincash:');
-    const ubiEnabled = alive && refChecked && immigration && hasBCH && (d.netPayment > 0);
+    const ubiEnabled = alive && refChecked && immigration && hasBCH && (d.adjustedPayment > 0);
     const refRaw = d.refCheckedRaw !== undefined ? d.refCheckedRaw : (refChecked ? 1 : 0);
     const immRaw = d.immigrationInterviewRaw !== undefined ? d.immigrationInterviewRaw : (immigration ? 1 : 0);
     const refLabels  = {0:'Processing',1:'Checked',2:'Declined'};
@@ -2601,6 +2696,15 @@ async function liquidLoad() {
     var d = await r.json();
     if (d.error) { document.getElementById('liquid-leaderboard').innerHTML = 'Error: ' + d.error; return; }
 
+    // Election lock: hide the endorsement controls and show the banner so users
+    // can't change endorsements mid-election (prevents vote-power multiplication).
+    var locked = !!d.electionRunning;
+    var lockMsg = document.getElementById('liquid-lock-msg');
+    if (lockMsg) lockMsg.style.display = locked ? 'block' : 'none';
+    ['liquid-rep-input','liquid-endorse-btn'].forEach(function(id){
+      var el=document.getElementById(id); if(el) el.disabled = locked;
+    });
+
     // Strength display
     document.getElementById('liquid-weight-num').textContent = d.myVoteWeight;
     var base = d.baseStrength || 3;
@@ -2629,7 +2733,7 @@ async function liquidLoad() {
         div.innerHTML = '<div style="flex:1"><span style="font-family:Playfair Display,serif;font-size:.95rem;color:var(--cream)">' + esc(e.repName) + '</span>'
           + '<span style="color:var(--muted);font-size:.7rem;margin-left:6px">Res#' + e.repResId + '</span></div>'
           + '<a href="/ballot/' + e.repResId + '" target="_blank" style="background:transparent;border:1px solid rgba(201,168,76,.35);border-radius:2px;padding:4px 10px;color:var(--gold);font-family:Spectral,serif;font-size:.65rem;cursor:pointer;text-decoration:none;white-space:nowrap">Previous Ballot</a>'
-          + '<button onclick="liquidRemoveSlot(' + e.slot + ')" style="background:transparent;border:1px solid rgba(224,112,112,.35);border-radius:2px;padding:4px 10px;color:#e07070;font-family:Spectral,serif;font-size:.65rem;cursor:pointer">Remove</button>';
+          + (locked ? '' : '<button onclick="liquidRemoveSlot(' + e.slot + ')" style="background:transparent;border:1px solid rgba(224,112,112,.35);border-radius:2px;padding:4px 10px;color:#e07070;font-family:Spectral,serif;font-size:.65rem;cursor:pointer">Remove</button>');
         container.appendChild(div);
       });
     }
@@ -3127,11 +3231,11 @@ async function renderTaxUI() {
   inner.innerHTML='<div style="color:var(--muted);font-style:italic;font-size:.85rem">Loading your tax balance…</div>';
   try {
     const res = await fetch('/taxes-owed',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({residentId:SESSION.resId, password:SESSION.password})});
+      credentials:'same-origin',body:JSON.stringify({})});
     taxData = await res.json();
     if (!taxData.success) { inner.innerHTML=`<div style="color:#e07070">${taxData.error||'Error loading taxes.'}</div>`; return; }
     if (taxData.taxes_owed_usd<=0) {
-      inner.innerHTML='<div style="text-align:center;padding:20px 0;color:var(--muted);font-style:italic">✓ You have no outstanding taxes. Thank you!</div>'; return;
+      inner.innerHTML=TaxReports.summary(taxData.summary)+'<p style="padding:16px 0;color:var(--green)">You have no outstanding taxes.</p><a style="color:var(--gold-light)" href="/payment_history/'+Number(SESSION.resId)+'">View tax receipts and monthly history</a>'; return;
     }
     // Fetch BCH rate
     try { const r=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin-cash&vs_currencies=usd'); const br=await r.json(); taxBchRate=br['bitcoin-cash']?.usd||43000; } catch{}
@@ -3140,6 +3244,8 @@ async function renderTaxUI() {
     const bchAddr = taxData.bch_address.startsWith('bitcoincash:') ? taxData.bch_address : 'bitcoincash:'+taxData.bch_address;
     taxPayUri = bchAddr+'?amount='+taxBchAmount.toFixed(8)+'&label='+encodeURIComponent('Ark Community Tax')+'&message='+encodeURIComponent(taxData.payment_memo);
     inner.innerHTML=`
+      ${TaxReports.summary(taxData.summary)}
+      <p style="margin:16px 0"><a style="color:var(--gold-light)" href="/payment_history/${Number(SESSION.resId)}">View tax receipts and monthly history</a></p>
       <div style="display:flex;gap:12px;margin-bottom:14px">
         <div style="flex:1;padding:12px;border:1px solid var(--border);border-radius:2px;background:rgba(10,14,26,.6)">
           <div style="font-size:.6rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Taxes Owed</div>
@@ -3367,21 +3473,29 @@ function roundRect(ctx, x, y, w, h, r) {
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
-  loadSession();
-  if (SESSION) {
-    showPortalButtons();
-    if (window.location.pathname === '/phone_book') showPhoneBook();
-  }
+  // Anti-flicker: if a session is cached locally, hide the login screen
+  // synchronously BEFORE the async server check, so hitting Back doesn't flash
+  // the login form before the portal renders.
+  try {
+    var cached = ArkSession.getItem('ark_portal_session');
+    if (cached) {
+      var ls = document.getElementById('login-section');
+      if (ls) ls.style.display = 'none';
+    }
+  } catch(e) {}
+  loadSession().then(active=>{
+    if(active){showPortalButtons();if(window.location.pathname==='/phone_book')showPhoneBook();}
+    else { var ls=document.getElementById('login-section'); if(ls) ls.style.display=''; }
+  }).catch(()=>{ var ls=document.getElementById('login-section'); if(ls) ls.style.display=''; });
+  // Apply the MP4 + Glitter preference (off by default). Only autoplay the video
+  // with audio if effects are turned on.
+  applyFx();
   // Try to start with audio enabled; browsers may block — handle gracefully
   const v = document.getElementById('ark-video');
   const icon = document.getElementById('audio-icon');
   const btn  = document.getElementById('audio-btn');
-  if (v) {
-    // Smooth looping: JS-driven reset avoids the browser's internal seek stall
-    v.addEventListener('ended', function() {
-      v.currentTime = 0;
-      v.play().catch(function(){});
-    });
+  if (v && window.__arkFxOn === true) {
+    v.loop = true;
     v.volume = 0.2;
     v.muted = false;
     v.play().then(() => {
@@ -3393,6 +3507,22 @@ document.addEventListener('DOMContentLoaded', () => {
       if (btn)  btn.style.borderColor = 'rgba(201,168,76,.5)';
     });
   }
+});
+// When the page is restored from the back/forward cache (Back button), the
+// DOM is shown as-is without re-running the load logic. Re-apply the correct
+// view immediately so the login form never flashes for a logged-in user.
+window.addEventListener('pageshow', function(e) {
+  if (!e.persisted) return;   // only bfcache restores
+  try {
+    var cached = ArkSession.getItem('ark_portal_session');
+    var ls = document.getElementById('login-section');
+    if (cached) {
+      if (ls) ls.style.display = 'none';
+      if (typeof SESSION !== 'undefined' && SESSION) showPortalButtons();
+    } else if (ls) {
+      ls.style.display = '';
+    }
+  } catch(err) {}
 });
 </script>
 
@@ -3424,7 +3554,7 @@ document.addEventListener('DOMContentLoaded', () => {
   resize(); window.addEventListener('resize', resize, {passive:true});
 
   var running = false;
-  function wake(){ if (!running) { running = true; requestAnimationFrame(loop); } }
+  function wake(){ if (window.__arkFxOn !== true) return; if (!running) { running = true; requestAnimationFrame(loop); } }
   document.addEventListener('mousemove', function(e) { mx = e.clientX; my = e.clientY; moved = true; wake(); }, {passive:true});
 
   function hsl(h) { return 'hsl('+h+',90%,72%)'; }
@@ -3469,6 +3599,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function loop(ts) {
+    if (window.__arkFxOn !== true) { running = false; ctx.clearRect(0,0,W,H); particles = []; return; }
     // Frame throttle on mobile
     if (FRAME_MS && ts - lastFrame < FRAME_MS) { requestAnimationFrame(loop); return; }
     lastFrame = ts;

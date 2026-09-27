@@ -21,8 +21,15 @@ set ARK_BIND_HOST=0.0.0.0
 set ARK_SMTP_HOST=smtp.gmail.com
 set ARK_SMTP_PORT=587
 set ARK_SMTP_USER=your-address@gmail.com
-set ARK_SMTP_PASS=your-app-password-here
 set ARK_SMTP_FROM=your-address@gmail.com
+:: ── SECRETS ── Passwords live in secrets.bat (git-ignored, never uploaded).
+::    Copy secrets.bat.example to secrets.bat and fill in your real values.
+if exist "%~dp0secrets.bat" (
+    call "%~dp0secrets.bat"
+) else (
+    echo [WARN] secrets.bat not found - admin actions will be disabled.
+    echo         Copy secrets.bat.example to secrets.bat and add your password.
+)
 :: ═══════════════════════════════════════════════════════════════════════════
 
 :MENU

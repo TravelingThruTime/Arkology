@@ -209,7 +209,7 @@ function loadPortalSession() {
 function getAuthPayload() {
   // Return whichever auth method is set
   if (state.password) return { resId: state.resId, password: state.password };
-  return { ...getAuthPayload() };
+  return { resId: state.resId, pin: state.pin };
 }
 
 function fmt_date(y,m,d) { return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
@@ -433,7 +433,7 @@ function renderDay() {
       <div class="event-card-body">
         <div class="event-card-title">${escH(ev.title)}</div>
         <div class="event-card-meta">${timeStr}${locStr}<span>👤 ${escH(ev.creator_name)}</span></div>
-        <div class="event-card-desc">${escH(descSnip)}</div>
+        <div class="event-card-desc">${escH(descSnip)}</div><div class="interest-badge">${Number(ev.price||0)===0?"Free":"$"+Number(ev.price).toFixed(2)}</div><div style="display:flex;gap:8px;flex-wrap:wrap;padding:8px 0" onclick="event.stopPropagation()"><button class="btn btn-sm" aria-pressed="${!!ev.is_interested}" onclick="setCalendarInterest(${ev.id},true)">Interested</button><button class="btn btn-sm" aria-pressed="${!ev.is_interested}" onclick="setCalendarInterest(${ev.id},false)">Not Interested</button></div>
         <div class="event-card-footer">
           <div class="interest-badge">⭐ ${ev.interested_count} interested${ev.is_interested?' · <span style="color:var(--gold)">You\'re in</span>':''}</div>
           <span style="font-size:.65rem;color:var(--muted);font-family:'Josefin Sans',sans-serif;letter-spacing:.06em">VIEW →</span>
@@ -467,7 +467,7 @@ function renderDay() {
 
 function renderAddForm(ds) {
   return `<div class="form-panel">
-    <div class="form-title">📅 New Event — ${ds}</div>
+    <div class="form-title">📅 New Event — ${ds}</div><div class="form-row"><label class="field-label" for="add-price">Price (USD · 0 for free)</label><input class="field-input" id="add-price" type="number" min="0" max="1000000" step=".01" value="0"></div>
     <div id="add-err" style="display:none" class="err-msg"></div>
     <div id="add-ok"  style="display:none" class="ok-msg"></div>
 
@@ -584,7 +584,7 @@ async function submitAddEvent(ds) {
     // Create event
     await api('POST', '/api/cal/event', {
       ...getAuthPayload(),
-      date: ds, time, title, location: loc, description: desc,
+      date: ds, time, title, location: loc, description: desc, price:Number(document.getElementById("add-price").value),
       image_filename: imageFilename
     });
     okEl.textContent = '✓ Event created!';
@@ -649,11 +649,9 @@ function renderEvent() {
         ? `<div class="event-detail-desc">${escH(ev.description)}</div>`
         : `<div style="font-size:.82rem;color:var(--muted);font-style:italic;margin-bottom:16px">No description provided.</div>`
       }
-      <div class="interest-row">
-        <button class="${intBtnClass}" id="int-btn" onclick="toggleInterest(${ev.id})">
-          <span id="int-label">${intLabel}</span>
-          <span id="int-spin" class="spin" style="display:none"></span>
-        </button>
+      <p>Price: ${Number(ev.price||0)===0?'Free':'$'+Number(ev.price).toFixed(2)}</p><div class="interest-row">
+        <button class="btn btn-interest" aria-pressed="${!!ev.is_interested}" onclick="setCalendarInterest(${ev.id},true)">Interested</button>
+        <button class="btn btn-interest" aria-pressed="${!ev.is_interested}" onclick="setCalendarInterest(${ev.id},false)">Not Interested</button>
         <div class="interest-badge" id="int-count" style="margin-left:16px">
           <strong style="color:var(--gold-light)">${ev.interested_count}</strong>&nbsp;interested
         </div>
@@ -661,28 +659,21 @@ function renderEvent() {
     </div>`;
 }
 
-async function toggleInterest(eventId) {
-  const btn = document.getElementById('int-btn');
-  const lbl = document.getElementById('int-label');
-  const spn = document.getElementById('int-spin');
-  if (!btn) return;
-  btn.disabled=true; lbl.style.display='none'; spn.style.display='inline-block';
+async function setCalendarInterest(eventId,interested) {
   try {
-    const d = await api('POST', `/api/cal/event/${eventId}/interest`, {resId:state.resId, pin:state.pin});
-    // Update state
-    state.eventData.is_interested = d.interested;
-    state.eventData.interested_count = d.count;
-    // Update DOM directly for snappiness
-    lbl.textContent = d.interested ? '⭐ Interested' : '☆ Mark Interested';
-    btn.className = 'btn btn-interest' + (d.interested?' active':'');
-    document.getElementById('int-count').innerHTML =
-      `<strong style="color:var(--gold-light)">${d.count}</strong>&nbsp;interested`;
-    notify(d.interested ? 'Marked as interested!' : 'Removed interest');
-  } catch(e) {
-    notify('Failed: '+e.message,'err');
-  } finally {
-    btn.disabled=false; lbl.style.display='inline'; spn.style.display='none';
-  }
+    const d=await api('POST',`/api/cal/event/${eventId}/interest`,{...getAuthPayload(),interested});
+    const ev=state.dayEvents.find(e=>e.id===eventId);
+    if(ev){ev.is_interested=d.interested;ev.interested_count=d.count;}
+    if(state.eventData?.id===eventId){state.eventData.is_interested=d.interested;state.eventData.interested_count=d.count;}
+    state.dayEvents.sort((a,b)=>b.interested_count-a.interested_count||String(a.time).localeCompare(String(b.time))||a.id-b.id);
+    if(state.view==='event')render();
+    else {
+      const list=document.querySelector('.events-list');
+      // Preserve the Add Event draft when interest changes.
+      const draft=[...document.querySelectorAll('[id^="add-"]')].filter(e=>'value' in e&&e.type!=='file').map(e=>[e.id,e.value]);
+      render();for(const [id,value] of draft){const input=document.getElementById(id);if(input)input.value=value;}
+    }
+  } catch(e){notify(e.message,'err');}
 }
 
 function backToDay() {

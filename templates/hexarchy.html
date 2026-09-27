@@ -129,7 +129,6 @@ body{background:var(--navy);color:var(--cream);font-family:'Spectral',serif;min-
   <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px">
     <div class="section-label" style="margin:0">Hexarchy Members</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn btn-ghost" style="font-size:.56rem;padding:6px 14px" id="add-candidate-btn" onclick="openAddCandidate()" title="Self-nominate as a hexarchy candidate">⬡ Add Candidate</button>
       <button class="btn btn-ghost" style="font-size:.56rem;padding:6px 14px;border-color:rgba(224,112,112,.4);color:#e07070" onclick="window.location.href='/recall'">⚠ Recall Hexarchy</button>
     </div>
   </div>
@@ -631,7 +630,7 @@ async function loadMembers(){
         +'<div class="member-pos">'+esc(m.position)+'</div>'
         +(m.salary?'<div class="member-stat"><span style="color:var(--muted)">Salary</span><span class="member-stat-val">$'+fmt(m.salary)+' / mo</span></div>':'')
         +voteHtml+ratingHtml+flagHtml
-        +(m.resId?'<div style="margin-top:10px"><a href="/forum?dm='+m.resId+'" class="btn btn-ghost" style="font-size:.58rem;padding:6px 12px;display:inline-block;text-decoration:none" onclick="event.stopPropagation()">✉ Message</a></div>':'')
+        +(m.resId?'<div style="margin-top:10px"><a href="/messages?to='+m.resId+'" class="btn btn-ghost" style="font-size:.58rem;padding:6px 12px;display:inline-block;text-decoration:none" onclick="event.stopPropagation()">✉ Message</a></div>':'')
         +'<div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(201,168,76,.08)">'
           +(prof.avgRating!=null?'<span style="font-family:\'Josefin Sans\',sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)">★ '+Number(prof.avgRating).toFixed(1)+' / 10</span>':'<span style="font-size:.48rem;color:var(--muted)">No ratings</span>')
           +'<span style="font-family:\'Josefin Sans\',sans-serif;font-size:.48rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)">'+commentCount+' comment'+(commentCount===1?'':'s')+'</span>'
@@ -1166,6 +1165,9 @@ async function submitCandidate(){
     btn.textContent='Profile Saved';
     setTimeout(function(){
       document.getElementById('modal-add-candidate').classList.remove('open');
+      if(new URLSearchParams(location.search).get('returnTo')==='primary'){
+        window.location.href='/primary-election';return;
+      }
       loadCandidates();
     },1600);
   }catch(e){errEl.textContent='Connection error: '+e.message;errEl.style.display='';}

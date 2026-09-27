@@ -56,7 +56,7 @@
     const notice = document.createElement('div');
     notice.setAttribute('role', 'status');
     notice.style.cssText = 'padding:10px;text-align:center;background:#231f12;color:#f7e4b2;font:14px sans-serif';
-    notice.textContent = location.pathname.startsWith('/tribes') ? 'Tribal Treaty · Monthly salaries are records only. Online payments remain paused.' : 'Security update: online payment processing is paused. City-wide voting is a recorded poll until its governing procedure is approved.';
+    notice.textContent = location.pathname === '/taxes' || location.pathname.startsWith('/payment_history/') ? 'Community tax payments use exact BCH amounts and are recorded after blockchain confirmation.' : /^\/syndication\/\d+\/?$/.test(location.pathname) ? 'Coin Aurum quarterly BCH payouts are available through Investors List and Dues. Other paused payment features remain paused.' : location.pathname.startsWith('/tribes') ? 'Tribal Treaty · Monthly salaries are records only. Online payments remain paused.' : 'Community tax payments are available at /taxes. Other paused payment features remain paused. City-wide voting is a recorded poll until its governing procedure is approved.';
     document.body.prepend(notice);
   });
 })();

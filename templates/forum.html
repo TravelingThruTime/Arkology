@@ -1427,6 +1427,7 @@ async function showMyProfile(){
 
 // ── DM System ─────────────────────────────────────────────────────────────────
 function showDMSection(){
+  location.href='/messages';return;
   openModal('dm-modal');
   loadDMConversations();
 }
@@ -1465,6 +1466,7 @@ async function openDMConvo(resId, username){
 }
 
 async function openDMWithUser(resId, e){
+  if(e)e.stopPropagation();location.href='/messages?to='+Number(resId);return;
   if(e) e.stopPropagation();
   openModal('dm-modal');
   // Get profile first

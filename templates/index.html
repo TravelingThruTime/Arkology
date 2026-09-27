@@ -402,6 +402,9 @@ function arkQR(container, text, size) {
       <button id="audio-btn" onclick="toggleAudio()" aria-label="Toggle audio" style="position:absolute;top:10px;left:10px;z-index:10;background:rgba(10,14,26,.72);border:1px solid rgba(201,168,76,.9);border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;backdrop-filter:blur(4px);" title="Toggle audio">
         <span id="audio-icon" style="font-size:16px;line-height:1;user-select:none;">🔊</span>
       </button>
+      <button id="fx-btn" onclick="toggleFx()" aria-label="Toggle MP4 and glitter" style="position:absolute;top:10px;left:54px;z-index:10;background:rgba(10,14,26,.72);border:1px solid rgba(201,168,76,.5);border-radius:16px;height:36px;padding:0 12px;display:flex;align-items:center;gap:6px;cursor:pointer;transition:all .2s;backdrop-filter:blur(4px);color:var(--gold-light);font-family:'Josefin Sans',sans-serif;font-size:10px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap" title="Turn the background video and glitter on or off">
+        <span id="fx-icon">✨</span><span id="fx-label">MP4 &amp; Glitter: Off</span>
+      </button>
       <a href="/visitors" id="visitors-btn" style="position:absolute;top:10px;right:10px;z-index:10;background:rgba(10,14,26,.82);border:1px solid rgba(201,168,76,.5);border-radius:6px;padding:8px 12px;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:all .2s;backdrop-filter:blur(4px);text-decoration:none;color:var(--gold-light);min-width:160px" title="View Visitor Analytics">
         <div style="font-family:Josefin Sans,sans-serif;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:2px">Monthly Visitors</div>
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
@@ -498,10 +501,10 @@ function arkQR(container, text, size) {
             <div class="mode-title">Anthem</div>
             <div class="mode-desc">Listen to the Ark community anthem</div>
           </div>
-          <div class="mode-card" onclick="window.open('/build-your-ark','_blank')">
-            <div class="mode-icon">🏗️</div>
-            <div class="mode-title">Build Your Own Ark</div>
-            <div class="mode-desc">Design and customize your own Arkology</div>
+          <div class="mode-card" onclick="window.location.href='/games'">
+            <div class="mode-icon">🎮</div>
+            <div class="mode-title">Games</div>
+            <div class="mode-desc">Hex Chess · MAGA Rampage · Build Your Own Ark</div>
           </div>
           <div class="mode-card" onclick="window.open('/static/Panarchist_Constitution.pdf','_blank')">
             <div class="mode-icon">⚔️</div>
@@ -512,11 +515,6 @@ function arkQR(container, text, size) {
             <div class="mode-icon">📊</div>
             <div class="mode-title">Visualizers</div>
             <div class="mode-desc">Music · Hashtag · Asset markets &amp; crypto</div>
-          </div>
-          <div class="mode-card" onclick="window.location.href='/maga-rampage'">
-            <div class="mode-icon">🇺🇸</div>
-            <div class="mode-title">MAGA Rampage</div>
-            <div class="mode-desc">Play the MAGA Rampage arcade game</div>
           </div>
 
           <div class="mode-card" onclick="window.location.href='/charities'">
@@ -901,7 +899,7 @@ function arkQR(container, text, size) {
       <div class="shead">Account &amp; Credentials</div>
       <div class="sdesc">Secure your citizen record</div>
       <div class="frow full">
-        <div class="field" id="f-pw"><label>Password</label><input id="password" type="password" placeholder="Create a strong passphrase" autocomplete="new-password"><span class="err-msg">At least 8 characters</span></div>
+        <div class="field" id="f-pw"><label>Password</label><input id="password" type="password" placeholder="Create a strong passphrase" autocomplete="new-password"><span class="err-msg">At least 12 characters</span></div>
       </div>
       <div class="frow full">
         <div class="field" id="f-cp"><label>Confirm Password</label><input id="confirmPw" type="password" placeholder="Re-enter your passphrase" autocomplete="new-password"><span class="err-msg">Passwords do not match</span></div>
@@ -1139,6 +1137,30 @@ function arkQR(container, text, size) {
 
 <script>
 // ── Video audio toggle ────────────────────────────────────────────────────────
+// ── MP4 + Glitter effects toggle (OFF by default, remembered) ─────────────────
+function _fxPref(){ try { return localStorage.getItem('ark_fx_on') === '1'; } catch(e){ return false; } }
+function applyFx(){
+  const on = _fxPref();
+  window.__arkFxOn = on;
+  const v = document.getElementById('ark-video');
+  if (v) {
+    // visibility (not display) so the video's layout box is preserved — the
+    // buttons and page content are overlaid on the video wrap; display:none
+    // collapsed it and broke tapping on mobile.
+    if (on) { v.style.visibility=''; try{ v.play().catch(function(){}); }catch(e){} }
+    else    { try{ v.pause(); }catch(e){} v.style.visibility='hidden'; }
+  }
+  const ab = document.getElementById('audio-btn');
+  if (ab) { ab.style.opacity = on ? '1' : '.4'; ab.style.pointerEvents = on ? '' : 'none'; }
+  const glc = document.getElementById('glitter-canvas');
+  if (glc && !on) { const gx = glc.getContext && glc.getContext('2d'); if (gx) gx.clearRect(0,0,glc.width,glc.height); }
+  const lbl = document.getElementById('fx-label'); if (lbl) lbl.textContent = 'MP4 & Glitter: ' + (on ? 'On' : 'Off');
+  const fb = document.getElementById('fx-btn'); if (fb) fb.style.borderColor = on ? 'rgba(201,168,76,.95)' : 'rgba(201,168,76,.5)';
+}
+function toggleFx(){
+  try { localStorage.setItem('ark_fx_on', _fxPref() ? '0' : '1'); } catch(e){}
+  applyFx();
+}
 function toggleAudio() {
   const v = document.getElementById('ark-video');
   const icon = document.getElementById('audio-icon');
@@ -1153,8 +1175,22 @@ function toggleAudio() {
     icon.textContent = '🔊';
     btn.style.borderColor = 'rgba(201,168,76,.9)';
   }
+  // Remember the choice for this browser/session so it persists across pages/reloads.
+  try { localStorage.setItem('ark_audio_on', v.muted ? '0' : '1'); } catch(e) {}
 }
-// Start muted — do NOT auto-unmute on click (button handles it)
+// Apply the saved audio preference on load, if the user previously chose sound on.
+function applySavedAudioPref() {
+  var v = document.getElementById('ark-video'); if (!v) return;
+  var pref;
+  try { pref = localStorage.getItem('ark_audio_on'); } catch(e) { pref = null; }
+  if (pref === '1') {
+    v.volume = 0.2; v.muted = false;
+    var icon = document.getElementById('audio-icon'), btn = document.getElementById('audio-btn');
+    if (icon) icon.textContent = '🔊';
+    if (btn) btn.style.borderColor = 'rgba(201,168,76,.9)';
+    v.play().catch(function(){});
+  }
+}
 
 let cur=1, childCount=0, childIds=[];
 const STEPS=5;
@@ -1193,7 +1229,7 @@ function valid(step) {
     const pw=document.getElementById('password').value;
     const cp=document.getElementById('confirmPw').value;
 
-    const pwOk=pw.length>=8, cpOk=pw===cp&&cp!=='';
+    const pwOk=pw.length>=12, cpOk=pw===cp&&cp!=='';
     document.getElementById('f-pw').classList.toggle('bad',!pwOk);
     document.getElementById('f-cp').classList.toggle('bad',!cpOk);
     if(!pwOk||!cpOk)ok=false;
@@ -1374,7 +1410,7 @@ function showSuccess(resId, t){
 
   document.getElementById('ok-resnum').textContent='#'+resId;
 
-  const net=t.net_tax;
+  const net=t.adjusted_payment ?? t.net_tax;
   const netEl=document.getElementById('ok-nettax');
   const noteEl=document.getElementById('ok-nettax-note');
   const card=document.getElementById('ok-nettax-card');
@@ -1414,7 +1450,6 @@ function showSuccess(resId, t){
     [`Property Tax (${(t.total_sqft||0).toLocaleString()} sq-ft)`,t.prop_tax],
     ['Sunlight Tax',t.sunlight_tax],
     [`Child Tax (${t.num_children} children)`,t.child_tax],
-    ['Public Projects Tax',t.public_projects_tax],
     [`Wealth Tax (${(t.wealth_rate||0).toFixed(3)}%/yr)`,t.wealth_tax],
     ['Charity (community fund)',t.charity_tax],
   ].filter(([,v])=>v>0);
@@ -1552,7 +1587,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function playIntroOnce() {
     if (introPlayed || !introAudio) return;
     introPlayed = true;
-    introAudio.volume = 0.5;
+    introAudio.volume = 0.2;
     introAudio.play().catch(function(){});
   }
   var overlay = document.getElementById('welcome-overlay');
@@ -1570,20 +1605,35 @@ document.addEventListener('DOMContentLoaded', () => {
     var ep = document.getElementById('visitor-pct');
     if (ep) ep.textContent = (d.pct_registered||0) + '%';
   }).catch(function(){});
-  // Audio starts muted (required for autoplay); user can toggle
+  // Apply the MP4 + Glitter preference first (off by default). Only proceed to
+  // audio autoplay if the effects are actually turned on.
+  applyFx();
+  if (window.__arkFxOn !== true) return;
+  // Audio: respect the saved preference. If the user turned sound OFF before,
+  // stay muted. Otherwise try to play with sound (browsers may still block
+  // autoplay, in which case we fall back to muted).
   const v = document.getElementById('ark-video');
   const icon2 = document.getElementById('audio-icon');
   const btn2  = document.getElementById('audio-btn');
+  let audioPref = null;
+  try { audioPref = localStorage.getItem('ark_audio_on'); } catch(e) {}
   if (v) {
-    v.volume = 0.2; v.muted = false;
-    v.play().then(() => {
-      if (icon2) icon2.textContent = '🔊';
-      if (btn2) btn2.style.borderColor = 'rgba(201,168,76,.9)';
-    }).catch(() => {
+    if (audioPref === '0') {
       v.muted = true;
       if (icon2) icon2.textContent = '🔇';
       if (btn2) btn2.style.borderColor = 'rgba(201,168,76,.5)';
-    });
+      v.play().catch(function(){});
+    } else {
+      v.volume = 0.2; v.muted = false;
+      v.play().then(() => {
+        if (icon2) icon2.textContent = '🔊';
+        if (btn2) btn2.style.borderColor = 'rgba(201,168,76,.9)';
+      }).catch(() => {
+        v.muted = true;
+        if (icon2) icon2.textContent = '🔇';
+        if (btn2) btn2.style.borderColor = 'rgba(201,168,76,.5)';
+      });
+    }
   }
 });
 
@@ -1783,7 +1833,7 @@ function showUpdCivic(resId, t) {
   showUpdStep(3);
   document.getElementById('upd-ok-resnum').textContent = '#'+resId;
 
-  const net=t.net_tax;
+  const net=t.adjusted_payment ?? t.net_tax;
   const netEl=document.getElementById('upd-ok-nettax');
   const noteEl=document.getElementById('upd-ok-nettax-note');
   const card=document.getElementById('upd-nettax-card');
@@ -1811,7 +1861,6 @@ function showUpdCivic(resId, t) {
     [`Property Tax (${(t.total_sqft||0).toLocaleString()} sq-ft)`,t.prop_tax],
     ['Sunlight Tax',t.sunlight_tax],
     [`Child Tax (${t.num_children} children)`,t.child_tax],
-    ['Public Projects Tax',t.public_projects_tax],
     [`Wealth Tax (${(t.wealth_rate||0).toFixed(3)}%/yr)`,t.wealth_tax],
     ['Charity (community fund)',t.charity_tax],
   ].filter(([,v])=>v>0);
@@ -2096,7 +2145,7 @@ function fallbackCopy(text, onSuccess) {
   resize(); window.addEventListener('resize', resize, {passive:true});
 
   var running = false;
-  function wake(){ if (!running) { running = true; requestAnimationFrame(loop); } }
+  function wake(){ if (window.__arkFxOn !== true) return; if (!running) { running = true; requestAnimationFrame(loop); } }
   document.addEventListener('mousemove', function(e) { mx = e.clientX; my = e.clientY; moved = true; wake(); }, {passive:true});
 
   function hsl(h) { return 'hsl('+h+',90%,72%)'; }
@@ -2122,6 +2171,7 @@ function fallbackCopy(text, onSuccess) {
 
   var frame = 0;
   function loop() {
+    if (window.__arkFxOn !== true) { running = false; ctx.clearRect(0,0,W,H); particles = []; return; }
     frame++;
     ctx.clearRect(0, 0, W, H);
 

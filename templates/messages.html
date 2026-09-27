@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Messages · Arkology</title><script src="/static/ark-security.js"></script><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=Spectral:wght@400;600&family=Josefin+Sans:wght@400;600&display=swap" rel="stylesheet"><style>
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#0a0e1a;color:#e8dcc8;font-family:Spectral,serif}main{max-width:1100px;margin:auto;padding:20px}h1,h2{font-family:'Playfair Display',serif;color:#e2c87a;margin:0 0 12px}h1{font-size:1.7rem}h2{font-size:1.2rem}.muted{color:#949db2;font-size:.9rem}button,a{font-family:'Josefin Sans',sans-serif}button{cursor:pointer;padding:10px 14px;color:#e2c87a;background:#111827;border:1px solid #c9a84c66;border-radius:3px}button:disabled{opacity:.5;cursor:default}.gold{background:#c9a84c;color:#0a0e1a}input,textarea{background:#0a0e1a;color:#e8dcc8;border:1px solid #c9a84c66;border-radius:3px;padding:12px;width:100%;font:inherit}.layout{display:grid;grid-template-columns:280px minmax(0,1fr);gap:18px;margin-top:20px}.panel{border:1px solid #c9a84c44;background:linear-gradient(155deg,#182139,#0e1423);padding:18px;border-radius:4px}.toolbar{display:flex;align-items:end;gap:16px;flex-wrap:wrap}.toolbar label{flex:1;min-width:200px}.chain-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.attachment{display:block;max-width:100%;max-height:320px;margin-top:10px}.attachment-controls{position:relative;display:flex;flex-direction:column;gap:6px;flex:none}.attachment-controls button{width:100%;padding:9px 10px}#upload-note{position:absolute;left:0;bottom:calc(100% + 8px);width:min(320px,calc(100vw - 70px));padding:14px;background:#182139;border:1px solid #c9a84c88;border-radius:4px;box-shadow:0 8px 28px #0008;color:#e8dcc8;font-size:.85rem;line-height:1.5;z-index:5}.drop-active{outline:2px dashed #e2c87a}.pending{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.conversation,.match{display:block;text-align:left;width:100%;margin:8px 0;overflow-wrap:anywhere}.conversation small{display:block;color:#a1a9ba;margin-top:7px}.messages{overflow-anchor:none;height:370px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:12px 0}.bubble{border:1px solid #c9a84c44;padding:12px;max-width:90%;align-self:flex-start;background:#10192c;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}.mine{align-self:flex-end;background:#373020}.bubble small{display:block;color:#a8b0c4;font-size:.72rem}.error{color:#ff9696}#search-area{margin-top:15px}#matches{max-height:260px;overflow:auto}form{display:flex;gap:10px;align-items:flex-end}textarea{resize:vertical;min-height:72px}a{color:#e2c87a}@media(max-width:650px){main{padding:12px}.layout{grid-template-columns:1fr}.panel{padding:12px}#conversations{max-height:190px;overflow:auto}.messages{height:320px}}
+</style></head><body><main><a href="/citizen-portal" style="display:inline-block;margin-bottom:18px">← Citizen Portal</a><h1 id="title">Messages</h1><p class="muted" id="notice">One inbox for the Citizen Portal, Forum, Hexarchy and corporations. Authorized Hexarchy members, auditors and judges can review message histories.</p><div class="toolbar"><button id="new" class="gold">New Message</button><label for="conversation-search">Search Conversations by Keyword<input id="conversation-search" type="search" placeholder="Search message text" autocomplete="off"></label></div><div id="search-area" hidden><label id="search-label" for="search">Search by name or Res#</label><input id="search" type="search" autocomplete="off" placeholder="Name or Res#"><div id="matches"></div></div><p id="error" class="error" role="alert"></p><div class="layout"><aside class="panel"><h2 id="inbox-title">Conversations</h2><div id="conversations"></div></aside><section class="panel" id="chain"><div class="chain-head"><h2 id="peer">Select a conversation</h2><button id="block" hidden>Block</button></div><span id="block-note" class="muted"></span><button id="older" hidden>Load older messages</button><div id="history" class="messages"></div><div id="pending" class="pending"></div><form id="compose" hidden><div class="attachment-controls"><div id="upload-info-wrap"><button type="button" id="upload-info" aria-expanded="false" aria-controls="upload-note">Info</button><div id="upload-note" class="muted" hidden>Drop files here or use +. JPG/PNG: 2MB each, automatically optimized to 100 KB or less. MP4: 10MB each. Maximum 20MB/day per Res# (original file sizes, resets at midnight UTC). Videos expire after 30 days; images after 360 days.</div></div><button type="button" id="attach" aria-label="Add attachment">+</button></div><input id="files" type="file" accept="image/jpeg,image/png,video/mp4" multiple hidden><textarea id="content" maxlength="500" rows="2" aria-label="Message" placeholder="Write a message (500 characters)"></textarea><button id="send" class="gold">Send</button></form></section></div></main>
+<script>
+const $=id=>document.getElementById(id),audit=['/viewmessages','/messages/admin'].includes(location.pathname);
+let me=null,subject=null,peer=null,before=null,records=new Map(),serial=0,searchSeq=0,convSeq=0,blocked=false,pending=[],sending=false;
+async function api(action,data={}){let body,headers={};if(data instanceof FormData){body=data;}else{headers['Content-Type']='application/json';body=JSON.stringify({...data,...(audit?{audit:true,subject}:{})});}const r=await fetch('/api/messages/'+action,{method:'POST',headers,body}),d=await r.json();if(!r.ok||d.error)throw Error(d.error||'Request failed.');return d;}
+function message(e){$('error').textContent=e.message||e;}
+async function conversations(){if(audit&&!subject)return;const token=++convSeq,d=await api('conversations',{query:$('conversation-search').value});if(token!==convSeq)return;$('inbox-title').textContent=audit?`${d.subject.name} · Res#${subject}`:'Conversations';$('conversations').replaceChildren();for(const c of d.conversations){const b=document.createElement('button');b.className='conversation';b.textContent=`${c.other_username} · Res#${c.other_res_id}${c.unread_count?' · '+c.unread_count+' unread':''}`;const small=document.createElement('small');small.textContent=(c.match_snippet||c.last_message).slice(0,140);b.append(small);b.onclick=()=>open(c.other_res_id).catch(message);$('conversations').append(b);}if(!d.conversations.length)$('conversations').textContent=$('conversation-search').value?'No matching conversations.':'No messages yet.';}
+async function open(id){if(sending)return;serial++;peer=id;before=null;records.clear();pending=[];drawPending();$('block').hidden=true;$('block-note').textContent='';$('content').value='';await thread();}
+function drawPending(){$('pending').replaceChildren();pending.forEach((f,i)=>{const b=document.createElement('button');b.type='button';b.textContent=f.name+' ×';b.setAttribute('aria-label','Remove '+f.name);b.onclick=()=>{if(!sending){pending.splice(i,1);drawPending();}};$('pending').append(b);});}
+function addFiles(files){if(audit||!peer||blocked||!me?.can_send||sending)return;for(const f of files){const image=/\.(jpe?g|png)$/i.test(f.name),video=/\.mp4$/i.test(f.name);if(!image&&!video){message('Attachments must be JPG, PNG or MP4.');continue;}if(f.size>(image?2:10)*1024*1024){message(image?'JPG/PNG files must be 2MB or smaller.':'MP4 files must be 10MB or smaller.');continue;}if(pending.reduce((n,x)=>n+x.size,0)+f.size>20*1024*1024){message('Maximum of 20MB/day per res#');continue;}pending.push(f);}drawPending();}
+let infoPinned=false;
+function showUploadInfo(open){$('upload-note').hidden=!open;$('upload-info').setAttribute('aria-expanded',String(open));}
+$('upload-info-wrap').addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')showUploadInfo(true);});
+$('upload-info-wrap').addEventListener('pointerleave',()=>{if(!infoPinned)showUploadInfo(false);});
+$('upload-info').onclick=()=>{infoPinned=!infoPinned;showUploadInfo(infoPinned);};
+document.addEventListener('click',e=>{if(!$('upload-info-wrap').contains(e.target)){infoPinned=false;showUploadInfo(false);}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){infoPinned=false;showUploadInfo(false);}});
+$('attach').onclick=()=>$('files').click();$('files').onchange=()=>{addFiles($('files').files);$('files').value='';};
+for(const event of ['dragenter','dragover'])$('chain').addEventListener(event,e=>{e.preventDefault();if(!audit&&peer&&!blocked&&me?.can_send)$('chain').classList.add('drop-active');});
+$('chain').addEventListener('dragleave',()=>$('chain').classList.remove('drop-active'));
+$('chain').addEventListener('drop',e=>{e.preventDefault();$('chain').classList.remove('drop-active');addFiles(e.dataTransfer.files);});
+function appendLinkedText(node,text){
+  text=String(text||'');const pattern=/\b(?:https?:\/\/|www\.)[^\s<>"']+/gi;let cursor=0;
+  for(const match of text.matchAll(pattern)){
+    let label=match[0].replace(/[.,!?;:]+$/,'');
+    while(label.endsWith(')')&&(label.match(/\)/g)||[]).length>(label.match(/\(/g)||[]).length)label=label.slice(0,-1);
+    while(label.endsWith(']')&&(label.match(/\]/g)||[]).length>(label.match(/\[/g)||[]).length)label=label.slice(0,-1);
+    node.append(document.createTextNode(text.slice(cursor,match.index)));
+    try{const url=new URL(/^www\./i.test(label)?'https://'+label:label);if(!['http:','https:'].includes(url.protocol))throw Error();const a=document.createElement('a');a.href=url.href;a.textContent=label;a.target='_blank';a.rel='noopener noreferrer';node.append(a);}
+    catch(e){node.append(document.createTextNode(label));}
+    cursor=match.index+label.length;
+  }
+  node.append(document.createTextNode(text.slice(cursor)));
+}
+function messageBubble(m){
+  const bubble=document.createElement('div');bubble.dataset.messageId=m.id;bubble.className='bubble'+(m.sender_res_id===(audit?subject:me.me.res)?' mine':'');appendLinkedText(bubble,m.content);
+  for(const a of m.attachments||[]){
+    if(a.expired){const note=document.createElement('div');note.className='muted';note.textContent='['+(a.kind==='mp4'?'Video':'Image')+' expired]';bubble.append(note);}
+    else if(a.kind==='mp4'){const video=document.createElement('video');video.src=a.url;video.controls=true;video.preload='metadata';video.className='attachment';bubble.append(video);}
+    else{const link=document.createElement('a');link.href=a.url;link.target='_blank';link.rel='noopener';const img=document.createElement('img');img.src=a.url;img.alt='Message attachment';img.className='attachment';link.append(img);bubble.append(link);}
+  }
+  const info=document.createElement('small');info.textContent=`Res#${m.sender_res_id} → Res#${m.receiver_res_id} · ${m.created_at} UTC`;bubble.append(info);return bubble;
+}
+async function thread(older=false){
+  if(!peer)return;const token=serial,other=peer,d=await api('thread',{otherResId:other,...(older?{before}:{})});if(token!==serial)return;
+  const area=$('history'),first=records.size===0,previousTop=area.scrollTop;
+  const anchor=[...area.children].find(n=>n.getBoundingClientRect().bottom>area.getBoundingClientRect().top),anchorOffset=anchor?anchor.getBoundingClientRect().top:0;
+  if(first)area.replaceChildren();
+  const existing=new Map([...area.children].map(n=>[Number(n.dataset.messageId),n]));
+  for(const m of d.messages){
+    const previous=records.get(m.id);
+    // Retain existing nodes, media and selection when only read status changes.
+    if(previous&&JSON.stringify([previous.content,previous.attachments])!==JSON.stringify([m.content,m.attachments])){existing.get(m.id)?.remove();existing.delete(m.id);}
+    records.set(m.id,m);
+  }
+  let cursor=area.firstChild;
+  for(const m of [...records.values()].sort((a,b)=>a.id-b.id)){
+    const bubble=existing.get(m.id)||messageBubble(m);
+    if(bubble===cursor)cursor=cursor.nextSibling;else area.insertBefore(bubble,cursor);
+  }
+  if(first||older)before=d.before;
+  $('older').hidden=!before;$('peer').textContent=`${d.other.name} · Res#${other}`;
+  if(first)area.scrollTop=area.scrollHeight;
+  else if(older&&anchor?.isConnected)area.scrollTop=previousTop+anchor.getBoundingClientRect().top-anchorOffset;
+  else area.scrollTop=previousTop;
+  blocked=!!d.blocked;$('block').hidden=audit||peer===me.me.res;$('block').textContent=blocked?'Unblock':'Block';$('block-note').textContent=!audit&&blocked?'This resident is blocked. Unblock to resume messaging.':'';$('compose').hidden=audit||blocked||!me.can_send||peer===me.me.res;if($('compose').hidden){infoPinned=false;showUploadInfo(false);}$('pending').hidden=$('compose').hidden;await conversations();
+}
+$('new').onclick=()=>{$('search-area').hidden=false;$('search').focus();};let timer,convTimer;
+$('conversation-search').oninput=()=>{clearTimeout(convTimer);convSeq++;convTimer=setTimeout(()=>conversations().catch(message),200);};
+$('search').oninput=()=>{clearTimeout(timer);const seq=++searchSeq;timer=setTimeout(async()=>{try{const d=await api('search',{query:$('search').value});if(seq!==searchSeq)return;$('matches').replaceChildren();for(const p of d.residents){if(!audit&&p.res===me.me.res)continue;const b=document.createElement('button');b.className='match';b.textContent=`${p.name} · Res#${p.res}`;b.onclick=async()=>{try{$('search-area').hidden=true;if(audit){serial++;convSeq++;subject=p.res;peer=null;records.clear();$('history').replaceChildren();$('peer').textContent='Select a conversation';$('older').hidden=true;await conversations();}else await open(p.res);}catch(e){message(e);}};$('matches').append(b);}if(!$('matches').children.length)$('matches').textContent='No matching residents.';}catch(e){message(e);}},200);};
+$('block').onclick=async()=>{const target=peer,next=!blocked;$('block').disabled=true;try{await api('block',{otherResId:target,blocked:next});$('error').textContent='';if(peer===target)await thread();}catch(e){message(e);}finally{$('block').disabled=false;}};
+$('older').onclick=()=>thread(true).catch(message);
+$('compose').onsubmit=async e=>{e.preventDefault();if(sending)return;sending=true;$('send').disabled=true;$('content').disabled=true;$('attach').disabled=true;try{const data=new FormData();data.set('receiverResId',peer);data.set('content',$('content').value);pending.forEach(f=>data.append('attachments',f));await api('send',data);$('content').value='';pending=[];drawPending();$('error').textContent='';await thread();}catch(e){message(e);}finally{sending=false;$('send').disabled=false;$('content').disabled=false;$('attach').disabled=false;}};
+(async()=>{try{me=await api('status');if(audit){if(!me.can_view)throw Error('Only Hexarchy, auditors and judges may view histories.');$('title').textContent='View Messages';$('new').textContent='Find Resident';$('notice').textContent='Read-only resident history. Your access is recorded; viewing does not mark messages read for the resident.';$('search-area').hidden=false;}else{if(!me.can_send)$('notice').textContent+=' You must pass the immigration interview before sending.';await conversations();const target=Number(new URLSearchParams(location.search).get('to'));if(target>0)await open(target);}setInterval(async()=>{if(document.hidden||sending||[...document.querySelectorAll('video')].some(v=>!v.paused))return;try{if(peer)await thread();else await conversations();}catch(e){message(e);}},7000);}catch(e){message(e);$('new').disabled=true;}})();
+</script></body></html>

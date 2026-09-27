@@ -44,7 +44,7 @@ body{background:var(--navy);color:var(--cream);font-family:'Georgia',serif;min-h
     <div class="sub" id="header-sub">Loading…</div>
     <div id="rep-badge" style="display:none"><span class="rep-badge">🌐 Public Representative</span></div>
   </div>
-  <a class="back" href="javascript:history.back()">← Back</a>
+  <a class="back" href="/citizen-portal" onclick="return goBack(event)">← Back</a>
 </div>
 
 <div class="tabs">
@@ -60,6 +60,24 @@ body{background:var(--navy);color:var(--cream);font-family:'Georgia',serif;min-h
 </div>
 
 <script>
+function goBack(e){
+  // If this page was opened in a new tab/window (e.g. from the endorsement list),
+  // there's no history to go back to — close it. Otherwise navigate back. The
+  // href="/citizen-portal" is the fallback if neither works.
+  try {
+    if (window.history.length > 1 && document.referrer) {
+      if (e) e.preventDefault();
+      window.history.back();
+      return false;
+    }
+    if (window.opener && !window.opener.closed) {
+      if (e) e.preventDefault();
+      window.close();
+      return false;
+    }
+  } catch(err) {}
+  return true; // let the href="/citizen-portal" fallback happen
+}
 function esc(s){ var d=document.createElement('div'); d.textContent=String(s||''); return d.innerHTML; }
 
 function switchTab(t) {
@@ -140,7 +158,12 @@ if (!rid) {
       if (isRep && d.dem_votes && d.dem_votes.length) {
         demHtml += '<div class="card"><div class="card-title">Proposals Voted On</div>'
           + d.dem_votes.map(function(v){
-              return '<div class="row"><span class="row-label">Proposal #'+v.proposal_id+'</span><span class="badge-yes">✓ Voted</span></div>';
+              var right;
+              if (!v.choice) right = '<span class="badge-yes">✓ Voted</span>';
+              else if (v.choice === 'yes') right = '<span class="badge-yes">✓ Yes</span>';
+              else if (v.choice === 'no') right = '<span class="badge-no">✗ No</span>';
+              else right = '<span class="row-label">— Abstain</span>';
+              return '<div class="row"><span class="row-label">'+(v.title || ('Proposal #'+v.proposal_id))+'</span>'+right+'</div>';
             }).join('')
           + '</div>';
       }

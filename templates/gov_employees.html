@@ -296,10 +296,10 @@ let sessionData = null;
       try {
         const empRes = await fetch('/api/gov-employees');
         const empData = await empRes.json();
-        const rank1 = (empData.employees || []).find(function(e) {
+        const employeeRows = Array.isArray(empData) ? empData : (empData.employees || []);
+        const rank1 = employeeRows.find(function(e) {
           return (e.position || '').toLowerCase().includes('1st place')
-              && String(e.resNum) === String(session.resId)
-              && (e.active || '').toString().toLowerCase() === 'yes';
+              && String(e.resNum) === String(session.resId);
         });
         if (rank1) isHexRank1 = true;
       } catch(e) {}
@@ -351,7 +351,17 @@ function fmt$$(n) {
 async function loadEmployees() {
   try {
     const res = await fetch('/api/gov-employees');
-    allEmployees = await res.json();
+    const data = await res.json();
+    // The endpoint returns an array on success, or {error:...} on failure.
+    if (!Array.isArray(data)) {
+      const msg = (data && data.error) ? data.error : 'Unexpected response from server.';
+      document.getElementById('emp-tbody').innerHTML =
+        `<tr><td colspan="8" style="text-align:center;padding:40px;color:#e07070;font-family:'Josefin Sans',sans-serif;font-size:.72rem">Could not load employees.<br><span style="color:#c9a84c">` + msg.replace(/[<>&]/g,'') + `</span><br><span style="color:#7a8a9a;font-size:.66rem">If the database file is open in Excel, close it and reload.</span></td></tr>`;
+      allEmployees = [];
+      renderStats();
+      return;
+    }
+    allEmployees = data;
     renderTable();
     renderStats();
   } catch(e) {

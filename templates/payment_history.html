@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <script src="/static/ark-security.js"></script>
+<script src="/static/tax-reports.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Payment History — Arkology</title>
@@ -47,11 +48,11 @@ input[type=number],input[type=password]{width:100%;background:rgba(10,14,26,.8);
     <div class="title" id="page-title">Payment History</div>
     <div class="sub" id="page-sub">Loading…</div>
   </div>
-  <a class="back" href="javascript:history.back()">← Back</a>
+  <a class="back" href="/citizen-portal">← Citizen Portal</a>
 </div>
 
 <div class="wrap" id="main-wrap" style="display:none">
-  <div class="stat-row">
+  <div class="stat-row" style="display:none">
     <div class="stat-box"><div class="stat-label">Current Taxes Owed</div><div class="stat-value owed" id="s-owed">—</div></div>
     <div class="stat-box"><div class="stat-label">Monthly Tax Rate</div><div class="stat-value" id="s-monthly">—</div></div>
     <div class="stat-box"><div class="stat-label">Yearly Tax Rate</div><div class="stat-value" id="s-yearly">—</div></div>
@@ -60,18 +61,14 @@ input[type=number],input[type=password]{width:100%;background:rgba(10,14,26,.8);
     <div class="stat-box"><div class="stat-label">Total Paid (All Time)</div><div class="stat-value" id="s-total">—</div></div>
   </div>
 
-  <div class="section-title">Payment History</div>
   <div id="table-wrap"><div class="empty">Loading…</div></div>
 </div>
 
 <div id="auth-wrap" class="auth-form" style="display:none">
-  <div class="auth-title">🔒 Private — Please Authenticate</div>
-  <label style="font-family:Josefin Sans,sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);display:block;margin-bottom:5px">Your Resident #</label>
-  <input type="number" id="auth-res" placeholder="e.g. 15">
-  <label style="font-family:Josefin Sans,sans-serif;font-size:.48rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);display:block;margin-bottom:5px">Password</label>
-  <input type="password" id="auth-pw" placeholder="Your portal password" onkeydown="if(event.key==='Enter')loadHistory()">
-  <button class="btn-gold" onclick="loadHistory()">View Payment History</button>
+  <div class="auth-title">Tax receipts unavailable</div>
   <div class="err" id="auth-err" style="display:none"></div>
+  <p style="margin-top:16px"><a class="back" href="/citizen-portal">Return to Citizen Portal</a></p>
+  <button class="btn-gold" style="margin-top:16px" onclick="loadHistory()">Try Again</button>
 </div>
 
 <script>
@@ -80,7 +77,8 @@ function fmt(n){return '$'+Number(n).toLocaleString(undefined,{minimumFractionDi
 function fmtBch(n){return Number(n).toFixed(5)+' BCH';}
 function fmtDate(s){try{return new Date(s+' UTC').toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'});}catch(e){return s;}}
 
-var RES_ID = parseInt(window.location.pathname.split('/').pop());
+var pathId = window.location.pathname.split('/').pop();
+var RES_ID = pathId==='me'?'me':parseInt(pathId);
 
 // Try session from sessionStorage (citizen portal)
 var sess = null;
@@ -88,26 +86,23 @@ try { sess = JSON.parse(ArkSession.getItem('ark_portal_session')||'null'); } cat
 
 if (!RES_ID) {
   document.getElementById('page-title').textContent = 'Invalid URL';
-} else if (sess && sess.resId) {
-  loadHistory(sess.resId, sess.password);
 } else {
-  document.getElementById('auth-wrap').style.display = '';
+  loadHistory();
 }
 
 async function loadHistory(viewerId, viewerPw) {
-  if (!viewerId) {
-    viewerId = parseInt(document.getElementById('auth-res').value);
-    viewerPw = document.getElementById('auth-pw').value.trim();
-  }
+  document.getElementById('main-wrap').style.display='none';
+  document.getElementById('table-wrap').innerHTML='';
   var errEl = document.getElementById('auth-err');
   if (errEl) errEl.style.display = 'none';
   try {
-    var d = await fetch('/api/payment_history/' + RES_ID, {
-      method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({residentId: viewerId, password: viewerPw})
-    }).then(function(r){return r.json();});
+    var response = await fetch('/api/payment_history/' + RES_ID, {
+      method: 'POST', credentials:'same-origin', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({})
+    });
+    var d = await response.json();
     if (d.error) {
-      if (errEl) { errEl.textContent = d.error; errEl.style.display = ''; }
+      if (errEl) { errEl.textContent = response.status===401?'Your Citizen Portal session has expired or is unavailable. Return to the portal to sign in.':d.error; errEl.style.display = ''; }
       document.getElementById('auth-wrap').style.display = '';
       return;
     }
@@ -115,7 +110,7 @@ async function loadHistory(viewerId, viewerPw) {
     document.getElementById('auth-wrap').style.display = 'none';
     document.getElementById('main-wrap').style.display = '';
     document.getElementById('page-title').textContent = d.name || ('Res#'+RES_ID);
-    document.getElementById('page-sub').textContent = 'Resident #' + RES_ID + ' — Payment Record';
+    document.getElementById('page-sub').textContent = 'Resident #' + d.resId + ' — Payment Record';
     document.getElementById('s-owed').textContent    = fmt(d.taxes_owed);
     document.getElementById('s-monthly').textContent = fmt(d.monthly_rate)+'/mo';
     document.getElementById('s-yearly').textContent  = fmt(d.yearly_rate)+'/yr';
@@ -131,36 +126,7 @@ async function loadHistory(viewerId, viewerPw) {
     var total = (d.payments||[]).reduce(function(s,p){return s+p.amount_usd;},0);
     document.getElementById('s-total').textContent   = fmt(total);
 
-    var payments = d.payments || [];
-    if (!payments.length) {
-      document.getElementById('table-wrap').innerHTML = '<div class="empty">No payment records found.</div>';
-      return;
-    }
-
-    var rows = payments.map(function(p) {
-      var txLink = p.txhash
-        ? '<a class="tx-link" href="https://bchexplorer.cash/tx/'+esc(p.txhash)+'" target="_blank" rel="noopener">View on Chain</a>'
-        : '<span class="no-tx">No TX ID</span>';
-      var projBadge = p.is_project
-        ? '<span class="yes-badge">✓ Yes</span>'
-        : '<span class="no-badge">—</span>';
-      return '<tr>'
-        +'<td>'+fmtDate(p.paid_at)+'</td>'
-        +'<td style="color:var(--green);font-weight:600">'+fmt(p.amount_usd)+'</td>'
-        +'<td style="color:var(--muted)">'+fmtBch(p.amount_bch)+'</td>'
-        +'<td>'+txLink+'</td>'
-        +'<td class="project-tag">'+projBadge+'</td>'
-      +'</tr>';
-    }).join('');
-
-    document.getElementById('table-wrap').innerHTML =
-      '<table><thead><tr>'
-        +'<th>Date</th>'
-        +'<th>Amount (USD)</th>'
-        +'<th>Amount (BCH)</th>'
-        +'<th>Blockchain</th>'
-        +'<th style="text-align:center">Large Project</th>'
-      +'</tr></thead><tbody>'+rows+'</tbody></table>';
+    TaxReports.mount(document.getElementById('table-wrap'),d);
   } catch(e) {
     if (errEl) { errEl.textContent = 'Connection error.'; errEl.style.display = ''; }
     document.getElementById('auth-wrap').style.display = '';

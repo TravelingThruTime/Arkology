@@ -68,6 +68,7 @@ let USER  = JSON.parse(localStorage.getItem('arena-user') || 'null');
 let VIEW = {page:'home', evId:null, tab:'event'};
 let EVENTS = [], EV = null, CLOCK_OFFSET = 0, MYINV = null, MYCO = null;   // server-time offset
 let ERR = '', pollTimer=null, tickTimer=null, buyWatch=null;
+let EVENT_SEARCH='', SHOW_HIDDEN=false;
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -99,7 +100,10 @@ function ticksOf(a,now){
   const end=a.status==='paused'?a.pause_started:a.status==='ended'?(a.pause_started||a.ended_ts||now):now;
   return Math.max(0,Math.floor((end-a.start_ts-(a.paused_total||0))/(a.interval_min*60)));
 }
-const curVal=(a,t)=>a.type==='bond'?Math.min(a.lim,a.start+t*a.step):Math.max(a.lim,a.start-t*a.step);
+const curVal=(a,t)=>a.type==='bond'?Math.min(a.lim,a.start+t*a.step):a.pricing_mode==='yield'?100000/Math.min(a.lim,a.start+t*a.step):Math.max(a.lim,a.start-t*a.step);
+const yieldOf=a=>100000/curVal(a,ticksOf(a,nowSrv()));
+const atLimit=(a,cur)=>a.type==='bond'?cur>=a.lim:cur<=(a.pricing_mode==='yield'?100000/a.lim:a.lim);
+const rbfStepText=a=>a.pricing_mode==='yield'?`+${a.step} percentage points → max ${a.lim}% yield`:`−${usd(a.step)} → max ${(100000/a.lim).toFixed(2)}% yield`;
 function nextTickIn(a,now){
   if(!(a.interval_min>0)||!a.start_ts||a.status!=='live')return null;
   const iv=a.interval_min*60;
@@ -143,7 +147,7 @@ function stopPolling(){clearInterval(pollTimer);clearInterval(tickTimer);}
 /* ── render root ───────────────────────────────────────────────────── */
 function header(){
   return `<h1 class="serif">Collective Capitalism</h1><div class="tag">Arena Auctions · under the Articles of Syndication</div>
-  ${USER?`<div style="text-align:center;font-size:10px;margin-top:6px" class="mut">signed in as <b class="gl">${esc(USER.username)}</b> · <button class="linkish" onclick="doLogout()">sign out</button></div>`:''}
+  ${USER?`<div style="text-align:center;font-size:10px;margin-top:6px" class="mut">signed in as <b class="gl">${esc(USER.username)}</b> · <button class="linkish" onclick="openEditProfile()">edit profile</button> · <button class="linkish" onclick="doLogout()">sign out</button></div>`:''}
   <div id="arena-error" class="notice err" role="alert" ${ERR?'':'hidden'}>${esc(ERR)}</div>`;
 }
 function render(){
@@ -180,9 +184,11 @@ function authPanel(note){
         <input id="au-last" placeholder="Last name">
         <input id="au-city" placeholder="City you live in">
         <input id="au-invest" type="number" placeholder="Est. investment $/yr">
+        <input id="au-res" type="number" placeholder="Arkology res# (optional)">
         <input id="au-btc" placeholder="BTC address (optional)" style="grid-column:1/3">
         <input id="au-bch" placeholder="BCH address (optional)" style="grid-column:1/3">
       </div>
+      <div id="au-res-note" class="mut" style="font-size:10px;display:${reg?'block':'none'};margin-top:2px">Linking your Arkology res# lets auditors include your arena investments in wealth-tax estimates.</div>
     </div>
     <div class="row" style="margin-top:12px">
       <button class="btn sm" onclick="doAuth()">Continue</button>
@@ -195,7 +201,16 @@ function toggleAuthMode(){
   AUTH_MODE=AUTH_MODE==='login'?'register':'login';
   $('#auth-title').textContent=AUTH_MODE==='login'?'Sign in':'Create account';
   $('#au-extra').style.display=AUTH_MODE==='register'?'grid':'none';
+  const rn=document.getElementById('au-res-note'); if(rn)rn.style.display=AUTH_MODE==='register'?'block':'none';
   document.querySelector('#auth-panel .linkish').textContent=AUTH_MODE==='login'?'need an account? register':'have an account? sign in';
+  if(AUTH_MODE==='register')autofillResNum();
+}
+function autofillResNum(){
+  // If the visitor is signed into the main Arkology site, pre-fill their res#.
+  try{
+    const s=JSON.parse(sessionStorage.getItem('ark_session')||localStorage.getItem('ark_session')||'null');
+    if(s&&s.resId){const el=document.getElementById('au-res'); if(el&&!el.value)el.value=s.resId;}
+  }catch(e){}
 }
 async function doAuth(){
   const u=$('#au-user').value.trim(), p=$('#au-pass').value;
@@ -206,16 +221,44 @@ async function doAuth(){
     if(AUTH_MODE==='register'){
       d=await api('/arena/api/register',{method:'POST',json:{username:u,password:p,
         first:$('#au-first').value,last:$('#au-last').value,city:$('#au-city').value,
-        investYear:$('#au-invest').value,
+        investYear:$('#au-invest').value,resNum:$('#au-res').value,
         btcAddress:$('#au-btc').value,bchAddress:$('#au-bch').value}});
     }else{
       d=await api('/arena/api/login',{method:'POST',json:{username:u,password:p}});
     }
-    setSession(d.token,{username:d.username,first:d.first,last:d.last,city:d.city,investYear:d.investYear,btcAddress:d.btcAddress||'',bchAddress:d.bchAddress||''});
+    setSession(d.token,{username:d.username,first:d.first,last:d.last,city:d.city,investYear:d.investYear,btcAddress:d.btcAddress||'',bchAddress:d.bchAddress||'',resNum:d.resNum||0});
     ERR=''; VIEW.page==='home'?loadHome():loadEvent();
   }catch(e){setErr(e.message);}
 }
-async function doLogout(){try{await api('/arena/api/logout',{method:'POST'});}catch(e){} setSession(null,null); render();}
+async function doLogout(){try{await api('/arena/api/logout',{method:'POST'});}catch(e){} setSession(null,null);EVENTS=[];SHOW_HIDDEN=false;VIEW.page==='home'?loadHome():loadEvent();}
+function openEditProfile(){
+  const u=USER||{};
+  sheet(`<div class="serif gl" style="font-style:italic;font-size:1.15rem">Edit Profile</div>
+    <div style="display:grid;gap:8px;margin-top:12px">
+      <div class="row" style="gap:8px"><input id="ep-first" placeholder="First name" value="${esc(u.first||'')}" style="flex:1"><input id="ep-last" placeholder="Last name" value="${esc(u.last||'')}" style="flex:1"></div>
+      <input id="ep-city" placeholder="City you live in" value="${esc(u.city||'')}">
+      <input id="ep-invest" type="number" placeholder="Est. investment $/yr" value="${u.investYear||''}">
+      <input id="ep-res" type="number" placeholder="Arkology res# (optional)" value="${u.resNum||''}">
+      <div class="mut" style="font-size:10px">Linking your Arkology res# lets auditors include your arena investments in wealth-tax estimates.</div>
+      <input id="ep-btc" placeholder="BTC address (optional)" value="${esc(u.btcAddress||'')}">
+      <input id="ep-bch" placeholder="BCH address (optional)" value="${esc(u.bchAddress||'')}">
+    </div>
+    <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="closeSheet()">Cancel</button>
+      <button class="btn" id="ep-go" onclick="saveProfile()">Save</button></div>`);
+}
+async function saveProfile(){
+  const btn=$('#ep-go'); btn.disabled=true; btn.textContent='Saving…';
+  try{
+    const d=await api('/arena/api/profile',{method:'POST',json:{
+      first:$('#ep-first').value,last:$('#ep-last').value,city:$('#ep-city').value,
+      investYear:$('#ep-invest').value,resNum:$('#ep-res').value,
+      btcAddress:$('#ep-btc').value,bchAddress:$('#ep-bch').value}});
+    // refresh the stored session user with the saved values
+    setSession(TOKEN,Object.assign({},USER,{first:d.first,last:d.last,city:d.city,
+      investYear:d.investYear,btcAddress:d.btcAddress,bchAddress:d.bchAddress,resNum:d.resNum}));
+    closeSheet(); VIEW.page==='home'?loadHome():loadEvent();
+  }catch(e){setErr(e.message);btn.disabled=false;btn.textContent='Save';}
+}
 
 /* ── home ──────────────────────────────────────────────────────────── */
 function viewAbout(){
@@ -233,7 +276,7 @@ function viewAbout(){
 
   <p><b>Bond auctions</b> are for lending. The company borrows money and promises to pay it back with interest. What makes it an auction is that the interest rate <i>climbs</i> on a clock: it starts low and ticks upward toward a maximum. Early lenders lock in a lower rate; if you wait, you earn more interest, but you risk the company filling its raise before you commit. It's a reverse race — patience is rewarded, but so is decisiveness. When you lend, your rate is fixed at the moment you buy in. Every bond is a <b>10-year bond</b>, repaid in 40 equal quarterly payments that blend principal and interest (standard amortization), so you're paid back steadily over the decade rather than all at once.</p>
 
-  <p><b>RBF auctions</b> — revenue-based financing — are for buying a slice of future revenue. Instead of a loan repaid at interest, investors purchase a percentage of the company's ongoing revenue until they've been paid back a capped multiple of what they put in. Here the auction runs the other way: the <i>price</i> of each slice <i>falls</i> on the clock. The price is quoted per 1% of revenue and drops on the clock, so as it falls the same dollars buy a larger share. Early buyers pay a premium for certainty; later buyers gamble that revenue is still unsold when the price reaches their number.</p>
+  <p><b>RBF auctions</b> — revenue-based financing — are for buying a slice of future revenue until payouts reach the agreed cap. Set the starting annual revenue yield, the increase in percentage points per tick, and the maximum yield. As yield rises, the price falls. At 3% yield, $33,333.33 buys $1,000 of annual revenue; at 4%, it costs $25,000. For a company with $5 million in annual revenue, that $1,000 is a 0.02% revenue share. Displayed yield uses the company's stated annual revenue and is not a guaranteed payout.</p>
 
   <p><b class="gl">How you invest.</b> When an auction is live, tap its card and choose how you want to pay: Bitcoin, Bitcoin Cash, or US dollars through PayPal. For a bond you enter the amount you want to lend; for an RBF you enter the dollar amount you want to invest, and the app shows the share of revenue that buys at the current price. Either way it locks the current terms, computes the exact amount owed, and hands you what you need to pay: for crypto, a precise amount and address (with a copy-paste wallet link); for PayPal, a payment link for the exact dollar figure.</p>
 
@@ -252,6 +295,7 @@ function viewAbout(){
 }
 function viewHome(){
   let h='';
+  h+=`<label for="event-search" class="lbl">Search events</label><input id="event-search" type="search" placeholder="Search venue, city, date or organizer" value="${esc(EVENT_SEARCH)}" oninput="EVENT_SEARCH=this.value;renderEventList()" style="margin:6px 0 12px">`;
   h+=`<div style="margin:6px 0 14px"><button class="btn ghost" style="width:100%" onclick="goAbout()">📖 About Arena Auctions</button></div>`;
   if(!USER)h+=authPanel('Browse freely; an account is needed to create events, submit companies, or buy. Registration asks your name, city, and how much you expect to invest per year.');
   // My Investments — durable record outside any event; survives reset/deletion.
@@ -261,8 +305,9 @@ function viewHome(){
       <div class="mut" style="font-size:10px;margin:2px 0 8px">Your confirmed investments, kept here permanently — even if an event is reset or deleted.</div>`+
       MYINV.investments.map(iv=>{
         const terms=iv.type==='bond'?`${iv.rate_pct}% · 10-yr bond`:`${iv.revenue_pct}% rev (cap ${usd2(iv.cap_total)})`;
+        const qt=(iv.quarterly!=null)?` · est. ${usd2(iv.quarterly)}/qtr`:(iv.type==='rbf'?' · qtr depends on revenue':'');
         return `<div class="row between" style="font-size:12px;padding:4px 0;border-top:1px solid rgba(201,168,76,.1)">
-          <div><b>${esc(iv.company)||'—'}</b> <span class="mut">· ${esc(iv.event)||''}</span><div class="mut" style="font-size:10px">${terms} · ${(iv.method||'').toUpperCase()}</div></div>
+          <div><b>${esc(iv.company)||'—'}</b> <span class="mut">· ${esc(iv.event)||''}</span><div class="mut" style="font-size:10px">${terms}${qt} · ${(iv.method||'').toUpperCase()}</div></div>
           <div style="text-align:right">${usd2(iv.usd)}</div></div>`;
       }).join('')+`</div>`;
   }
@@ -276,20 +321,29 @@ function viewHome(){
         <div class="mut" style="font-size:10px">${esc(g.event)||''} · raised ${usd2(g.totals.raised)}</div></div>`).join('')+`</div>`;
   }
   h+=`<div class="lbl" style="margin-top:6px">Events</div>`;
-  if(!EVENTS.length)h+=`<div class="mut" style="font-style:italic;font-size:13px;margin:8px 0">No events yet.</div>`;
-  for(const ev of EVENTS){
-    h+=`<div class="panel click" onclick="goEvent(${ev.id})"><div class="row between">
-      <div><div class="serif gl" style="font-style:italic;font-size:1.1rem">${esc(ev.venue)||'Untitled venue'}</div>
-      <div style="font-size:12px">${esc(ev.city)}</div>
-      <div class="mut" style="font-size:10px;text-transform:uppercase;letter-spacing:.15em;margin-top:3px">${esc(ev.date)} · ${esc(ev.time)} · ${ev.companies} companies · admin ${esc(ev.owner)}</div></div>
-      <div class="serif" style="color:var(--gold);font-size:1.3rem">→</div></div></div>`;
-  }
+  if(USER)h+=`<label style="display:block;margin:8px 0"><input type="checkbox" ${SHOW_HIDDEN?'checked':''} onchange="SHOW_HIDDEN=this.checked;renderEventList()" style="width:auto"> Show hidden events</label>`;
+  h+=`<div id="event-list">${eventCards()}</div>`;
   if(USER)h+=`<div class="panel"><div class="lbl">Create event — you (${esc(USER.username)}) will be its admin</div>
     <div class="grid2" style="margin-top:8px">
       <input id="ne-city" placeholder="City"><input id="ne-venue" placeholder="Venue">
       <input id="ne-date" placeholder="Date"><input id="ne-time" placeholder="Time">
     </div><div style="margin-top:10px"><button class="btn sm" onclick="arenaCreateEvent()">Create event</button></div></div>`;
   return h;
+}
+function eventCards(){
+  const query=EVENT_SEARCH.trim().toLowerCase();
+  const list=EVENTS.filter(e=>(SHOW_HIDDEN||e.attendance!=='hidden')&&[e.venue,e.city,e.date,e.time,e.owner].join(' ').toLowerCase().includes(query)).sort((a,b)=>(b.attendance==='attending')-(a.attendance==='attending'));
+  if(!list.length)return '<p class="mut">No matching events.</p>';
+  return list.map(ev=>`<div class="panel click event-card" data-event-id="${ev.id}" onclick="goEvent(${ev.id})"><div class="row between"><div><div class="serif gl" style="font-size:1.1rem">${esc(ev.venue)||'Untitled venue'}</div><div>${esc(ev.city)}</div><div class="mut" style="font-size:11px">${esc(ev.date)} · ${esc(ev.time)} · ${ev.companies} companies · admin ${esc(ev.owner)}</div></div><span>→</span></div><div class="row" style="flex-wrap:wrap;margin-top:12px"><button class="btn sm ${ev.attendance==='attending'?'grnb':'ghost'}" aria-pressed="${ev.attendance==='attending'}" onclick="event.stopPropagation();setAttendance(${ev.id},'attending')">Attending</button><button class="btn sm ghost" onclick="event.stopPropagation();askHideEvent(${ev.id})">Not Attending</button>${ev.attendance==='hidden'?'<span class="mut">Hidden</span>':''}</div></div>`).join('');
+}
+function renderEventList(){const list=document.getElementById('event-list');if(list)list.innerHTML=eventCards();}
+async function setAttendance(id,status){
+  if(!USER){setErr('Sign in to save your attendance.');return;}
+  try{await api('/arena/api/events/'+id+'/attendance',{method:'POST',json:{status}});const ev=EVENTS.find(e=>e.id===id);if(ev)ev.attendance=status;renderEventList();closeSheet();}catch(e){setErr(e.message);}
+}
+function askHideEvent(id){
+  if(!USER){setErr('Sign in to save your attendance.');return;}
+  sheet(`<h2>Hide this event?</h2><p>It will be hidden for your account and you will not be counted as attending.</p><div class="row"><button class="btn" onclick="setAttendance(${id},'hidden')">Yes</button><button class="btn ghost" onclick="closeSheet()">No</button></div>`);
 }
 async function arenaCreateEvent(){
   const btn=document.querySelector('[onclick="arenaCreateEvent()"]');if(btn?.disabled)return;if(btn)btn.disabled=true;
@@ -608,21 +662,23 @@ async function submitCompany(){
 /* ── auctions tab ──────────────────────────────────────────────────── */
 function auctionCard(c){
   const a=c.auction,t=ticksOf(a,nowSrv()),isB=a.type==='bond',cur=curVal(a,t);
-  const atLim=isB?cur>=a.lim:cur<=a.lim;
+  const atLim=atLimit(a,cur);
   const next=nextTickIn(a,nowSrv());
   const sold=isB?(c.sold?.bond_usd||0):(c.sold?.rbf_pct||0);
   const total=isB?c.capital:a.total_pct;
-  const yieldPct=!isB&&cur>0?(c.revenue/100)/cur*100:0;
+  // Per $1,000 of revenue: you pay `cur` and receive $1,000/yr of revenue share,
+  // so the annual yield is 1000/cur (before the cap) — independent of company size.
+  const yieldPct=!isB&&cur>0?(1000/cur*100):0;
   const buyable=a.status==='live'&&sold<total-1e-9;
   return `<div class="panel${buyable?' click':''}" ${a.status==='live'?'style="border-color:rgba(111,207,151,.35)"':''} ${buyable?`onclick="openBuy(${c.id})"`:''}>
     <div class="row between"><button class="linkish serif" style="font-size:1.05rem;color:var(--cream);text-decoration:none" onclick="event.stopPropagation();openCompany(${c.id})">${esc(c.name)}</button>
-      <span class="chip" style="color:${isB?'var(--goldl)':'var(--grn)'};border-color:${isB?'var(--goldl)':'var(--grn)'}66">${isB?'Bond · rate climbs':'RBF · price falls'}</span></div>
+      <span class="chip" style="color:${isB?'var(--goldl)':'var(--grn)'};border-color:${isB?'var(--goldl)':'var(--grn)'}66">${isB?'Bond · rate climbs':'RBF · yield climbs'}</span></div>
     <div style="margin:12px 0" data-clock="${c.id}">
-      <div class="serif clock" id="clk-num-${c.id}" ${atLim?'style="color:var(--red)"':''}>${isB?cur.toFixed(2)+'%':usd(cur)}</div>
-      <div class="mut" style="font-size:10px;text-transform:uppercase;letter-spacing:.2em;text-align:center;margin-top:4px">
-        ${isB?'annual interest':`per 1% of revenue · ≈${yieldPct.toFixed(1)}% yield · ${a.cap_mult}× cap`}</div>
+      <div class="serif clock" id="clk-num-${c.id}" ${atLim?'style="color:var(--red)"':''}>${isB?cur.toFixed(2)+'%':yieldPct.toFixed(2)+'%'}</div>
+      <div class="mut" id="clk-yield-${c.id}" style="font-size:10px;text-align:center;margin-top:4px">
+        ${isB?'annual interest':`Annual revenue yield · ${usd2(cur)} buys $1,000/year · ${a.cap_mult}× payout cap`}</div>
       <div style="font-size:11px;text-align:center;margin-top:6px" id="clk-sub-${c.id}" class="${a.status==='live'?'grn':a.status==='paused'?'gl':'mut'}">
-        ${a.status==='live'&&next!=null?`next tick in ${mmss(next)} · every ${a.interval_min} min · ${isB?`+${a.step}% → max ${a.lim}%`:`−${usd(a.step)} → floor ${usd(a.lim)}`}`:
+        ${a.status==='live'&&next!=null?`next tick in ${mmss(next)} · every ${a.interval_min} min · ${isB?`+${a.step}% → max ${a.lim}%`:rbfStepText(a)}`:
           a.status==='paused'?'clock paused':a.status==='ended'?'auction closed':'waiting for the company to start the clock'}</div>
     </div>
     <div class="row between mut" style="font-size:10px;margin-bottom:4px">
@@ -646,14 +702,16 @@ function renderClocksOnly(){ // 1s refresh: touch ONLY the clock text nodes.
     const cur=curVal(a,ticksOf(a,nowSrv()));
     const numEl=document.getElementById('clk-num-'+c.id);
     if(numEl){
-      numEl.textContent=isB?cur.toFixed(2)+'%':usd(cur);
-      const atLim=isB?cur>=a.lim:cur<=a.lim;
+      numEl.textContent=isB?cur.toFixed(2)+'%':(100000/cur).toFixed(2)+'%';
+      const atLim=atLimit(a,cur);
       numEl.style.color=atLim?'var(--red)':'var(--goldl)';
     }
     const subEl=document.getElementById('clk-sub-'+c.id);
+    const detailEl=document.getElementById('clk-yield-'+c.id);
+    if(detailEl&&!isB)detailEl.textContent=`Annual revenue yield · ${usd2(cur)} buys $1,000/year · ${a.cap_mult}× payout cap`;
     if(subEl&&a.status==='live'){
       const next=nextTickIn(a,nowSrv());
-      if(next!=null)subEl.textContent='next tick in '+mmss(next)+' · every '+a.interval_min+' min · '+(isB?('+'+a.step+'% → max '+a.lim+'%'):('−'+usd(a.step)+' → floor '+usd(a.lim)));
+      if(next!=null)subEl.textContent='next tick in '+mmss(next)+' · every '+a.interval_min+' min · '+(isB?('+'+a.step+'% → max '+a.lim+'%'):rbfStepText(a));
     }
   }
 }
@@ -715,25 +773,44 @@ function buyCalc(cid){
       <span class="mut">(equal blended payments of principal + interest)</span>`;}
   else{
     cost=parseFloat($('#by-amt')?.value)||0;          // dollars entered (outer)
-    const pricePerPct=cur;                             // $ per 1% of revenue
-    const pct=pricePerPct>0?cost/pricePerPct:0;        // derived % of revenue
+    const pricePer1k=cur;                              // $ per $1,000 of revenue
     const rev=c.revenue||0;
-    const quarterly=rev*(pct/100)/4;                    // at CURRENT revenue
-    const annual=rev*(pct/100);                         // annualized, no growth assumed
+    const units1k=pricePer1k>0?cost/pricePer1k:0;      // $1,000-revenue units bought
+    const revDollars=units1k*1000;                     // $ of annual revenue owned
+    const pct=rev>0?revDollars/rev*100:0;              // as % of revenue
+    const quarterly=revDollars/4;                      // your share of revenue, per quarter
+    const annual=revDollars;                           // annualized, no growth assumed
     const capTotal=cost*a.cap_mult;
     const annualRoi=cost>0?(annual/cost*100):0;
     let warn='';
     if(a.remaining_pct!=null && pct>a.remaining_pct+1e-9){
-      const maxUsd=a.remaining_pct*pricePerPct;
-      warn=`<br><span class="redb">Only ${a.remaining_pct.toFixed(4)}% left (≈${usd2(maxUsd)}).</span>`;
+      const remUnits=(a.remaining_pct/100)*rev/1000; const maxUsd=remUnits*pricePer1k;
+      warn=`<br><span class="redb">Only ${a.remaining_pct.toFixed(4)}% of revenue left (≈${usd2(maxUsd)}).</span>`;
     }
     if(cost>0 && cost<360) warn+=`<br><span class="redb">Below the $360 minimum.</span>`;
-    inner=`Invest <b class="gl">${usd2(cost)}</b> → buys <b class="gl">${pct.toFixed(4)}%</b> of revenue (at ${usd(pricePerPct)}/1%)<br>
+    inner=`Invest <b class="gl">${usd2(cost)}</b> at <b>${usd2(pricePer1k)}</b> per $1,000 of revenue<br>
+      → you'd own <b class="gl">${usd2(revDollars)}</b>/yr of revenue (${pct.toFixed(4)}% of the company)<br>
       Est. quarterly payout: <b class="grn">${usd2(quarterly)}</b> · annual ≈ <b class="grn">${usd2(annual)}</b>
       <span class="mut">(at today's revenue of ${usd(rev)}/yr, no growth assumed)</span><br>
-      Est. annual ROI: <b class="grn">${annualRoi.toFixed(1)}%</b> · repaid until <b>${a.cap_mult}×</b> cap (${usd2(capTotal)}), then it ends.${warn}`;
+      Est. annual revenue yield: <b class="grn">${annualRoi.toFixed(2)}%</b> · repaid until <b>${a.cap_mult}×</b> cap (${usd2(capTotal)}), then it ends.${warn}`;
   }
   $('#by-calc').innerHTML=`<div style="font-size:13px;line-height:1.6">${inner}</div>`;
+}
+async function copyPayment(uri){
+  let ok=false;
+  try{ await navigator.clipboard.writeText(uri); ok=true; }
+  catch(e){
+    // Fallback for Windows / non-HTTPS where the async clipboard API is blocked.
+    try{
+      const ta=document.createElement('textarea');
+      ta.value=uri; ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      ok=document.execCommand('copy'); document.body.removeChild(ta);
+    }catch(e2){ ok=false; }
+  }
+  const b=document.getElementById('by-copy');
+  if(ok){ if(b){const t=b.textContent;b.textContent='Copied ✓ (address + amount)';setTimeout(()=>{b.textContent=t;},2500);} }
+  else{ prompt('Copy this into your wallet (address + exact amount):', uri); }
 }
 async function doBuy(cid){
   const c=EV.companies.find(x=>x.id===cid),a=c.auction,isB=a.type==='bond';
@@ -762,11 +839,10 @@ async function doBuy(cid){
       <div class="serif gl" style="font-size:1.6rem;margin:8px 0">${d.amount} ${coin}</div>
       <div style="font-size:11px;word-break:break-all;padding:8px;border:1px solid rgba(201,168,76,.25);border-radius:6px;background:rgba(10,14,26,.7)">${esc(d.addr)}</div>
       <div class="mut" style="font-size:10px;margin-top:8px">The exact amount is your fingerprint — ${d.autoverify?'the server matches it to you on-chain (checking every 30s).':'confirmation is manual for BCH right now.'} You can close this; it's in your Portfolio.</div>
+      <div class="mut" style="font-size:10px;margin-top:4px">Tip: "Copy Payment" copies a wallet link with the address <b>and</b> the exact amount together — paste it into your wallet so both are filled in.</div>
       <div class="row wrap2" style="justify-content:center;margin-top:10px">
-        <button class="btn sm ghost" onclick="navigator.clipboard.writeText('${d.amount}')">Copy amount</button>
-        <button class="btn sm ghost" onclick="navigator.clipboard.writeText('${esc(d.addr)}')">Copy address</button>
-        <button class="btn sm ghost" onclick="navigator.clipboard.writeText('${esc(d.uri)}')">Copy wallet link</button>
-        <button class="btn sm" onclick="closeSheet();VIEW.tab='portfolio';loadEvent()">Done</button></div>
+        <button class="btn sm" id="by-copy" onclick="copyPayment('${esc(d.uri)}')">Copy Payment</button>
+        <button class="btn sm ghost" onclick="closeSheet();VIEW.tab='portfolio';loadEvent()">Done</button></div>
       <div id="by-live" class="mut" style="font-size:11px;margin-top:10px">${d.autoverify?'watching the blockchain…':''}</div></div>`;
     if(d.autoverify){
       buyWatch=setInterval(async()=>{
@@ -779,35 +855,55 @@ async function doBuy(cid){
 }
 
 /* ── portfolio ─────────────────────────────────────────────────────── */
+function portfolioPay(pid){
+  const p=(EV.myPurchases||[]).find(x=>x.id===pid);
+  if(!p||!p.uri)return;
+  const coin=(p.method||'').toUpperCase();
+  sheet(`<div class="serif gl" style="font-style:italic;font-size:1.15rem">Complete your payment</div>
+    <div class="mut" style="font-size:12px;margin-top:6px">${esc(p.cname)}</div>
+    <div style="text-align:center;margin-top:14px">
+      <div class="lbl">Send exactly</div>
+      <div class="serif gl" style="font-size:1.5rem;margin:8px 0">${p.amount} ${coin}</div>
+      <div style="font-size:11px;word-break:break-all;padding:8px;border:1px solid rgba(201,168,76,.25);border-radius:6px;background:rgba(10,14,26,.7)">${esc(p.addr)}</div>
+      <div class="mut" style="font-size:10px;margin-top:8px">"Copy Payment" copies a wallet link with the address <b>and</b> the exact amount together. The exact amount is your fingerprint — pay any time; the server matches it on-chain.</div>
+      <div class="row wrap2" style="justify-content:center;margin-top:12px">
+        <button class="btn sm" id="by-copy" onclick="copyPayment('${esc(p.uri)}')">Copy Payment</button>
+        <button class="btn sm ghost" onclick="closeSheet()">Close</button></div>
+    </div>`);
+}
 function viewPortfolio(){
   if(!USER)return authPanel('Your portfolio is tied to your account.');
   const mine=EV.myPurchases||[];
   const co=id=>EV.companies.find(x=>x.id===id);
-  const monthly=p=>{const c=co(p.company_id);if(!c)return 0;
-    return p.type==='bond'?p.usd*p.rate/1200:c.revenue*p.pct/100/12;};
-  const received=p=>{const m=Math.max(0,(nowSrv()-(p.confirmed_ts||p.ts))/(30.44*86400));
-    const g=monthly(p)*m;return p.type==='rbf'?Math.min(g,p.usd*p.cap_mult):g;};
+  // Quarterly figures, matching the auction page and Investors view exactly.
+  // Bond: amortized 10-year quarterly payment. RBF: current revenue × pct ÷ 4.
+  const quarterly=p=>{const c=co(p.company_id);if(!c)return 0;
+    return p.type==='bond'?bondQuarterly(p.usd,p.rate):(c.revenue||0)*(p.pct||0)/100/4;};
+  const received=p=>{const q=Math.max(0,(nowSrv()-(p.confirmed_ts||p.ts))/(91.31*86400)); // elapsed quarters
+    const g=quarterly(p)*q;return p.type==='rbf'?Math.min(g,p.usd*p.cap_mult):Math.min(g,quarterly(p)*40);};
   let h='';
   if(!mine.length)h+=`<div class="mut" style="font-style:italic;font-size:13px">Nothing yet at this event. BTC buys confirm automatically when payment lands on-chain.</div>`;
   else{
     const inv=mine.reduce((s,p)=>s+p.usd,0);
-    const mo=mine.filter(p=>p.status==='confirmed').reduce((s,p)=>s+monthly(p),0);
+    const qt=mine.filter(p=>p.status==='confirmed').reduce((s,p)=>s+quarterly(p),0);
     h+=`<div class="panel" style="background:rgba(201,168,76,.05)"><div class="row between" style="font-size:13px">
-      <span>Invested <b class="gl">${usd(inv)}</b></span><span>Est. monthly <b class="grn">${usd2(mo)}</b></span></div></div>`;
+      <span>Invested <b class="gl">${usd(inv)}</b></span><span>Est. quarterly <b class="grn">${usd2(qt)}</b></span></div></div>`;
   }
   for(const p of mine){
     const cap=p.type==='rbf'?p.usd*p.cap_mult:null;
     const rec=p.status==='confirmed'?received(p):0;
-    const badge=p.status==='pending'?`<span class="chip gl" style="border-color:var(--goldl)66">awaiting BTC · watching chain</span>`
+    const badge=p.status==='pending'?`<span class="chip gl" style="border-color:var(--goldl)66">awaiting payment · tap to pay</span>`
       :p.unverified?`<span class="chip gl" style="border-color:var(--goldl)66">recorded · usd unverified</span>`
       :`<span class="chip grn" style="border-color:var(--grn)66">confirmed on-chain</span>`;
-    h+=`<div class="panel"><div class="row between" style="align-items:flex-start">
+    const clickable=(p.status==='pending'&&p.method!=='usd'&&p.uri)?` class="panel click" onclick="portfolioPay(${p.id})"`:' class="panel"';
+    h+=`<div${clickable}><div class="row between" style="align-items:flex-start">
       <div class="serif">${esc(p.cname)}</div>${badge}</div>
       <div class="mut" style="font-size:12px;margin-top:6px">
         ${p.type==='bond'
-          ?`Bond · ${usd(p.usd)} at <span class="gl">${(p.rate||0).toFixed(2)}%</span> → est. <span class="grn">${usd2(monthly(p))}/mo</span>`
-          :`${(p.pct||0).toFixed(2)}% of revenue · ${usd(p.usd)} · est. <span class="grn">${usd2(monthly(p))}/mo</span> until <span class="gl">${p.cap_mult}× (${usd(cap)})</span>`}
-        ${p.method==='btc'&&p.status==='pending'?`<div style="margin-top:4px">send exactly <span class="gl">${btcFmt(p.sats)} BTC</span></div>`:''}
+          ?`Bond · ${usd(p.usd)} at <span class="gl">${(p.rate||0).toFixed(2)}%</span> · 10-yr · est. <span class="grn">${usd2(quarterly(p))}/qtr</span>`
+          :`${(p.pct||0).toFixed(2)}% of revenue · ${usd(p.usd)} · est. <span class="grn">${usd2(quarterly(p))}/qtr</span> until <span class="gl">${p.cap_mult}× (${usd(cap)})</span>`}
+        ${p.method==='btc'&&p.status==='pending'?`<div style="margin-top:4px">send exactly <span class="gl">${btcFmt(p.sats)} BTC</span> — tap to copy payment</div>`:''}
+        ${p.method==='bch'&&p.status==='pending'?`<div style="margin-top:4px">tap to copy payment</div>`:''}
         ${p.txid?`<div style="margin-top:4px;font-size:10px;word-break:break-all">tx ${esc(p.txid.slice(0,20))}…</div>`:''}
       </div>
       ${p.type==='rbf'&&p.status==='confirmed'?`
@@ -824,6 +920,7 @@ function viewPortfolio(){
 function viewManage(){
   if(!USER)return authPanel('Sign in to manage your event or companies.');
   let h='';
+  if(EV.attendanceTotals){const t=EV.attendanceTotals;h+=`<section class="panel attendance-totals"><div>Total People Attending: <b>${t.count}</b></div><div>Total $/year to invest: <b>${usd2(t.total)}</b></div><div>Average $/year to invest: <b>${usd2(t.average)}</b></div><p class="mut" style="font-size:11px">Based on attendees' stated annual investment budgets; these are estimates, not commitments to this event.</p></section>`;}
   if(EV.isAdmin){
     h+=`<div class="panel"><div class="lbl">Event admin</div>
       <div class="mut" style="font-size:11px;margin-top:4px">Edit event details from the "Edit Event" button on the event card. BTC/BCH rates are locked in automatically when each auction starts.</div></div>`;
@@ -886,10 +983,11 @@ function manageCard(c){
     const isB=a.type==='bond';
     const fields=isB
       ?[['start','Starting rate %'],['step','Rate interval +%'],['lim','Max rate %']]
-      :[['start','Starting price $/1%'],['step','Price interval −$'],['lim','Floor price $'],['total_pct','Total % offered'],['cap_mult','Cap multiple ×']];
+      :[['yieldStart','Starting annual yield %'],['yieldStep','Yield increment (percentage points)'],['yieldMax','Maximum annual yield %'],['total_pct','Total % of revenue offered'],['cap_mult','Cap multiple ×']];
+    const values=isB?a:{...a,yieldStart:a.pricing_mode==='yield'?a.start:100000/a.start,yieldStep:a.pricing_mode==='yield'?a.step:0.25,yieldMax:a.pricing_mode==='yield'?a.lim:100000/a.lim};
     h+=`<div class="grid3" style="margin-top:12px">`+
       fields.map(([k,l])=>`<div><div class="mut" style="font-size:9px;text-transform:uppercase">${l}</div>
-        <input type="number" id="ac-${c.id}-${k}" value="${a[k]}" style="margin-top:2px"></div>`).join('')+
+        <input type="number" step="any" id="ac-${c.id}-${k}" value="${values[k]}" style="margin-top:2px" aria-label="${l}"></div>`).join('')+
       `<div><div class="mut" style="font-size:9px;text-transform:uppercase">Tick every (min)</div>
         <input type="number" id="ac-${c.id}-interval" value="${a.interval_min}" style="margin-top:2px"></div></div>
       <div class="row" style="margin-top:10px">
@@ -948,7 +1046,7 @@ async function rmAuction(cid){try{await api('/arena/api/companies/'+cid+'/auctio
 async function startAuction(cid,type){
   const g=k=>parseFloat($(`#ac-${cid}-${k}`)?.value);
   const body={type,start:g('start'),step:g('step'),lim:g('lim'),intervalMin:g('interval')};
-  if(type==='rbf'){body.totalPct=g('total_pct');body.capMult=g('cap_mult');}
+  if(type==='rbf'){delete body.start;delete body.step;delete body.lim;body.yieldStart=g('yieldStart');body.yieldStep=g('yieldStep');body.yieldMax=g('yieldMax');body.totalPct=g('total_pct');body.capMult=g('cap_mult');}
   try{await api('/arena/api/companies/'+cid+'/auction',{method:'POST',json:body});
     await api('/arena/api/companies/'+cid+'/auction/start',{method:'POST'});loadEvent();}
   catch(e){setErr(e.message);}

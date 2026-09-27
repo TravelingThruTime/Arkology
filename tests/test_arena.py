@@ -3,6 +3,8 @@ import ast
 import io
 import json
 import math
+import re
+import datetime
 import os
 from pathlib import Path
 import secrets
@@ -21,8 +23,9 @@ from ark_media import media_folder
 
 def arena_app(base):
     app=Flask(__name__);app.config['TESTING']=True
-    ns=dict(app=app,__file__=str(Path(base)/'server.py'),BASE_DIR=str(base),os=os,json=json,math=math,sqlite3=sqlite3,_time=time,_secrets=secrets,request=request,jsonify=jsonify,send_from_directory=send_from_directory,hash_password=hash_password,verify_password=verify_password,payment_unavailable=payment_unavailable,media_folder=media_folder,_get_bch_rate=lambda:500.0)
+    ns=dict(app=app,__file__=str(Path(base)/'server.py'),BASE_DIR=str(base),os=os,json=json,math=math,sqlite3=sqlite3,_time=time,_secrets=secrets,request=request,jsonify=jsonify,send_from_directory=send_from_directory,hash_password=hash_password,verify_password=verify_password,payment_unavailable=payment_unavailable,media_folder=media_folder,_get_bch_rate=lambda:500.0,_delete_media_files=lambda *a,**k:None)
     tree=ast.parse((ROOT/'server.py').read_text(encoding='utf-8'))
+    ns.update(re=re,datetime=datetime)
     nodes=[n for n in tree.body if (isinstance(n,ast.FunctionDef) and n.name.startswith(('arena_','_arena_'))) or (isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id.startswith('ARENA_') for t in n.targets))]
     exec(compile(ast.Module(body=nodes,type_ignores=[]),'server.py','exec'),ns)
     ns['_arena_init']()

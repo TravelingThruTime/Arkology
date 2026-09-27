@@ -71,6 +71,8 @@ h1{font-family:'Playfair Display',serif;font-size:1.8rem;font-weight:900;color:v
       <div class="info-row"><span class="info-key">Age</span><span class="info-val" id="bal-age"></span></div>
       <div class="info-row"><span class="info-key">Children</span><span class="info-val" id="bal-children"></span></div>
       <div class="info-row"><span class="info-key">Total Property (sq ft)</span><span class="info-val" id="bal-sqft"></span></div>
+      <div class="info-row"><span class="info-key">Wealth Outside Arkology</span><span class="info-val" id="wealth-outside"></span></div>
+      <div class="info-row"><span class="info-key">Wealth Inside Arkology</span><span class="info-val" id="wealth-inside"></span></div>
     </div>
 
     <!-- Benefits -->
@@ -112,8 +114,11 @@ h1{font-family:'Playfair Display',serif;font-size:1.8rem;font-weight:900;color:v
         <span class="info-val" id="bal-a19"></span>
       </div>
       <div class="info-row" style="font-size:.7rem;color:var(--muted)">
-        <span>Multiplier applies to positive net balances only</span>
+        <span>Benefits are multiplied before taxes are subtracted</span>
       </div>
+      <div class="info-row"><span class="info-key">Benefits before multiplier</span><span class="info-val" id="gross-benefits"></span></div>
+      <div class="info-row"><span class="info-key">Benefits after multiplier</span><span class="info-val" id="adjusted-benefits"></span></div>
+      <div class="info-row"><span class="info-key">Taxes subtracted after multiplier</span><span class="info-val" id="multiplier-taxes"></span></div>
       <div class="divider" style="margin:10px 0"></div>
       <div class="total-row final-row">
         <span class="total-label" style="font-size:.8rem">Final Payment</span>
@@ -144,7 +149,8 @@ function loadBalance() {
   var _sess = null;
   try { _sess = JSON.parse(ArkSession.getItem('ark_portal_session')); } catch(e){}
   const params = new URLSearchParams(window.location.search);
-  const resId = _sess ? String(_sess.resId) : params.get('resId');
+  const viewerId = _sess ? String(_sess.resId) : params.get('resId');
+  const resId = params.get('resId') || viewerId;
   const pw = _sess ? _sess.password : params.get('pw');
   if (!resId || !pw) {
     document.getElementById('loading-state').innerHTML = '<div style="color:var(--red)">Missing credentials. Please access from Citizen Portal.</div>';
@@ -152,7 +158,7 @@ function loadBalance() {
   }
   fetch('/api/personal-balance', {
     method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({residentId: resId, password: pw})
+    body: JSON.stringify({residentId: viewerId, password: pw, targetResId: resId})
   })
   .then(r => r.json())
   .then(d => {
@@ -180,6 +186,8 @@ function render(d) {
   document.getElementById('bal-children').textContent = d.num_children;
   document.getElementById('bal-sqft').textContent = (d.total_sqft || 0).toLocaleString();
 
+  document.getElementById('wealth-outside').textContent = '$'+Number(d.wealthOutside||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  document.getElementById('wealth-inside').textContent = '$'+Number(d.wealthInside||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+(d.wealthComplete===false?' (partial estimate)':'');
   // Benefits
   const benefits = [
     ['Universal Basic Income', d.ubi || 0],
@@ -225,6 +233,9 @@ function render(d) {
   // Multiplier
   const a19 = d.a19 || 0;
   document.getElementById('bal-a19').textContent = a19.toFixed(4) + ' (' + (a19 * 100).toFixed(2) + '%)';
+  document.getElementById('gross-benefits').textContent = fmtUsd(d.grossBenefits || 0);
+  document.getElementById('adjusted-benefits').textContent = fmtUsd(d.adjustedBenefits || 0);
+  document.getElementById('multiplier-taxes').textContent = '−' + fmtUsd(d.totalTaxes || 0);
 
   // Final
   const adj = d.adjustedPayment || 0;
@@ -268,7 +279,7 @@ function saveAsTXT() {
   txt += '  ' + line('TOTAL BENEFITS', totalBen) + '\n\n';
 
   txt += '── TAXES ─────────────────────────────────────\n';
-  const taxes = [['Child Tax', d.child_tax||0],['Property Tax', d.prop_tax||0],['Sunlight Tax', d.sunlight_tax||0],['Wealth Tax', d.wealth_tax||0],['Charity Tax', d.charity_tax||0],['Public Projects Tax', d.public_projects_tax||0]];
+  const taxes = [['Child Tax', d.child_tax||0],['Property Tax', d.prop_tax||0],['Sunlight Tax', d.sunlight_tax||0],['Wealth Tax', d.wealth_tax||0],['Charity Tax', d.charity_tax||0],['Public Projects Tax', d.public_projects_tax||0],];
   let totalTax = 0;
   taxes.forEach(([l,v]) => { if(v!==0){ txt += '  ' + line(l,-v) + '\n'; totalTax += v; }});
   txt += '                              ─────────\n';
