@@ -4,8 +4,8 @@ monthly_tasks.py — Automated Payments Workflow @ Arkology.org
 Implements the 5-step payment pipeline from the workflow diagram:
 
   STEP 1  Employee Salaries          → fixed BCH transactions (subtracted first)
-  STEP 2  Balancing Multiplier       = (BCH balance − salaries) / (UBI + Benefits + Charities)
-  STEP 3  UBI + Benefits             → Balancing Multiplier × N  (residents with N > 0)
+  STEP 2  Balancing Multiplier       → fit corrected payouts to BCH balance after salaries
+  STEP 3  UBI + Benefits             → benefits × multiplier − taxes (positive balances)
   STEP 4  Charities                  → Balancing Multiplier × charity budget
   STEP 5  Large Public Projects      → separate; accrue "Tax Owed" to each project's BCH address
 
@@ -15,6 +15,7 @@ Usage:
 """
 
 import sys, os, math, datetime, smtplib, sqlite3, urllib.request, json
+from ark_budget import adjusted_balance, breakdown_totals, solve_multiplier
 from columns import (
     RES_NUM, FIRST_NAME, LAST_NAME, EMAIL, ALIVE, BCH_ADDRESS,
     REF_CHECKED, IMMIGRATION, YEAR_BORN, SEX, DISABLED, DEPUTY,
@@ -388,20 +389,22 @@ def main():
     wb.close()
     large_projects = load_large_projects()
 
-    ubi_rows   = [r for r in residents if r["n"] > 0]
-    owing_rows = [r for r in residents if r["n"] < 0]
-    sum_pos_n  = sum(r["n"] for r in ubi_rows)
+    for r in residents:
+        r['benefits'], r['taxes'] = breakdown_totals(r['bd'])
+    sum_pos_n = sum(r['benefits'] for r in residents)
 
     # Multiplier = (wallet − salaries) / (UBI+benefits + charities)
     numer = wallet_usd - emp_total_usd
     denom = sum_pos_n + charity_total_usd
 
-    if denom > 0:
-        multiplier = round(max(0.0, min(1.0, numer / denom)), 6)
-    else:
-        multiplier = 0.0
+    multiplier = solve_multiplier([(r['benefits'],r['taxes']) for r in residents],
+                                  numer, [c['budget'] for c in charities])
+    for r in residents:
+        r['adjusted'] = adjusted_balance(r['benefits'],r['taxes'],multiplier)
+    ubi_rows = [r for r in residents if r['adjusted'] > 0]
+    owing_rows = [r for r in residents if r['adjusted'] < 0]
 
-    print(f"\n  Formula : (BCH balance − employee salaries) / (UBI + Benefits + Charities)")
+    print('\n  Formula : benefits × multiplier − full taxes; fit positive payouts and scaled charities to cash after salaries')
     print(f"  Numer   : ${wallet_usd:>10,.2f} − ${emp_total_usd:>8,.2f} = ${numer:>10,.2f}")
     print(f"  Denom   : ${sum_pos_n:>10,.2f} (UBI/benefits) + ${charity_total_usd:>8,.2f} (charities) = ${denom:>10,.2f}")
     print(f"  Balancing Multiplier = {multiplier:.6f}  ({multiplier*100:.2f}%)")
@@ -412,12 +415,12 @@ def main():
     print()
 
     # ─────────────────────────────────────────────────────────────────────────
-    # STEP 3 — UBI + Benefits: Multiplier × N per resident
+    # STEP 3 — Benefits × multiplier, then subtract taxes per resident
     # ─────────────────────────────────────────────────────────────────────────
     print("  ── STEP 3 — UBI + Benefits Payments ────────────────────────────")
     ubi_total = 0.0
     for r in ubi_rows:
-        pay     = round(r["n"] * multiplier, 2)
+        pay     = r['adjusted']
         pay_bch = pay / bch_rate
         ubi_total += pay
         tag = "✓" if r["has_bch"] else "✗ no BCH"
@@ -475,8 +478,8 @@ def main():
     # ── Tax accruals (negative-N residents owe community) ────────────────────
     print("  ── Community Tax Accruals ───────────────────────────────────────")
     for r in owing_rows:
-        new_owed = r["taxes_owed_now"] + abs(r["n"])
-        print(f"  #{r['res_id']:<4} {r['name']:<22} owes ${abs(r['n']):>8.2f}/mo  "
+        new_owed = r["taxes_owed_now"] + abs(r["adjusted"])
+        print(f"  #{r['res_id']:<4} {r['name']:<22} owes ${abs(r['adjusted']):>8.2f}/mo  "
               f"total accrued ${new_owed:,.2f}")
     if not owing_rows:
         print("  (no tax-owing residents this month)")
@@ -523,11 +526,13 @@ def main():
     for row2 in ws2.iter_rows(min_row=2):
         rn = row2[INP["res_num"]-1].value
         if not isinstance(rn,(int,float)): continue
+        idx = row2[0].row
+        ws2.cell(idx,13).value = f'=((O{idx}+AP{idx}+AH{idx}+AA{idx}+X{idx}*$BK$2+AT{idx}*$BJ$2)*$A$19-S{idx}-T{idx}-R{idx}-U{idx}-Q{idx}-AK{idx})*P{idx}'
         if int(rn) not in owed_map: continue
         r   = owed_map[int(rn)]
         cur = float(row2[TAXES_OWED-1].value or 0)
         c   = row2[TAXES_OWED-1]
-        c.value = round(cur + abs(r["n"]), 2)
+        c.value = round(cur + abs(r["adjusted"]), 2)
         c.font  = Font(name="Arial", size=10); c.number_format = '#,##0.00'
 
     try:
@@ -544,7 +549,7 @@ def main():
         line_items.append((run_id, "employee", e["res_num"], e["name"],
                            e["bch"], e["salary"], round(e["salary"]/bch_rate,5), "pending", now_iso))
     for r in ubi_rows:
-        pay = round(r["n"] * multiplier, 2)
+        pay = r['adjusted']
         line_items.append((run_id, "resident", r["res_id"], r["name"],
                            r["bch"], pay, round(pay/bch_rate,5), "pending", now_iso))
     for c in charities:
@@ -615,7 +620,7 @@ def main():
         "",
         "STEP 2 — BALANCING MULTIPLIER",
         "-"*50,
-        f"  ({wallet_usd:,.2f} - {emp_total_usd:,.2f}) / ({sum_pos_n:,.2f} + {charity_total_usd:,.2f})",
+        f"  Benefits × multiplier − taxes; positive payouts + scaled charities fit ${max(0,numer):,.2f}",
         f"  = {multiplier:.6f}  ({multiplier*100:.2f}%)",
         "",
         f"STEP 3 — UBI + BENEFITS  ({len(ubi_rows)} residents)",
@@ -624,7 +629,7 @@ def main():
         "-"*60,
     ]
     for r in ubi_rows:
-        pay = round(r["n"] * multiplier, 2); bd = r["bd"]
+        pay = r['adjusted']; bd = r["bd"]
         lines.append(f"#{r['res_id']:<5}{r['name']:<22}${r['n']:>9,.2f} ${pay:>9,.2f}")
         lines.append(f"      UBI=${bd['ubi']} Mat=${bd['mat']:.0f} Marr=${bd['marr']:.0f} Mort=${bd['mort']:.0f} Dep={bd['dep']:.0f} Dis={bd['dis']:.0f}")
         lines.append(f"      -Prop=${bd['prop']:.0f} -Sun=${bd['sun']:.0f} -Child=${bd['ct']:.0f} -Pub=${bd['pub']:.0f} -Wealth=${bd['wt']:.0f} -Charity=${bd['charity']:.0f}")
@@ -646,8 +651,8 @@ def main():
     lines.append(f"  TOTAL PROJECT OBLIGATIONS: ${total_proj_owed:,.2f}")
     lines += ["", f"COMMUNITY TAX ACCRUALS  ({len(owing_rows)} residents)", "-"*50]
     for r in owing_rows:
-        new_owed = r["taxes_owed_now"] + abs(r["n"])
-        lines.append(f"#{r['res_id']:<5}{r['name']:<22}  owes ${abs(r['n']):,.2f}/mo  total: ${new_owed:,.2f}")
+        new_owed = r["taxes_owed_now"] + abs(r["adjusted"])
+        lines.append(f"#{r['res_id']:<5}{r['name']:<22}  owes ${abs(r['adjusted']):,.2f}/mo  total: ${new_owed:,.2f}")
     lines += [
         "", "BUDGET SUMMARY", "-"*40,
         f"  Total main outflow : ${total_out_usd:,.2f}  ({total_out_bch:.5f} BCH)",

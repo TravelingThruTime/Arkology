@@ -200,6 +200,44 @@ def _inject_timer(response):
 BASE_DIR    = os.path.dirname(__file__)
 BULK_DATA   = os.path.join(BASE_DIR, "Bulk Data")   # all JPG / PNG / MP4 assets live here
 os.makedirs(BULK_DATA, exist_ok=True)
+
+def _delete_media_files(media_dir, *fields):
+    """Safely remove uploaded media files from a Bulk Data subfolder when the
+    owning record (project/school/facility/corp/etc.) is deleted, so files don't
+    orphan forever. `fields` may be single filenames, comma-separated lists, or
+    JSON arrays (the three shapes used across the app). Only removes plain files
+    inside media_dir; never traverses out of it. Never raises."""
+    if not media_dir:
+        return
+    names = []
+    for f in fields:
+        if not f:
+            continue
+        s = str(f).strip()
+        if not s:
+            continue
+        # JSON array of names?
+        if s.startswith("["):
+            try:
+                for n in json.loads(s):
+                    if n: names.append(str(n))
+                continue
+            except Exception:
+                pass
+        # comma-separated or single
+        names.extend(part.strip() for part in s.split(",") if part.strip())
+    for n in names:
+        # Reject anything that isn't a bare filename (no path separators / traversal).
+        base = os.path.basename(n)
+        if not base or base != n or base in (".", ".."):
+            continue
+        fp = os.path.join(media_dir, base)
+        try:
+            if os.path.isfile(fp):
+                os.remove(fp)
+        except Exception as _e:
+            print(f"[media-cleanup] could not remove {base}: {_e}")
+
 EXCEL_FILE  = os.path.join(BASE_DIR, "Ark_Database_v6-1.xlsx")
 LOG_DIR     = os.path.join(BASE_DIR, "Update_Information_Logs")
 RECEIPT_DIR = os.path.join(BASE_DIR, "Tax_Payment_Receipts")
@@ -467,6 +505,32 @@ def _check_jury_auth(res_id, pw_raw):
         if "deputy" in pos: is_dep = True; best_role = best_role or "Deputy"
     return {"authorized": True, "is_judge_or_hex": is_jh, "is_deputy": is_dep,
             "role": best_role, "error": ""}
+
+def _is_auditor_or_hexarchy(res_id, pw_raw):
+    """True only if the authenticated resident is an Auditor or a Hexarchy member.
+    Stricter than _is_auditor_deputy_judge — used to gate the Wealth Tax
+    Estimates tool, which exposes a resident's aggregated holdings."""
+    if not _auth_resident(res_id, pw_raw):
+        return False
+    conn = _res_db()
+    if not conn: return False
+    try:
+        rows = conn.execute(
+            "SELECT active, hexarchy, position FROM gov_employees WHERE res_num=?",
+            (int(res_id),)).fetchall()
+    except Exception:
+        rows = []
+    finally:
+        conn.close()
+    for row in rows:
+        active   = str(row[0] or "").strip().lower()
+        hexarchy = str(row[1] or "").strip().lower()
+        pos      = str(row[2] or "").strip().lower()
+        if active not in ("yes","y","true","1"): continue
+        if hexarchy in ("yes","y","true","1"): return True
+        if "auditor" in pos: return True
+    return False
+
 
 def _is_auditor_deputy_judge(res_id, pw_raw):
     """True if the authenticated resident is an auditor, deputy, judge, or
@@ -787,6 +851,7 @@ def _read_startup_a19():
         wb=openpyxl.load_workbook(EXCEL_FILE,data_only=True)
         ws=wb["Res"]
         v=ws.cell(19,1).value
+        wb.close()
         return float(v) if isinstance(v,(int,float)) else 0.75
     except: return 0.75
 
@@ -930,6 +995,8 @@ def calc_late_fee(taxes_owed, last_paid_date):
     """Return (days_overdue, fee_pct, total_with_fee, months_unpaid)."""
     if taxes_owed <= 0: return 0, 0, 0, 0
     today = datetime.date.today()
+    if isinstance(last_paid_date, str):
+        last_paid_date = parse_date(last_paid_date[:10])
     if not last_paid_date or not isinstance(last_paid_date, datetime.date):
         days = 0
     else:
@@ -951,18 +1018,24 @@ def calc_net(year_born,disabled,deputy,sex,child_dates,sqft1,sqft2,sides,shared,
     marr=calc_marriage(marr_date,sex,today); mort=calc_mort_assist(mort_date,today)
     nch=len([d for d in child_dates if isinstance(d,datetime.date)])
     ct=_CHILD_TAX.get(min(nch,10),0)
-    prop=calc_property_tax(sqft1,sqft2); pub=calc_public_projects(sqft1,sqft2)
+    prop=calc_property_tax(sqft1,sqft2)
+    # Large Public Projects are now funded via the Large Public Projects button
+    # (per-project contributions), NOT the general tax. So it no longer enters
+    # the citizen tax calculation. Reported as 0 for backward-compatible display.
+    pub=0.0
     sun=calc_sunlight_tax(sides,shared); wr,wt=calc_wealth_tax(wm)
     charity=round((prop+ct+sun+wt)*CHARITY_RATE/100,2)
-    net=round(ubi-ct-sun-prop-wt-charity-pub+mort+marr+mat+dis+dep,2)
+    net=round(ubi-ct-sun-prop-wt-charity+mort+marr+mat+dis+dep,2)
     a19=float(_read_startup_a19())
+    from ark_budget import adjusted_balance
+    adjusted = adjusted_balance(ubi+mort+marr+mat+dis+dep, ct+sun+prop+wt+charity+pub, a19)
     total_sqft=int((sqft1 or 0)+(sqft2 or 0))
     return {"net_tax":net,"ubi":ubi,"disability_pay":dis,"deputy_pay":dep,
             "maternity":round(mat,2),"maternity_each":each,"marriage_bonus":marr,
             "mort_assist":round(mort,2),"prop_tax":prop,"sunlight_tax":sun,
             "child_tax":ct,"public_projects_tax":pub,"charity_tax":charity,
             "wealth_tax":wt,"wealth_rate":wr,"num_children":nch,"age":age,
-            "total_sqft":total_sqft,"a19":round(a19,6)}
+            "total_sqft":total_sqft,"a19":round(a19,6),"adjusted_payment":adjusted}
 
 def excel_formulas(R):
     mat_sum="+".join(
@@ -970,7 +1043,7 @@ def excel_formulas(R):
         for c in["AC","AD","AE","AF","AG"])
     return {
         9:f"=$A$4", 10:f"=IF(P{R}=1,K{R},0)", 12:f"=I{R}-H{R}",
-        13:f"=IF(N{R}>0,N{R}*$A$19,N{R})",
+        13:f"=((O{R}+AP{R}+AH{R}+AA{R}+X{R}*$BK$2+AT{R}*$BJ$2)*$A$19-S{R}-T{R}-R{R}-U{R}-Q{R}-AK{R})*P{R}",
         14:f"=(O{R}-S{R}-T{R}-R{R}-U{R}-Q{R}-AK{R}+AP{R}+AH{R}+AA{R}+X{R}*$BK$2+AT{R}*$BJ$2)*P{R}",
         15:f"=IF(L{R}>=15,VLOOKUP(ROUND((L{R}-2)/5,0),$BI$64:$BJ$77,2,0),0)",
         17:f"=SUM(R{R}:U{R})*$A$14/100",
@@ -1464,51 +1537,99 @@ def visitor_heartbeat():
     except Exception: pass
     return jsonify({"ok": True})
 
-@app.route("/api/visitors/count")
-def visitor_count():
-    """Return visitor analytics stats for the last 30 days."""
+@app.route("/api/visitors/diagnostics")
+def visitor_diagnostics():
+    """Reports the real state of visitor_log.db so a silent logging failure can
+    be diagnosed. Shows row counts, date ranges, recent activity, and any error
+    (visit logging swallows exceptions, so this is the only way to see them)."""
+    import os as _os
+    out = {"db_path": VISITOR_DB, "db_exists": _os.path.exists(VISITOR_DB)}
+    try:
+        out["db_size_bytes"] = _os.path.getsize(VISITOR_DB) if out["db_exists"] else 0
+    except Exception:
+        out["db_size_bytes"] = None
     try:
         conn = _vis_conn()
-        # Visits (no join — JOIN was multiplying rows and producing wrong counts)
-        v_row = conn.execute("""
-            SELECT COUNT(DISTINCT ip) AS unique_ips,
-                   COUNT(*)           AS total_views
-            FROM visits
-            WHERE ts >= datetime('now','-30 days')
-        """).fetchone()
-        # Sessions (separate query)
-        s_row = conn.execute("""
-            SELECT AVG(total_seconds) AS avg_secs
-            FROM sessions
-            WHERE started_at >= datetime('now','-30 days')
-        """).fetchone()
-        ips_hr = conn.execute("""
-            SELECT COUNT(DISTINCT ip) FROM visits
-            WHERE ts >= datetime('now','-1 hour')
-        """).fetchone()[0]
-        countries = conn.execute("""
-            SELECT country, COUNT(*) cnt FROM ip_countries
-            GROUP BY country ORDER BY cnt DESC LIMIT 5
-        """).fetchall()
+        for t, tscol in (("visits", "ts"), ("sessions", "started_at"), ("ip_countries", "updated")):
+            try:
+                n = conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+                mn = conn.execute(f"SELECT MIN({tscol}) FROM {t}").fetchone()[0]
+                mx = conn.execute(f"SELECT MAX({tscol}) FROM {t}").fetchone()[0]
+                out[t] = {"rows": n, "earliest": mn, "latest": mx}
+            except Exception as te:
+                out[t] = {"error": str(te)}
+        # Rows in the last 30 days (what the counter actually shows)
+        try:
+            out["visits_last_30d"] = conn.execute(
+                "SELECT COUNT(*) FROM visits WHERE ts >= datetime('now','-30 days')").fetchone()[0]
+            out["visits_last_7d"] = conn.execute(
+                "SELECT COUNT(*) FROM visits WHERE ts >= datetime('now','-7 days')").fetchone()[0]
+            out["server_now"] = conn.execute("SELECT datetime('now')").fetchone()[0]
+        except Exception as e2:
+            out["window_error"] = str(e2)
+        # A quick test write, to prove logging works right now
+        try:
+            conn.execute("INSERT INTO visits (ip, path, ts, user_agent) VALUES ('diag-test','/diag',datetime('now'),'diag')")
+            conn.commit()
+            conn.execute("DELETE FROM visits WHERE ip='diag-test' AND path='/diag'")
+            conn.commit()
+            out["write_test"] = "ok"
+        except Exception as we:
+            out["write_test"] = "FAILED: " + str(we)
         conn.close()
-        total_reg = len(_get_all_active_residents())
-        # Count those who have completed immigration (fully signed up)
+    except Exception as e:
+        out["fatal_error"] = str(e)
+    return jsonify(out)
+
+@app.route("/api/visitors/count")
+def visitor_count():
+    """Return visitor analytics stats for the last 30 days. Each piece is wrapped
+    so one failing query degrades to 0 rather than blanking the whole counter."""
+    unique_ips = total_views = avg_secs = ips_hr = 0
+    countries = []
+    try:
+        conn = _vis_conn()
+        try:
+            v_row = conn.execute(
+                "SELECT COUNT(DISTINCT ip), COUNT(*) FROM visits WHERE ts >= datetime('now','-30 days')").fetchone()
+            unique_ips, total_views = int(v_row[0] or 0), int(v_row[1] or 0)
+        except Exception: pass
+        try:
+            s_row = conn.execute(
+                "SELECT AVG(total_seconds) FROM sessions WHERE started_at >= datetime('now','-30 days')").fetchone()
+            avg_secs = round(float(s_row[0] or 0))
+        except Exception: pass
+        try:
+            ips_hr = int(conn.execute(
+                "SELECT COUNT(DISTINCT ip) FROM visits WHERE ts >= datetime('now','-1 hour')").fetchone()[0] or 0)
+        except Exception: pass
+        try:
+            countries = conn.execute(
+                "SELECT country, COUNT(*) cnt FROM ip_countries GROUP BY country ORDER BY cnt DESC LIMIT 5").fetchall()
+        except Exception: countries = []
+        conn.close()
+    except Exception: pass
+    try:
         all_res = _get_all_active_residents()
         total_reg = len(all_res)
         approved = sum(1 for r in all_res if r.get("immigration_approved"))
         pct = round(approved / total_reg * 100) if total_reg else 0
-        return jsonify({
-            "unique_ips_30d":       int(v_row[0] or 0),
-            "total_views_30d":      int(v_row[1] or 0),
-            "avg_session_secs_30d": round(float(s_row[0] or 0)),
-            "ips_per_hr":           int(ips_hr or 0),
-            "registered_residents": total_reg,
-            "total_registered":     total_reg,
-            "pct_registered":       pct,
-            "top_countries": [{"country": r[0], "count": r[1]} for r in countries],
-        })
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    except Exception:
+        total_reg = 0; pct = 0
+    return jsonify({
+        "unique_ips_30d":       unique_ips,
+        "total_views_30d":      total_views,
+        "avg_session_secs_30d": avg_secs,
+        "ips_per_hr":           ips_hr,
+        "registered_residents": total_reg,
+        "total_registered":     total_reg,
+        "pct_registered":       pct,
+        "top_countries": [{"country": r[0], "count": r[1]} for r in countries],
+    })
+
+@app.route("/api/visitors/count-legacy-unused")
+def _visitor_count_legacy():
+    return jsonify({})
 
 @app.route("/api/me", methods=["POST"])
 def api_me():
@@ -2107,7 +2228,8 @@ def resident_summary():
         result = {"net_tax": 0, "a19": 0}
     a19      = result.get("a19", 0)
     net      = result.get("net_tax", 0)
-    adjusted = round(net * a19, 2) if net > 0 else round(net, 2)
+    from ark_budget import result_balance
+    adjusted = result_balance(result, a19)
     ref_val   = int(_r.get("ref_checked", 0) or 0)
     immig_val = int(_r.get("immigration_approved", 0) or 0)
     return jsonify({
@@ -2200,7 +2322,7 @@ def last_month_budget():
                 "SELECT multiplier, total_usd, citizens, per_capita FROM budget_history ORDER BY year DESC, month DESC LIMIT 1"
             ).fetchone()
             if brow:
-                multiplier     = float(brow[0] or 100)
+                multiplier     = float(brow[0]) if brow[0] is not None else 100.0
                 total_budget   = float(brow[1] or 0)
                 citizen_count  = int(brow[2] or 0)
                 per_capita     = float(brow[3] or 0)
@@ -2213,34 +2335,58 @@ def last_month_budget():
     # ── Resident UBI / tax scan ───────────────────────────────────────────────
     residents_data = _get_all_active_residents()
     residents = []; ubi_total = 0.0; ubi_count = 0
+    benefit_cents = dict(ubi=0, mortgage=0, disability=0, other=0)
     all_rates = []
     for r in residents_data:
         rn  = r.get("res_num"); fn = r.get("first_name",""); ln = r.get("last_name","")
-        n   = float(r.get("net_tax") or 0)
-        m   = round(n * multiplier_frac, 2) if n > 0 else round(n, 2)
-        ubi = float(r.get("payment_ubi") or 0)
-        has_bch = bool(r.get("bch_address","").strip())
-        if ubi > 0 and has_bch: ubi_total += ubi * multiplier_frac; ubi_count += 1
+        result = calc_net(r.get('year_born') or 1990, bool(r.get('disabled')), bool(r.get('deputy')),
+                          r.get('sex') or 'M', [parse_date(r.get('child'+str(i))) for i in range(1,6)],
+                          float(r.get('sqft1') or 0), float(r.get('sqft2') or 0),
+                          int(r.get('hex_sides') or 0), int(r.get('shared') or 1),
+                          float(r.get('wealth_m') or 0), parse_date(r.get('mort_date')), parse_date(r.get('marriage_date')))
+        from ark_budget import result_balance
+        n = result['net_tax']
+        m = result_balance(result, multiplier_frac)
+        tax_total = sum(float(result.get(k) or 0) for k in
+                        ('child_tax', 'sunlight_tax', 'prop_tax', 'wealth_tax',
+                         'charity_tax', 'public_projects_tax'))
+        ubi = max(0, m)
+        # Use the portal's UBI eligibility rules and the displayed multiplier.
+        eligibility = r if 'ref_checked' in r else (_get_resident(rn) or {})
+        has_bch = bool(str(eligibility.get("bch_address") or "").strip())
+        active_ubi = (is_active(eligibility.get('alive')) and has_bch and ubi > 0
+                      and str(eligibility.get('ref_checked') or '').strip() == '1'
+                      and str(eligibility.get('immigration_approved') or '').strip() == '1')
+        if active_ubi:
+            ubi_count += 1
+            # Show benefit allocations before tax deductions. Scale each
+            # resident's components once, then sum integer cents.
+            for category, fields in {
+                'ubi': ('ubi',), 'mortgage': ('mort_assist',),
+                'disability': ('disability_pay',),
+                'other': ('maternity', 'marriage_bonus', 'deputy_pay'),
+            }.items():
+                for field in fields:
+                    benefit_cents[category] += round(float(result.get(field) or 0) * multiplier_frac * 100)
         if n > 0: all_rates.append(n)
-        residents.append({"resId": int(rn), "name": (fn+" "+ln).strip(), "n": n, "m": m, "ubi": ubi})
+        residents.append({"resId": int(rn), "name": (fn+" "+ln).strip(), "n": n, "m": m,
+                          "ubi": ubi, "activeUbi": active_ubi, "taxes": round(tax_total, 2),
+                          "personalBalance": result_balance(result, result.get("a19", multiplier_frac))})
 
     # ── Gov Employee Salaries ─────────────────────────────────────────────────
     salary_total = 0.0; salary_count = 0
-    gconn = _res_db()
-    if gconn:
-        try:
-            grows = gconn.execute(
-                "SELECT salary FROM gov_employees WHERE LOWER(active) IN ('yes','y','true','1')"
-            ).fetchall()
-            gconn.close()
-            for gr in grows:
-                sal = gr[0]
-                if isinstance(sal, (int, float)) and sal:
-                    salary_total += float(sal)
-                    salary_count += 1
-        except Exception as e:
-            gconn.close()
-            print(f"[WARN] salary scan: {e}")
+    # The roster endpoint supplies the exact rows and eligibility used by
+    # the Gov Employees page's UBI-Viable Payroll total. No second SQL filter.
+    employee_response = app.make_response(api_gov_employees())
+    if employee_response.status_code != 200:
+        return jsonify(error='Government employee data is unavailable. Please try again.'), 503
+    employees = employee_response.get_json()
+    if not isinstance(employees, list):
+        return jsonify(error='Government employee data is unavailable.'), 503
+    for employee in employees:
+        if employee.get('ubiViable'):
+            salary_total += float(employee.get('salary') or 0)
+            salary_count += 1
 
     # ── Charity Market Budget ─────────────────────────────────────────────────
     charity_total = 0.0
@@ -2282,21 +2428,38 @@ def last_month_budget():
     except Exception: pass
 
     # ── Totals ────────────────────────────────────────────────────────────────
-    ubi_total_r  = round(ubi_total, 2)
+    benefits = {key: cents / 100 for key, cents in benefit_cents.items()}
+    ubi_total_r  = sum(benefit_cents.values()) / 100
     charity_r    = round(charity_total, 2)
     salary_r     = round(salary_total, 2)
     project_r    = round(project_total, 2)
     grand_total  = round(ubi_total_r + charity_r + salary_r + project_r, 2)
-    active_count = len(residents)
+    active_count = ubi_count
     per_cap      = round(grand_total / active_count, 2) if active_count else 0
 
-    taxpayers = sorted([r for r in residents if r["m"] < 0], key=lambda r: r["m"])[:50]
-    receivers  = sorted([r for r in residents if r["m"] > 0], key=lambda r: r["m"], reverse=True)[:50]
+    # Taxpayers are ranked by the taxes they owe, not by their net balance.
+    # The previous code displayed -result_balance(), which mixed benefits and
+    # the budget multiplier into a number labelled as a tax amount.
+    taxpayers = sorted([r for r in residents if r["personalBalance"] < 0],
+                       key=lambda r: r["personalBalance"])[:50]
+    receivers  = sorted([r for r in residents if r["activeUbi"]], key=lambda r: r["m"], reverse=True)[:50]
+    spending = [dict(key='charity', label='Charity', amount=charity_r),
+                dict(key='government', label='Government employees', amount=salary_r),
+                dict(key='ubi', label='Citizen benefits: UBI', amount=benefits['ubi']),
+                dict(key='mortgage', label='Citizen benefits: Mortgage assistance', amount=benefits['mortgage']),
+                dict(key='disability', label='Citizen benefits: Disability', amount=benefits['disability']),
+                dict(key='other', label='Citizen benefits: Other', amount=benefits['other']),
+                dict(key='projects', label='Large public projects', amount=project_r)]
+    for item in spending:
+        item['percent'] = round(item['amount'] / grand_total * 100, 4) if grand_total > 0 else 0
 
     return jsonify({
         "totalBudget":    round(total_budget, 2),
-        "citizenCount":   citizen_count or active_count,
-        "perCapita":      round(per_capita or per_cap, 2),
+        "citizenCount":   active_count,
+        "perCapita":      per_cap,
+        "benefitBreakdown": benefits,
+        "spendingBreakdown": spending,
+        "benefitsPercent": round(ubi_total_r / grand_total * 100, 4) if grand_total > 0 else 0,
         "multiplier":     round(multiplier, 4),
         "ubiTotal":       ubi_total_r,
         "ubiCount":       ubi_count,
@@ -2307,7 +2470,8 @@ def last_month_budget():
         "grandTotal":     grand_total,
         "grandPerCapita": per_cap,
         "activeCount":    active_count,
-        "taxpayers": [{"resId": r["resId"], "name": r["name"], "amount": r["m"]} for r in taxpayers],
+        "taxpayers": [{"resId": r["resId"], "name": r["name"],
+                       "amount": r["personalBalance"], "netBalance": r["personalBalance"]} for r in taxpayers],
         "receivers":  [{"resId": r["resId"], "name": r["name"], "amount": r["m"]} for r in receivers],
     })
 
@@ -2521,8 +2685,8 @@ def register():
     # NOTE: the old 4-digit PIN was replaced by a password. This check used to
     # reference an undefined `pin_raw`, which raised NameError on EVERY signup.
     _pw = str(data.get("password", "")).strip()
-    if len(_pw) < 8:
-        return jsonify({"success":False,"error":"Password must be at least 8 characters."}),400
+    if len(_pw) < 12:
+        return jsonify({"success":False,"error":"Password must be at least 12 characters."}),400
     wb=load_wb()
     if not wb: return jsonify({"success":False,"error":"Excel file not found."}),500
     ws=wb[RES_SHEET]; ensure_headers(ws)
@@ -2768,18 +2932,60 @@ def update_field():
     return jsonify({"success":True,"taxes":taxes})
 
 
+def _tax_authenticated_resident(data):
+    # The server-side portal session is authoritative. Local-storage metadata
+    # may be absent or stale after navigating to another page.
+    from flask import g
+    session = getattr(g, 'ark_session', None)
+    if session:
+        return _auth_resident(session['rid'], SESSION_MARKER)
+    return _auth_resident(data.get('residentId'), str(data.get('password','')).strip())
+
+@app.route('/api/portal-session')
+def portal_session():
+    r = _tax_authenticated_resident({})
+    if not r: return jsonify(error='Portal session unavailable.'),401
+    return jsonify(resId=int(r['res_num']),name=(str(r.get('first_name') or '')+' '+str(r.get('last_name') or '')).strip(),password=SESSION_MARKER)
+
+def _resident_tax_summary(r):
+    """Current estimate is separate from the stored accumulated balance."""
+    from ark_budget import result_balance
+    result = calc_net(r.get('year_born') or 1990, bool(r.get('disabled')), bool(r.get('deputy')),
+                      r.get('sex') or 'M', [parse_date(r.get('child'+str(i))) for i in range(1,6)],
+                      float(r.get('sqft1') or 0),float(r.get('sqft2') or 0),
+                      int(r.get('hex_sides') or 0),int(r.get('shared') or 1),float(r.get('wealth_m') or 0),
+                      parse_date(r.get('mort_date')),parse_date(r.get('marriage_date')))
+    multiplier = result['a19']
+    benefit_keys = [('ubi','UBI'),('disability_pay','Disability'),('deputy_pay','Deputy'),
+                    ('maternity','Maternity'),('marriage_bonus','Marriage'),('mort_assist','Mortgage assistance')]
+    tax_keys = [('prop_tax','Property'),('sunlight_tax','Sunlight'),('child_tax','Children'),
+                ('wealth_tax','Wealth'),('charity_tax','Charity'),('public_projects_tax','Public projects')]
+    benefits = [dict(label=label,amount=round(float(result.get(key) or 0),2)) for key,label in benefit_keys]
+    taxes = [dict(label=label,amount=round(float(result.get(key) or 0),2)) for key,label in tax_keys]
+    gross = round(sum(i['amount'] for i in benefits),2)
+    tax_total = round(sum(i['amount'] for i in taxes),2)
+    net = result_balance(result,multiplier)
+    principal = max(0,round(float(r.get('taxes_owed') or 0),2))
+    days, fee_pct, total, months = calc_late_fee(principal,r.get('last_paid') or '')
+    return dict(principal=principal,late_fee=round(total-principal,2),total_due=total,fee_pct=fee_pct,
+                days_since_payment=days,months_since_payment=months,last_paid=r.get('last_paid') or None,
+                as_of=datetime.date.today().isoformat(),benefits=benefits,taxes=taxes,
+                gross_benefits=gross,multiplier=multiplier,adjusted_benefits=round(gross*multiplier,2),
+                monthly_taxes=tax_total,monthly_balance=net,monthly_tax_due=max(0,-net),monthly_benefit_due=max(0,net))
+
 @app.route("/taxes-owed",methods=["POST"])
 def taxes_owed():
     try:    data=request.get_json(force=True)
     except: return jsonify({"error":"Invalid request"}),400
-    res_id=data.get("residentId"); pw_raw=str(data.get("password","")).strip()
-    if not res_id or not pw_raw: return jsonify({"error":"Missing credentials"}),400
-    r = _auth_resident(res_id, pw_raw)
+    r = _tax_authenticated_resident(data)
     if not r: return jsonify({"error":"Auth failed"}),401
+    res_id = int(r['res_num'])
     taxes_val  = float(r.get("taxes_owed") or 0)
     last_paid  = r.get("last_paid") or ""
     bch_addr   = str(r.get("bch_address") or "").strip()
-    total, fee_pct, months_late, days_late = calc_late_fee(taxes_val, last_paid)
+    summary = _resident_tax_summary(r)
+    total, fee_pct = summary['total_due'], summary['fee_pct']
+    months_late, days_late = summary['months_since_payment'], summary['days_since_payment']
     fn = str(r.get("first_name") or ""); ln = str(r.get("last_name") or "")
     memo = f"Ark Tax Payment - {fn} {ln}".strip() + f" Res#{res_id}"
     return jsonify({
@@ -2789,8 +2995,9 @@ def taxes_owed():
         "fee_pct":         fee_pct,
         "months_late":     months_late,
         "days_late":       days_late,
-        "bch_address":     bch_addr or BCH_SYSTEM_ADDRESS,
+        "bch_address":     BCH_SYSTEM_ADDRESS,
         "payment_memo":    memo,
+        "summary":         summary,
     })
 
 @app.route("/check-bch-balance", methods=["GET"])
@@ -2824,45 +3031,40 @@ def stats():
     return jsonify({"total_residents": len(residents)})
 
 @app.route("/payment_history/<int:res_id>")
+@app.route("/payment_history/me", defaults={'res_id': None})
 def payment_history_page(res_id):
     return Response(open(os.path.join(BASE_DIR,"templates","payment_history.html"),encoding="utf-8").read(), mimetype="text/html")
 
 @app.route("/api/payment_history/<int:res_id>", methods=["POST"])
+@app.route("/api/payment_history/me", defaults={'res_id': None}, methods=["POST"])
 def api_payment_history(res_id):
     """Return payment history for a resident. Private: own res#, Hexarchy, or Auditors."""
     data = request.get_json(force=True)
-    viewer_id  = int(data.get("residentId", 0))
     viewer_pw  = str(data.get("password", "")).strip()
     # Authenticate viewer
-    _r = _auth_resident(viewer_id, viewer_pw)
+    _r = _tax_authenticated_resident(data)
     if not _r: return jsonify({"error": "Auth failed"}), 401
+    viewer_id = int(_r['res_num'])
+    from flask import g
+    if getattr(g,'ark_session',None): viewer_pw = SESSION_MARKER
+    if res_id is None: res_id = viewer_id
     # Permission: own record, Hexarchy, or Auditor
     allowed = (viewer_id == res_id)
-    wb = load_wb()
-    if not allowed and wb and "Gov Employees" in wb.sheetnames:
-        ws_gov = wb["Gov Employees"]
-        for row in ws_gov.iter_rows(min_row=2, values_only=True):
-            gr = row[1]
-            if not isinstance(gr,(int,float)) or int(gr) != viewer_id: continue
-            act = str(row[7] if len(row)>7 else "").strip().lower()
-            hex_ = str(row[8] if len(row)>8 else "").strip().lower()
-            aud_ = str(row[9] if len(row)>9 else "").strip().lower()
-            if act in ("yes","y","true","1") and (hex_ in ("yes","y","true","1") or aud_ in ("yes","y","true","1")):
-                allowed = True; break
+    if not allowed:
+        allowed = _is_auditor_or_hexarchy(viewer_id,viewer_pw)
     if not allowed: return jsonify({"error": "Access denied"}), 403
 
     # Get taxes owed, monthly rate, and all rates for percentile
     taxes_owed = 0; monthly_rate = 0; resident_name = ""
     all_rates = []
     _r = _get_resident(res_id)
+    if not _r: return jsonify(error='Resident not found.'),404
+    summary = _resident_tax_summary(_r)
     if _r:
         fn = str(_r.get("first_name","") or ""); ln = str(_r.get("last_name","") or "")
         resident_name = (fn + " " + ln).strip()
         taxes_owed = float(_r.get("taxes_owed") or 0)
-        monthly_rate = float(_r.get("net_tax") or 0)
-    for _res in _get_all_active_residents():
-        rate = float(_res.get("net_tax") or 0)
-        if rate > 0: all_rates.append(rate)
+        monthly_rate = summary['monthly_tax_due']
 
     # Calculate percentile (what % of residents pay less than this resident)
     percentile = None
@@ -2883,6 +3085,10 @@ def api_payment_history(res_id):
         rows = conn.execute("SELECT * FROM payment_history WHERE res_id=? ORDER BY paid_at DESC", (res_id,)).fetchall()
         for r in rows: payments.append(dict(r))
         conn.close()
+        tax_service = app.extensions.get('tax_payments')
+        if tax_service:
+            payments.extend(tax_service.receipts(res_id))
+            payments.sort(key=lambda p: str(p.get('paid_at') or ''), reverse=True)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -2893,7 +3099,8 @@ def api_payment_history(res_id):
         "monthly_rate": monthly_rate,
         "yearly_rate": round(monthly_rate * 12, 2),
         "percentile": percentile,
-        "payments": payments
+        "payments": payments,
+        "summary": summary,
     })
 
 
@@ -2932,6 +3139,10 @@ def cal_db():
         );
         CREATE INDEX IF NOT EXISTS idx_events_date ON events(date);
     """)
+    if 'price' not in {r[1] for r in c.execute('PRAGMA table_info(events)')}:
+        try:c.execute('ALTER TABLE events ADD COLUMN price REAL NOT NULL DEFAULT 0')
+        except sqlite3.OperationalError:
+            if 'price' not in {r[1] for r in c.execute('PRAGMA table_info(events)')}:raise
     conn.commit()
     return conn
 
@@ -2996,7 +3207,7 @@ def cal_day():
     conn = cal_db()
     events = conn.execute(
         "SELECT e.*, (SELECT COUNT(*) FROM interested WHERE event_id=e.id) as interested_count "
-        "FROM events e WHERE e.date=? ORDER BY e.time ASC, e.id ASC",
+        "FROM events e WHERE e.date=? ORDER BY interested_count DESC, e.time ASC, e.id ASC",
         (date_str,)
     ).fetchall()
     result = []
@@ -3010,7 +3221,7 @@ def cal_day():
             "location": ev["location"], "description": ev["description"],
             "creator_res_id": ev["creator_res_id"], "creator_name": ev["creator_name"],
             "created_at": ev["created_at"], "image_filename": ev["image_filename"],
-            "interested_count": ev["interested_count"], "is_interested": is_int
+            "price": ev["price"], "interested_count": ev["interested_count"], "is_interested": is_int
         })
     conn.close()
     return jsonify(result)
@@ -3035,7 +3246,7 @@ def cal_event(event_id):
         "location": ev["location"], "description": ev["description"],
         "creator_res_id": ev["creator_res_id"], "creator_name": ev["creator_name"],
         "created_at": ev["created_at"], "image_filename": ev["image_filename"],
-        "interested_count": ev["interested_count"], "is_interested": is_int
+        "price": ev["price"], "interested_count": ev["interested_count"], "is_interested": is_int
     }
     conn.close()
     return jsonify(result)
@@ -3057,6 +3268,11 @@ def cal_create_event():
     location = str(data.get("location", "")).strip()[:200]
     description = str(data.get("description", "")).strip()[:1000]
     image_filename = str(data.get("image_filename", "") or "").strip() or None
+    try:
+        price=float(data.get('price',0))
+        if not math.isfinite(price) or price<0 or price>1000000:raise ValueError()
+        price=round(price,2)
+    except (ValueError,TypeError):return jsonify(error='Enter a valid non-negative price in dollars.'),400
     now = datetime.datetime.now()
     now_str = now.isoformat(timespec="seconds")
     # ── 4-event-per-month limit ──────────────────────────────────────────
@@ -3073,9 +3289,9 @@ def cal_create_event():
         conn.close()
         return jsonify({"success": False, "error": "Limit reached — you may only post 4 events per month."}), 400
     cur = conn.execute(
-        "INSERT INTO events (date, time, title, location, description, creator_res_id, creator_name, created_at, image_filename) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (date_str, time_str, title, location, description, res_id, name, now_str, image_filename)
+        "INSERT INTO events (date, time, title, location, description, creator_res_id, creator_name, created_at, image_filename, price) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (date_str, time_str, title, location, description, res_id, name, now_str, image_filename, price)
     )
     conn.commit()
     new_id = cur.lastrowid
@@ -3090,13 +3306,16 @@ def cal_interest(event_id):
     if not ok:
         return jsonify({"success": False, "error": "Auth failed"}), 401
     conn = cal_db()
-    existing = conn.execute("SELECT 1 FROM interested WHERE event_id=? AND res_id=?", (event_id, res_id)).fetchone()
-    if existing:
-        conn.execute("DELETE FROM interested WHERE event_id=? AND res_id=?", (event_id, res_id))
-        interested = False
-    else:
-        conn.execute("INSERT INTO interested (event_id, res_id) VALUES (?,?)", (event_id, res_id))
-        interested = True
+    if not conn.execute('SELECT 1 FROM events WHERE id=?',(event_id,)).fetchone():
+        conn.close();return jsonify(error='Event not found.'),404
+    chosen=data.get('interested')
+    if 'interested' in data and type(chosen)!=bool:
+        conn.close();return jsonify(error='Interested must be true or false.'),400
+    conn.execute('BEGIN IMMEDIATE')
+    existing=conn.execute('SELECT 1 FROM interested WHERE event_id=? AND res_id=?',(event_id,res_id)).fetchone()
+    interested=chosen if 'interested' in data else not bool(existing)
+    if interested:conn.execute('INSERT OR IGNORE INTO interested(event_id,res_id) VALUES(?,?)',(event_id,res_id))
+    else:conn.execute('DELETE FROM interested WHERE event_id=? AND res_id=?',(event_id,res_id))
     conn.commit()
     count = conn.execute("SELECT COUNT(*) as c FROM interested WHERE event_id=?", (event_id,)).fetchone()["c"]
     conn.close()
@@ -3237,9 +3456,17 @@ def gov_employees_page():
 def api_gov_employees():
     """Return all employees from the Gov Employees sheet."""
     try:
-        wb = openpyxl.load_workbook(EXCEL_FILE, data_only=True)
+        try:
+            wb = openpyxl.load_workbook(EXCEL_FILE, data_only=True)
+        except FileNotFoundError:
+            return jsonify({"error": "Database file not found on the server."}), 500
+        except PermissionError:
+            return jsonify({"error": "The database file is open in Excel/LibreOffice. Close it and reload."}), 500
+        except Exception as _we:
+            # openpyxl raises various errors when the .xlsx is locked/mid-write.
+            return jsonify({"error": f"Could not open the database file ({_we.__class__.__name__}). If it's open in Excel, close it and reload."}), 500
         if "Gov Employees" not in wb.sheetnames:
-            return jsonify([])
+            wb.close(); return jsonify([])
         ws = wb["Gov Employees"]
         employees = []
         for row in ws.iter_rows(min_row=2, values_only=True):
@@ -3263,23 +3490,44 @@ def api_gov_employees():
             inactive_reason = ""
             if res_num and "Res" in wb.sheetnames:
                 ws_res = wb["Res"]
+                _rn_i = COL["res_num"]-1
                 for rrow in ws_res.iter_rows(min_row=2, values_only=True):
-                    if isinstance(rrow[COL["res_num"]-1], (int, float)) and int(rrow[COL["res_num"]-1]) == int(res_num):
-                        citizen_first = str(rrow[COL["first_name"]-1] or "")
-                        citizen_last = str(rrow[COL["last_name"]-1] or "")
+                    # Skip rows too short to even contain the res_num column.
+                    if len(rrow) <= _rn_i: continue
+                    if isinstance(rrow[_rn_i], (int, float)) and int(rrow[_rn_i]) == int(res_num):
+                        def _cell(idx):
+                            return rrow[idx] if (idx is not None and len(rrow) > idx) else None
+                        citizen_first = str(_cell(COL["first_name"]-1) or "")
+                        citizen_last = str(_cell(COL["last_name"]-1) or "")
                         # Check alive
-                        alive_val = rrow[COL["alive"]-1]
+                        alive_val = _cell(COL["alive"]-1)
                         if not is_active(alive_val):
                             resident_active = False
                             inactive_reason = "Deceased/Banned"
                         # Check immigration interview for UBI viability
-                        immig_val = rrow[COL["immigration_interview"]-1] if len(rrow) > COL["immigration_interview"]-1 else None
-                        ref_val = rrow[COL["ref_checked"]-1] if len(rrow) > COL["ref_checked"]-1 else None
-                        if immig_val == 1 and ref_val == 1 and is_active(alive_val):
-                            ubi_viable = True
-                        elif immig_val != 1:
-                            if resident_active:
-                                resident_active = False
+                        immig_val = _cell(COL["immigration_interview"]-1)
+                        ref_val = _cell(COL["ref_checked"]-1)
+                        bch_val = _cell(COL["bch"]-1)
+                        ubi_val = _cell(12)
+                        has_bch = bool(str(bch_val or "").strip())
+                        try:
+                            ubi_amount = float(ubi_val or 0)
+                        except (TypeError, ValueError):
+                            ubi_amount = 0.0
+                        # A Gov Employee is active only when the resident can
+                        # actually receive UBI: alive, approved, BCH-enabled,
+                        # and with a positive UBI amount recorded.
+                        ubi_viable = (is_active(alive_val) and immig_val == 1 and
+                                      ref_val == 1 and has_bch and ubi_amount > 0)
+                        if not ubi_viable:
+                            resident_active = False
+                            if not is_active(alive_val):
+                                inactive_reason = "Deceased/Banned"
+                            elif not has_bch:
+                                inactive_reason = "BCH Address Required"
+                            elif ubi_amount <= 0:
+                                inactive_reason = "UBI Not Enabled"
+                            else:
                                 inactive_reason = "UBI Not Live"
                         break
             else:
@@ -3871,36 +4119,24 @@ def election_candidates():
 
 @app.route("/api/election/charities")
 def election_charities():
-    """Election charity voting — returns real charities from spreadsheet enriched with vote data."""
-    try:
-        import datetime as _dt
-        wb = openpyxl.load_workbook(EXCEL_FILE, data_only=True)
-        ws = wb["Charity"]
-        real_charities = []
-        for r in range(2, ws.max_row + 1):
-            cid = ws.cell(r, 2).value
-            name = ws.cell(r, 3).value
-            if not cid or not name: continue
-            if not isinstance(cid, (int, float)): continue
-            desc = str(ws.cell(r, 30).value or "")
-            real_charities.append({"id": int(cid), "name": str(name)[:60], "description": desc[:300]})
-        wb.close()
-    except Exception:
-        real_charities = []
-    vote_map = {}
-    try:
-        with get_election_db() as c:
-            for row in c.execute(
-                "SELECT target_id, COALESCE(SUM(rating),0) as total_rating, COUNT(*) as vote_count "
-                "FROM votes WHERE vote_type='charity' GROUP BY target_id").fetchall():
-                vote_map[row["target_id"]] = {"total_rating": row["total_rating"], "vote_count": row["vote_count"]}
-    except Exception:
-        pass
-    result = []
-    for ch in real_charities:
-        v = vote_map.get(ch["id"], {"total_rating": 0, "vote_count": 0})
-        result.append({**ch, "total_rating": v["total_rating"], "vote_count": v["vote_count"], "min_votes": 20, "active": 1})
-    return jsonify(result)
+    """Charities for the voting UI. MUST come from the same table that vote
+    validation and tallying use (election_charities), otherwise the IDs the UI
+    submits won't exist in the allowed set and every ballot is rejected as an
+    'invalid ballot option'. Primary finalists (if any) are already linked into
+    election_charities, so this one source is correct for all cases."""
+    with get_election_db() as c:
+        rows = [dict(r) for r in c.execute(
+            "SELECT c.id, c.name, c.description, c.min_votes, c.active, "
+            "COALESCE(SUM(v.rating),0) AS total_rating, COUNT(v.id) AS vote_count "
+            "FROM election_charities c "
+            "LEFT JOIN votes v ON v.target_id=c.id AND v.vote_type='charity' "
+            "WHERE c.active=1 GROUP BY c.id ORDER BY total_rating DESC, c.id").fetchall()]
+    return jsonify(rows)
+
+@app.route("/api/election/charities-legacy-spreadsheet")
+def _election_charities_legacy():
+    """Kept only for reference; the spreadsheet source caused an id mismatch."""
+    return jsonify([])
 
 @app.route('/api/proposals')
 def election_proposals():
@@ -3972,28 +4208,58 @@ def election_ballot_lookup(resident_id):
     with get_election_db() as c:
         rb = c.execute("SELECT * FROM resident_ballots WHERE resident_id=?", (resident_id,)).fetchone()
         if not rb:
-            return jsonify({'error': 'No ballot found for Res#' + str(resident_id)})
+            # Distinguish "no such resident" from "resident exists but hasn't
+            # voted yet" so the page shows a meaningful state instead of blank.
+            if _lr:
+                return jsonify({'resId': resident_id, 'name': name, 'isPublicRep': is_public_rep,
+                                'hasVoted': False, 'voted_hexarchy': False, 'voted_charity': False,
+                                'voted_democracy': False, 'hex_votes': [], 'char_votes': [], 'dem_votes': [],
+                                'message': name + ' has not cast a ballot yet.'})
+            return jsonify({'error': 'No resident found for Res#' + str(resident_id)})
 
         if is_public_rep:
             sid = dict(rb).get('session_id')
+            # Votes are stored as (rating x vote_weight); divide back out so the
+            # displayed value is the true 0–10 rating, not the weighted total.
+            try:
+                _w = _get_vote_weight(resident_id)
+                _w = _w if isinstance(_w, int) and _w > 0 else 1
+            except Exception:
+                _w = 1
             if sid:
                 # Hexarchy ratings
                 cands = c.execute("SELECT id, name FROM candidates").fetchall()
                 cand_map = {r[0]: r[1] for r in cands}
                 h_rows = c.execute("SELECT target_id, rating FROM votes WHERE session_id=? AND vote_type='hexarchy'", (sid,)).fetchall()
-                hex_votes = [{'name': cand_map.get(r[0], 'Candidate '+str(r[0])), 'rating': round(float(r[1]),1)} for r in h_rows]
+                hex_votes = [{'name': cand_map.get(r[0], 'Candidate '+str(r[0])), 'rating': round(float(r[1])/_w,1)} for r in h_rows]
                 hex_votes.sort(key=lambda x: -x['rating'])
-                # Charity ratings
+                # Charity ratings — names come from election_charities (there is
+                # no plain 'charities' table; the wrong name silently blanked these).
                 try:
-                    chars = c.execute("SELECT id, name FROM charities").fetchall()
+                    chars = c.execute("SELECT id, name FROM election_charities").fetchall()
                     char_map = {r[0]: r[1] for r in chars}
                 except Exception: char_map = {}
                 ch_rows = c.execute("SELECT target_id, rating FROM votes WHERE session_id=? AND vote_type='charity'", (sid,)).fetchall()
-                char_votes = [{'name': char_map.get(r[0], 'Charity '+str(r[0])), 'rating': round(float(r[1]),1)} for r in ch_rows]
+                char_votes = [{'name': char_map.get(r[0], 'Charity '+str(r[0])), 'rating': round(float(r[1])/_w,1)} for r in ch_rows]
                 char_votes.sort(key=lambda x: -x['rating'])
-                # Democracy votes
-                d_rows = c.execute("SELECT proposal_id FROM resident_demo_votes WHERE resident_id=? AND vote_type='democracy'", (resident_id,)).fetchall()
-                dem_votes = [{'proposal_id': r[0]} for r in d_rows]
+                # Democracy votes — show proposal title and the rep's actual
+                # choice (yes/no/abstain). Democracy uses a choice, not a rating.
+                prop_rows = c.execute("SELECT id, title FROM proposals").fetchall()
+                prop_map = {r[0]: r[1] for r in prop_rows}
+                d_rows = c.execute("SELECT DISTINCT target_id, choice FROM votes WHERE session_id=? AND vote_type='democracy'", (sid,)).fetchall()
+                seen = set()
+                for r in d_rows:
+                    pid = r[0]; seen.add(pid)
+                    dem_votes.append({'proposal_id': pid,
+                                      'title': prop_map.get(pid, 'Proposal #'+str(pid)),
+                                      'choice': r[1]})
+                # Fall back to participation records for anything not in votes.
+                dr = c.execute("SELECT proposal_id FROM resident_demo_votes WHERE resident_id=? AND vote_type='democracy'", (resident_id,)).fetchall()
+                for r in dr:
+                    if r[0] not in seen:
+                        dem_votes.append({'proposal_id': r[0],
+                                          'title': prop_map.get(r[0], 'Proposal #'+str(r[0])),
+                                          'choice': None})
 
         prev_data = {}
         prev = c.execute("SELECT * FROM previous_elections ORDER BY applied_at DESC LIMIT 1").fetchone()
@@ -4166,9 +4432,16 @@ def admin_reset_votes():
         if t in ('democracy','all'):
             c.execute("DELETE FROM votes WHERE vote_type='democracy'")
             c.execute("DELETE FROM alliance_votes")
+            # These per-resident records also drive the "Vote cast" state; without
+            # clearing them a reset leaves ballots looking already-voted.
+            c.execute("DELETE FROM resident_demo_votes WHERE vote_type='democracy'")
+            c.execute("DELETE FROM resident_demo_votes WHERE vote_type='alliance'")
         if t == 'all':
             c.execute("DELETE FROM voter_sessions")
             c.execute("DELETE FROM resident_ballots")
+            # Belt-and-suspenders: wipe any remaining per-resident vote records.
+            try: c.execute("DELETE FROM resident_demo_votes")
+            except Exception: pass
         c.commit()
     return jsonify({'ok':True})
 
@@ -4341,7 +4614,7 @@ def personal_balance_page():
 
 @app.route("/api/personal-balance", methods=["POST"])
 def api_personal_balance():
-    """Return full balance breakdown for a resident."""
+    """Return a resident's balance; officials may inspect a target Res#."""
     try:    data = request.get_json(force=True)
     except: return jsonify({"error": "Invalid request"}), 400
     res_id  = str(data.get("residentId", "")).strip()
@@ -4350,8 +4623,17 @@ def api_personal_balance():
         return jsonify({"error": "Missing credentials"}), 400
     try: res_id_int = int(res_id)
     except: return jsonify({"error": "Invalid ID"}), 400
-    _r = _auth_resident(res_id_int, pw_raw)
-    if not _r: return jsonify({"error": "Auth failed"}), 401
+    viewer = _tax_authenticated_resident({})
+    viewer_id = int(viewer["res_num"]) if viewer else res_id_int
+    auth_pw = SESSION_MARKER if viewer else pw_raw
+    if not viewer and not _auth_resident(viewer_id, pw_raw): return jsonify({"error": "Auth failed"}), 401
+    target_raw = data.get("targetResId", viewer_id)
+    try: res_id_int = int(target_raw)
+    except: return jsonify({"error": "Invalid target Res#"}), 400
+    if res_id_int != viewer_id and not _is_auditor_or_hexarchy(viewer_id, auth_pw):
+        return jsonify({"error": "Not authorized — must be Hexarchy or Auditor"}), 403
+    _r = _get_resident(res_id_int)
+    if not _r: return jsonify({"error": f"Resident Res#{res_id_int} not found"}), 404
     bch_address = str(_r.get("bch_address","") or "").strip()
     import datetime as _dt
     yb  = int(_r.get("year_born") or 0)
@@ -4373,10 +4655,16 @@ def api_personal_balance():
     def _rv(k): return round(float(result.get(k) or 0), 2)
     a19 = float(result.get("a19") or 0)
     net = float(result.get("net_tax") or 0)
-    adj = round(net * a19, 2) if net > 0 else round(net, 2)
+    from ark_budget import result_balance
+    adj = result_balance(result, a19)
+    gross_benefits = sum(float(result.get(k) or 0) for k in ("ubi", "maternity", "marriage_bonus", "mort_assist", "disability_pay", "deputy_pay"))
+    total_taxes = sum(float(result.get(k) or 0) for k in ("child_tax", "sunlight_tax", "prop_tax", "wealth_tax", "charity_tax", "public_projects_tax"))
     taxes_owed = float(_r.get("taxes_owed") or 0)
-    total_with_fee, fee_pct, months_late, _ = calc_late_fee(taxes_owed, _r.get("last_paid") or "")
+    _, fee_pct, total_with_fee, months_late = calc_late_fee(taxes_owed, _r.get("last_paid") or "")
+    wealth = _wealth_estimate_data(res_id_int)
     return jsonify({
+        "wealthOutside": wealth["wealth_outside"], "wealthInside": wealth["wealth_inside"],
+        "wealthComplete": wealth["complete"],
         "resId": res_id_int, "firstName": str(_r.get("first_name") or ""),
         "lastName": str(_r.get("last_name") or ""), "age": age,
         "num_children": num_children, "total_sqft": int(sq1 + sq2),
@@ -4388,6 +4676,7 @@ def api_personal_balance():
         "sunlight_tax": _rv("sunlight_tax"), "wealth_tax": _rv("wealth_tax"),
         "charity_tax": _rv("charity_tax"), "public_projects_tax": _rv("public_projects_tax"),
         "netPayment": round(net, 2), "a19": round(a19, 6), "adjustedPayment": adj,
+        "grossBenefits": round(gross_benefits, 2), "adjustedBenefits": round(gross_benefits * a19, 2), "totalTaxes": round(total_taxes, 2),
         "taxesOwed": round(taxes_owed, 2), "taxesOwedWithFee": round(total_with_fee, 2),
         "lateFee": fee_pct, "monthsLate": months_late,
     })
@@ -4759,6 +5048,8 @@ def synd_delete_corp():
             except Exception as _ae: print(f"[AUDIT] {_ae}")
         c.execute("DELETE FROM corp_payments WHERE corp_id=?", (corp_id,))
         c.execute("DELETE FROM corp_members WHERE corp_id=?", (corp_id,))
+        _delete_media_files(SYND_MEDIA_DIR, dict(corp).get("images"), dict(corp).get("video"),
+                            dict(corp).get("pdf"), dict(corp).get("logo"), dict(corp).get("banner"))
         c.execute("DELETE FROM corporations WHERE corp_id=?", (corp_id,))
         conn.commit(); conn.close()
         return jsonify({"success": True})
@@ -7706,6 +7997,151 @@ def _check_property_auth(res_id, pw_raw):
     can_edit = is_hex or is_aud
     return {"authorized": True, "can_edit": can_edit, "role": role, "error": ""}
 
+@app.route("/wealth-tax-estimates")
+def wealth_tax_estimates_page():
+    return Response(open(os.path.join(BASE_DIR,"templates","wealth_tax_estimates.html"),encoding="utf-8").read(), mimetype="text/html")
+
+@app.route("/api/wealth-tax-estimate", methods=["POST"])
+def wealth_tax_estimate():
+    """Auditor/Hexarchy only. Sum a resident's wealth across:
+      - property values from the transaction ledger (latest owner per lot),
+      - Ark construction bonds they hold,
+      - coin aurum invested across live syndication series.
+    Returns each component and the total, for a wealth-tax estimate."""
+    try: data = request.get_json(force=True)
+    except: return jsonify({"error": "Invalid request"}), 400
+    caller = data.get("residentId"); pw = str(data.get("password", "")).strip()
+    try: caller = int(caller)
+    except: return jsonify({"error": "Invalid ID"}), 400
+    if not _is_auditor_or_hexarchy(caller, pw):
+        return jsonify({"error": "Only an Auditor or Hexarchy member can use this."}), 403
+    try:
+        raw_target = data.get("targetRes")
+        target = int(raw_target)
+        if isinstance(raw_target, bool) or str(raw_target).strip() != str(target) or target <= 0:
+            raise ValueError()
+    except: return jsonify({"error": "Enter a valid resident number."}), 400
+    return jsonify(_wealth_estimate_data(target))
+
+def _wealth_estimate_data(target):
+    warnings = []
+
+    # 1) Property — current holdings from the transaction ledger. Latest
+    #    transaction per property number decides the owner; value = amount_k*1000.
+    property_total = 0.0; property_items = []
+    conn = _res_db()
+    if conn:
+        try:
+            rows = conn.execute(
+                "SELECT property_num, owner_id, amount_k, address FROM properties "
+                "WHERE property_num IS NOT NULL AND property_num<>'' ORDER BY id").fetchall()
+            latest = {}
+            for r in rows:
+                key = str(r["property_num"]).strip()
+                if key: latest[key] = r   # later row wins = latest transaction
+            for key, r in latest.items():
+                if int(r["owner_id"] or 0) == target:
+                    val = float(r["amount_k"] or 0) * 1000.0
+                    property_total += val
+                    property_items.append({"property": key, "address": r["address"] or "", "value": round(val, 2)})
+        except Exception as e:
+            print(f"[WARN] wealth property: {e}")
+            property_total = 0.0; property_items = []
+            warnings.append('Property records could not be loaded.')
+        finally:
+            conn.close()
+    else:
+        warnings.append('Property records could not be loaded.')
+
+    # 2) Construction bonds — bonds table keyed by buyer_tag "Res#N".
+    bond_total = 0.0; bond_items = []
+    conn = _res_db()
+    if conn:
+        try:
+            brows = conn.execute("SELECT serial_num, amount_k FROM bonds WHERE buyer_tag=?",
+                                 (f"Res#{target}",)).fetchall()
+            for b in brows:
+                val = float(b["amount_k"] or 0) * 1000.0
+                bond_total += val
+                bond_items.append({"serial": b["serial_num"], "value": round(val, 2)})
+        except Exception as e:
+            print(f"[WARN] wealth bonds: {e}")
+            bond_total = 0.0; bond_items = []
+            warnings.append('Construction bond records could not be loaded.')
+        finally:
+            conn.close()
+    else:
+        warnings.append('Construction bond records could not be loaded.')
+
+    # 3) Coin aurum — invested across live syndication series.
+    aurum_total = 0.0; aurum_items = []
+    sconn = None
+    try:
+        sconn = _init_series_db()
+        hrows = sconn.execute(
+            "SELECT h.aurum_qty, h.invested_usd, s.name sname, s.corp_id, c.name company "
+            "FROM series_holdings h JOIN coin_series s ON s.id=h.series_id "
+            "LEFT JOIN corporations c ON c.corp_id=s.corp_id "
+            "WHERE h.res_id=? AND h.status!='retired' AND s.status!='retired'", (target,)).fetchall()
+        for h in hrows:
+            val = float(h["invested_usd"] or 0)
+            aurum_total += val
+            aurum_items.append({"series": h["sname"], "company": h["company"] or ('Corporation #'+str(h["corp_id"])), "aurum": round(float(h["aurum_qty"] or 0), 2),
+                                "value": round(val, 2)})
+    except Exception as e:
+        print(f"[WARN] wealth aurum: {e}")
+        aurum_total = 0.0; aurum_items = []
+        warnings.append('Coin Aurum records could not be loaded.')
+    finally:
+        if sconn: sconn.close()
+
+    # 4) Arena investments — confirmed positions in the durable arena ledger,
+    #    linked to this resident via the arena account's res_num. Only counts
+    #    arena users who linked their Arkology res#.
+    arena_total = 0.0; arena_items = []
+    aconn = None
+    try:
+        aconn = _arena_db()
+        arows = aconn.execute(
+            "SELECT l.usd, l.company_name, l.type, l.event_name "
+            "FROM arena_ledger l JOIN arena_users u ON u.id = l.buyer_id "
+            "WHERE u.res_num = ?", (target,)).fetchall()
+        for a in arows:
+            val = float(a["usd"] or 0)
+            arena_total += val
+            arena_items.append({"company": a["company_name"] or "", "type": a["type"] or "",
+                                "event": a["event_name"] or "", "value": round(val, 2)})
+    except Exception as e:
+        print(f"[WARN] wealth arena: {e}")
+        arena_total = 0.0; arena_items = []
+        warnings.append('Arena investment records could not be loaded.')
+    finally:
+        if aconn: aconn.close()
+
+    info = _get_lookup_resident(target)
+    # Sum the displayed cents so the source rows, subtotals and total agree.
+    property_total = sum(round(i['value']*100) for i in property_items)/100
+    bond_total = sum(round(i['value']*100) for i in bond_items)/100
+    aurum_total = sum(round(i['value']*100) for i in aurum_items)/100
+    arena_total = sum(round(i['value']*100) for i in arena_items)/100
+    total = property_total + bond_total + aurum_total + arena_total
+    outside = round(float((_get_resident(target) or {}).get('wealth_m') or 0)*1000000, 2)
+    rate, monthly = calc_wealth_tax((outside+total)/1000000)
+    return {
+        "wealth_outside": outside, "wealth_inside": round(total,2),
+        "combined_wealth": round(outside+total,2),
+        "estimated_wealth_tax_monthly": monthly, "estimated_wealth_tax_rate": rate,
+        "targetRes": target,
+        "name": info["name"] if info else "",
+        "found": bool(info) or bool(property_items or bond_items or aurum_items or arena_items),
+        "property": {"total": round(property_total, 2), "items": property_items},
+        "bonds": {"total": round(bond_total, 2), "items": bond_items},
+        "aurum": {"total": round(aurum_total, 2), "items": aurum_items},
+        "arena": {"total": round(arena_total, 2), "items": arena_items},
+        "grand_total": round(total, 2),
+        "complete": not warnings, "warnings": warnings,
+    }
+
 @app.route("/property-database")
 def property_database_page():
     return Response(open(os.path.join(BASE_DIR,"templates","property_database.html"),encoding="utf-8").read(), mimetype="text/html")
@@ -9129,11 +9565,27 @@ def liquid_status():
         "myReceived": my_received,
         "leaderboard": leaderboard,
         "totalSlotsUsed": total_slots,
+        # When an election is live, endorsement changes are locked (anti-exploit).
+        "electionRunning": _election_is_running(),
         # Election page compat
         "repResId":  rep_res_id,
         "repName":   rep_name,
         "isSelfRep": is_self_rep
     })
+
+def _election_is_running():
+    """True if ANY election round (hexarchy / charity / democracy) is currently
+    open. Used to lock liquid-democracy endorsement changes during voting — a
+    resident could otherwise vote with high endorsement weight, then move those
+    endorsements to someone who votes again, multiplying their power."""
+    try:
+        with get_election_db() as c:
+            rows = c.execute(
+                "SELECT value FROM election_state WHERE key IN ('hexarchy_open','charity_open','democracy_open')"
+            ).fetchall()
+        return any(str(r[0]) == '1' for r in rows)
+    except Exception:
+        return False
 
 @app.route("/api/liquid/endorse", methods=["POST"])
 def liquid_endorse():
@@ -9142,6 +9594,10 @@ def liquid_endorse():
     if auth == "immigration_required": return jsonify({"error": "Immigration interview required to participate in liquid democracy."}), 403
     if not auth: return jsonify({"error":"Auth failed"}),401
     res_id, _ = auth
+    # Locked while an election is running (prevents vote-power multiplication by
+    # re-assigning endorsements mid-election).
+    if _election_is_running():
+        return jsonify({"error":"Endorsements are locked while an election is in progress. You can change them after voting closes."}),403
 
     if data.get("selfRepresent"):
         with get_election_db() as c:
@@ -9188,6 +9644,8 @@ def liquid_remove_endorsement():
     if auth == "immigration_required": return jsonify({"error": "Immigration interview required to participate in liquid democracy."}), 403
     if not auth: return jsonify({"error":"Auth failed"}),401
     res_id, _ = auth
+    if _election_is_running():
+        return jsonify({"error":"Endorsements are locked while an election is in progress. You can change them after voting closes."}),403
     try: slot = int(data.get("slot"))
     except: return jsonify({"error":"Invalid slot"}),400
     with get_election_db() as c:
@@ -10814,6 +11272,14 @@ def hexarchy_page():
 def hexarchy_member_page(res_id):
     return Response(open(os.path.join(BASE_DIR,"templates","hexarchy_member.html"),encoding="utf-8").read(), mimetype="text/html")
 
+@app.route("/hex/idea/<int:idea_id>")
+def hex_idea_detail_page(idea_id):
+    return Response(open(os.path.join(BASE_DIR,"templates","hex_idea_detail.html"),encoding="utf-8").read(), mimetype="text/html")
+
+@app.route("/hex/complaint/<int:cid>")
+def hex_complaint_detail_page(cid):
+    return Response(open(os.path.join(BASE_DIR,"templates","hex_complaint_detail.html"),encoding="utf-8").read(), mimetype="text/html")
+
 @app.route("/api/hex/profile/<int:res_id>", methods=["GET"])
 def hex_get_profile(res_id):
     conn = _get_hex_db()  # _get_hex_db creates all tables including ratings
@@ -10989,6 +11455,9 @@ def hex_add_candidate():
         rid, real_name = _hex_auth_resident(res_id, pw_raw)
         if not rid:
             return jsonify({"error":"Authentication failed."}), 401
+        primary = app.extensions.get('primary_election')
+        if primary and rid not in primary.people():
+            return jsonify(error='Pass the immigration interview before submitting a primary candidate profile.'), 403
         slogan   = str(data.get("slogan","")).strip()[:100]
         bio      = str(data.get("bio","")).strip()[:3600]
         policies = [(str(data.get(f"policy{i}","")).strip()[:60]) for i in range(1,7)]
@@ -11042,10 +11511,10 @@ def hex_add_candidate():
             with get_election_db() as ec:
                 existing_cand = ec.execute("SELECT id FROM candidates WHERE res_num=?", (rid,)).fetchone()
                 if existing_cand:
-                    ec.execute("UPDATE candidates SET name=?,platform=?,active=1 WHERE res_num=?",
+                    ec.execute("UPDATE candidates SET name=?,platform=? WHERE res_num=?",
                                (real_name, slogan or bio[:100], rid))
                 else:
-                    ec.execute("INSERT INTO candidates (name,platform,res_num,active) VALUES (?,?,?,1)",
+                    ec.execute("INSERT INTO candidates (name,platform,res_num,active) VALUES (?,?,?,0)",
                                (real_name, slogan or bio[:100], rid))
                 ec.commit()
         except Exception as ce:
@@ -11061,8 +11530,14 @@ def hex_get_candidates():
     name_map = {r['res_num']: (r.get('first_name','')+' '+r.get('last_name','')).strip() for r in _get_all_active_residents()}
     conn = _get_hex_db()
     profiles = conn.execute("SELECT * FROM hex_profiles ORDER BY res_id").fetchall()
-    hex_ids = {row[0] for row in conn.execute("SELECT res_num FROM gov_employees WHERE LOWER(hexarchy) IN ('yes','y','true','1') AND LOWER(active) IN ('yes','y','true','1')").fetchall()}
     conn.close()
+    hex_ids = set()
+    gov_conn = _res_db()
+    if gov_conn:
+        try:
+            hex_ids = {row[0] for row in gov_conn.execute("SELECT res_num FROM gov_employees WHERE LOWER(hexarchy) IN ('yes','y','true','1') AND LOWER(active) IN ('yes','y','true','1')").fetchall()}
+        finally:
+            gov_conn.close()
     out = []
     for p in profiles:
         p = dict(p)
@@ -14002,6 +14477,8 @@ def art_delete_project():
     if not (is_hex or is_auth or is_creator):
         conn.close(); return jsonify({"error":"Not authorized"}), 403
     title = proj["title"]
+    _delete_media_files(ART_DIR, dict(proj).get("images"), dict(proj).get("video"),
+                        dict(proj).get("pdf"), dict(proj).get("banner"), dict(proj).get("profile_pic"))
     conn.execute("DELETE FROM art_project_artists WHERE project_id=?", (pid,))
     conn.execute("DELETE FROM art_projects WHERE id=?", (pid,))
     conn.commit(); conn.close()
@@ -14029,6 +14506,8 @@ def dev_delete_project():
     if not (is_hex or is_auth or is_creator):
         conn.close(); return jsonify({"error":"Not authorized"}), 403
     title = proj["title"]
+    _delete_media_files(DEV_DIR, dict(proj).get("images"), dict(proj).get("video"),
+                        dict(proj).get("pdf"), dict(proj).get("banner"), dict(proj).get("profile_pic"))
     conn.execute("DELETE FROM dev_project_contractors WHERE project_id=?", (pid,))
     conn.execute("DELETE FROM dev_projects WHERE id=?", (pid,))
     conn.commit(); conn.close()
@@ -14057,6 +14536,9 @@ def edu_delete_school():
         conn.close(); return jsonify({"error":"Not authorized"}), 403
     name = school["name"]
     conn.execute("DELETE FROM school_ratings WHERE school_id=?", (sid,))
+    _delete_media_files(EDU_DIR, dict(school).get("images"), dict(school).get("video"),
+                        dict(school).get("pdf"), dict(school).get("curriculum_pdf"),
+                        dict(school).get("banner"), dict(school).get("logo"))
     conn.execute("DELETE FROM schools WHERE id=?", (sid,))
     conn.commit(); conn.close()
     if is_hex:
@@ -14084,6 +14566,9 @@ def health_delete_facility():
         conn.close(); return jsonify({"error":"Not authorized"}), 403
     name = fac["name"]
     conn.execute("DELETE FROM health_ratings WHERE facility_id=?", (fid,))
+    _delete_media_files(HEALTH_DIR, dict(fac).get("images"), dict(fac).get("video"),
+                        dict(fac).get("pdf"), dict(fac).get("brochure_pdf"),
+                        dict(fac).get("banner"), dict(fac).get("logo"))
     conn.execute("DELETE FROM health_facilities WHERE id=?", (fid,))
     conn.commit(); conn.close()
     if is_hex:
@@ -15388,15 +15873,25 @@ def series_issue():
     if not rid: return jsonify({"error":"Only the CEO can issue a coin series."}), 403
     corp_id  = int(data.get("corpId", 0))
     name     = str(data.get("name","")).strip() or "Series"
-    price    = float(data.get("priceUsd", 0))
-    total    = float(data.get("totalAurum", 0))
-    royalty  = float(data.get("royaltyPct", 0))
-    multiple = float(data.get("capMultiple", 3))
-    treasury = str(data.get("treasuryBch","")).strip()
-    if price <= 0 or total <= 0: return jsonify({"error":"Price and aurum quantity must be positive."}), 400
-    if royalty <= 0: return jsonify({"error":"Revenue share must be positive."}), 400
-    if not (1.0 <= multiple <= 6.0): return jsonify({"error":"Cap multiple must be between 1x and 6x."}), 400
+    try:
+        yield_pct = float(data.get("yieldPct", 0))
+        royalty = float(data.get("royaltyPct", 0))
+        multiple = float(data.get("capMultiple", 3))
+        if not all(math.isfinite(v) for v in (yield_pct,royalty,multiple)) or yield_pct<=0 or royalty<=0 or not 1<=multiple<=6:
+            raise ValueError()
+    except (ValueError, TypeError):
+        return jsonify({"error":"Enter a positive annual yield and revenue share, and a cap from 1x to 6x."}),400
+    treasury = str(data.get("treasuryBch", "")).strip()
     conn = _init_series_db()
+    corp = conn.execute("SELECT est_monthly_revenue FROM corporations WHERE corp_id=?",(corp_id,)).fetchone()
+    annual = float(corp["est_monthly_revenue"] or 0)*12 if corp else 0
+    if not math.isfinite(annual) or annual<=0:
+        conn.close()
+        return jsonify({"error":"Set the corporation's current monthly revenue before issuing Aurum."}),400
+    # Retain the existing unit definition ($1,000 annual revenue at issuance).
+    # Derive supply instead of allowing a contradictory independent quantity.
+    price = 100000.0/yield_pct
+    total = annual*royalty/100/1000
     load = _series_royalty_load(conn, corp_id)
     if load + royalty > SERIES_AGG_ROYALTY_MAX + 1e-9:
         conn.close()
@@ -15431,6 +15926,9 @@ def series_close():
 
 @app.route("/api/series/purchase", methods=["POST"])
 def series_purchase():
+    # Settlement for coin series is paused (like the other payment paths); the
+    # pause must come BEFORE any input handling so the endpoint is uniformly
+    # closed. Re-enable by replacing this with the real purchase flow.
     return payment_unavailable()
 
 @app.route("/api/series/confirm-purchase", methods=["POST"])
@@ -15473,6 +15971,7 @@ def _arena_db():
 
 def _arena_init():
     c = _arena_db()
+    c.execute("CREATE TABLE IF NOT EXISTS arena_attendance(event_id INTEGER NOT NULL,user_id INTEGER NOT NULL,status TEXT NOT NULL CHECK(status IN ('attending','hidden')),PRIMARY KEY(event_id,user_id))")
     c.executescript("""
     CREATE TABLE IF NOT EXISTS arena_users(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -15521,6 +16020,10 @@ def _arena_init():
     for col in ("btc_address", "bch_address"):
         try: c.execute(f"ALTER TABLE arena_users ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
         except: pass
+    # Optional Arkology resident number, to link an arena account to a citizen's
+    # wealth (property, bonds, aurum) for the Wealth Tax Estimate tool. 0 = none.
+    try: c.execute("ALTER TABLE arena_users ADD COLUMN res_num INTEGER NOT NULL DEFAULT 0")
+    except: pass
     # Per-corporation payment details (S: payment is per-corp, not per-event).
     # bch_address + paypal_handle join the existing btc_address column.
     for col in ("bch_address", "paypal_handle"):
@@ -15541,6 +16044,9 @@ def _arena_init():
     for col in ("btc_rate", "bch_rate"):
         try: c.execute(f"ALTER TABLE arena_auctions ADD COLUMN {col} REAL DEFAULT 0")
         except: pass
+    try: c.execute("ALTER TABLE arena_auctions ADD COLUMN pricing_mode TEXT NOT NULL DEFAULT 'price'")
+    except sqlite3.OperationalError as exc:
+        if 'duplicate column' not in str(exc).lower(): raise
     try: c.execute("ALTER TABLE arena_auctions ADD COLUMN rate_ts REAL DEFAULT 0")
     except: pass
     # The original arena_purchases.method CHECK only allowed ('btc','usd').
@@ -15649,7 +16155,29 @@ def _arena_ticks(a, now):
 
 def _arena_cur(a, t):
     if a["type"] == "bond": return min(a["lim"], a["start"] + t * a["step"])
+    if dict(a).get('pricing_mode')=='yield':
+        return 100000.0/min(a['lim'],a['start']+t*a['step'])
     return max(a["lim"], a["start"] - t * a["step"])
+
+def _arena_auto_end(conn):
+    """End any LIVE auction that has reached its limit (bond hit max rate, RBF hit
+    floor price). Called from the verifier loop, so it happens automatically.
+    Payments already in flight still verify because the frozen rate and the
+    per-purchase amounts are unchanged; new purchases against an ended auction
+    are rejected elsewhere. Returns the number ended."""
+    now = _time.time()
+    ended = 0
+    rows = conn.execute("SELECT * FROM arena_auctions WHERE status='live'").fetchall()
+    for a in rows:
+        t = _arena_ticks(a, now)
+        cur = _arena_cur(a, t)
+        at_limit = (cur >= a["lim"]) if a["type"] == "bond" else (cur <= (100000.0/a['lim'] if dict(a).get('pricing_mode')=='yield' else a['lim']))
+        if at_limit:
+            conn.execute("UPDATE arena_auctions SET status='ended', ended_ts=? WHERE company_id=? AND status='live'",
+                         (now, a["company_id"]))
+            ended += 1
+    if ended: conn.commit()
+    return ended
 
 def _arena_sold(conn, cid):
     r = conn.execute("""SELECT COALESCE(SUM(CASE WHEN type='bond' THEN usd ELSE 0 END),0) b,
@@ -15706,7 +16234,8 @@ def _arena_ser_company(conn, c, viewer, is_event_admin):
         d["auction"]["cur"] = _arena_cur(a, t)
         d["auction"]["ticks"] = t
         if a["type"] == "rbf":
-            d["auction"]["price_per_pct"] = _arena_cur(a, t)
+            d["auction"]["price_per_1k"] = _arena_cur(a, t)   # $ per $1,000 of revenue
+            d['auction']['yield_pct']=100000.0/d['auction']['price_per_1k'] if d['auction']['price_per_1k']>0 else 0
             d["auction"]["remaining_pct"] = max(0.0, (a["total_pct"] or 0) - d["sold"]["rbf_pct"])
     return d
 
@@ -15728,6 +16257,8 @@ def arena_register():
     except: invest = 0
     btc_addr = str(d.get("btcAddress", "")).strip()
     bch_addr = str(d.get("bchAddress", "")).strip()
+    try: res_num = int(d.get("resNum") or 0)
+    except: res_num = 0
     if len(un) < ARENA_USERNAME_MIN: return jsonify({"error": f"Username must be at least {ARENA_USERNAME_MIN} characters."}), 400
     if len(pw) < ARENA_PASSWORD_MIN: return jsonify({"error": f"Password must be at least {ARENA_PASSWORD_MIN} characters."}), 400
     if not first or not last: return jsonify({"error": "First and last name are required."}), 400
@@ -15737,13 +16268,13 @@ def arena_register():
         if conn.execute("SELECT 1 FROM arena_users WHERE username=? COLLATE NOCASE", (un,)).fetchone():
             return jsonify({"error": "That username is taken."}), 409
         salt = _secrets.token_hex(16)
-        cur = conn.execute("INSERT INTO arena_users (username,salt,hash,first,last,city,invest_year,btc_address,bch_address) VALUES (?,?,?,?,?,?,?,?,?)",
-                           (un, salt, _arena_hash(salt, pw), first, last, city, invest, btc_addr, bch_addr))
+        cur = conn.execute("INSERT INTO arena_users (username,salt,hash,first,last,city,invest_year,btc_address,bch_address,res_num) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                           (un, salt, _arena_hash(salt, pw), first, last, city, invest, btc_addr, bch_addr, res_num))
         tok = _secrets.token_hex(24)
         conn.execute("INSERT INTO arena_sessions (token,user_id) VALUES (?,?)", (tok, cur.lastrowid))
         conn.commit()
         return jsonify({"token": tok, "username": un, "first": first, "last": last, "city": city,
-                        "investYear": invest, "btcAddress": btc_addr, "bchAddress": bch_addr})
+                        "investYear": invest, "btcAddress": btc_addr, "bchAddress": bch_addr, "resNum": res_num})
     finally:
         conn.close()
 
@@ -15761,7 +16292,50 @@ def arena_login():
         conn.commit()
         return jsonify({"token": tok, "username": u["username"], "first": u["first"], "last": u["last"],
                         "city": u["city"], "investYear": u["invest_year"],
-                        "btcAddress": u["btc_address"], "bchAddress": u["bch_address"]})
+                        "btcAddress": u["btc_address"], "bchAddress": u["bch_address"],
+                        "resNum": (u["res_num"] if "res_num" in u.keys() else 0)})
+    finally:
+        conn.close()
+
+@app.route("/arena/api/profile", methods=["GET"])
+def arena_profile_get():
+    conn = _arena_db()
+    try:
+        u = _arena_user(conn)
+        if not u: return jsonify({"error": "Sign in required."}), 401
+        return jsonify({"username": u["username"], "first": u["first"], "last": u["last"],
+                        "city": u["city"], "investYear": u["invest_year"],
+                        "btcAddress": u["btc_address"], "bchAddress": u["bch_address"],
+                        "resNum": (u["res_num"] if "res_num" in u.keys() else 0)})
+    finally:
+        conn.close()
+
+@app.route("/arena/api/profile", methods=["POST"])
+def arena_profile_update():
+    """Edit the signed-in arena user's profile (name, city, expected investment,
+    payout addresses, and optional Arkology resident number)."""
+    conn = _arena_db()
+    try:
+        u = _arena_user(conn)
+        if not u: return jsonify({"error": "Sign in required."}), 401
+        d = request.get_json(force=True)
+        first = str(d.get("first", u["first"])).strip()
+        last  = str(d.get("last", u["last"])).strip()
+        city  = str(d.get("city", u["city"])).strip()
+        if not first or not last: return jsonify({"error": "First and last name are required."}), 400
+        if not city: return jsonify({"error": "City is required."}), 400
+        try: invest = float(d.get("investYear") or 0)
+        except: invest = 0
+        btc = str(d.get("btcAddress", "")).strip()
+        bch = str(d.get("bchAddress", "")).strip()
+        try: res_num = int(d.get("resNum") or 0)
+        except: res_num = 0
+        conn.execute("""UPDATE arena_users SET first=?,last=?,city=?,invest_year=?,
+                        btc_address=?,bch_address=?,res_num=? WHERE id=?""",
+                     (first, last, city, invest, btc, bch, res_num, u["id"]))
+        conn.commit()
+        return jsonify({"ok": True, "first": first, "last": last, "city": city,
+                        "investYear": invest, "btcAddress": btc, "bchAddress": bch, "resNum": res_num})
     finally:
         conn.close()
 
@@ -15779,14 +16353,41 @@ def arena_events_list():
     conn = _arena_db()
     try:
         out = []
+        viewer=_arena_user(conn)
+        attendance={r['event_id']:r['status'] for r in conn.execute('SELECT event_id,status FROM arena_attendance WHERE user_id=?',(viewer['id'],))} if viewer else {}
         for e in conn.execute("SELECT * FROM arena_events ORDER BY id DESC"):
             n = conn.execute("SELECT COUNT(*) c FROM arena_companies WHERE event_id=? AND status='approved'", (e["id"],)).fetchone()["c"]
             owner = conn.execute("SELECT username FROM arena_users WHERE id=?", (e["owner_id"],)).fetchone()["username"]
             out.append({"id": e["id"], "city": e["city"], "venue": e["venue"], "date": e["date"],
-                        "time": e["time"], "owner": owner, "companies": n})
+                        "time": e["time"], "owner": owner, "companies": n,'attendance':attendance.get(e['id'],'')})
+        out.sort(key=lambda e:e['attendance']!='attending')
         return jsonify(out)
     finally:
         conn.close()
+
+@app.route('/arena/api/events/<int:eid>/attendance',methods=['POST'])
+def arena_event_attendance(eid):
+    conn=_arena_db()
+    try:
+        user=_arena_user(conn)
+        if not user: return jsonify(error='Sign in to save your attendance.'),401
+        if not conn.execute('SELECT 1 FROM arena_events WHERE id=?',(eid,)).fetchone(): return jsonify(error='No such event.'),404
+        status=(request.get_json() or {}).get('status')
+        if status not in ('attending','hidden',''): return jsonify(error='Invalid attendance choice.'),400
+        if status:
+            conn.execute('INSERT INTO arena_attendance VALUES (?,?,?) ON CONFLICT(event_id,user_id) DO UPDATE SET status=excluded.status',(eid,user['id'],status))
+        else: conn.execute('DELETE FROM arena_attendance WHERE event_id=? AND user_id=?',(eid,user['id']))
+        conn.commit();return jsonify(ok=True)
+    finally: conn.close()
+
+def _arena_attendance_totals(conn,eid):
+    amounts=[]
+    for row in conn.execute("SELECT u.invest_year FROM arena_attendance a JOIN arena_users u ON u.id=a.user_id WHERE a.event_id=? AND a.status='attending'",(eid,)):
+        try: amount=float(row[0] or 0)
+        except (ValueError,TypeError): amount=0
+        amounts.append(amount if math.isfinite(amount) and amount>0 else 0)
+    count=len(amounts);total=sum(amounts)
+    return dict(count=count,total=total,average=total/count if count else 0)
 
 @app.route("/arena/api/events", methods=["POST"])
 def arena_events_create():
@@ -15827,12 +16428,25 @@ def arena_event_detail(eid):
         out = {"id": e["id"], "city": e["city"], "venue": e["venue"], "date": e["date"], "time": e["time"],
                "owner": owner, "isAdmin": is_admin, "btcRate": e["btc_rate"], "usdHandle": e["usd_handle"],
                "now": _time.time(), "companies": visible}
+        if viewer and (is_admin or any(c['owner_id']==viewer['id'] for c in cos)):
+            out['attendanceTotals']=_arena_attendance_totals(conn,eid)
         if viewer:
             ps = conn.execute("""SELECT p.*, c.name cname FROM arena_purchases p
                                  JOIN arena_companies c ON c.id=p.company_id
                                  WHERE p.event_id=? AND p.buyer_id=? AND p.status!='void' ORDER BY p.id DESC""",
                               (eid, viewer["id"])).fetchall()
-            out["myPurchases"] = [dict(p) for p in ps]
+            mp = []
+            for p in ps:
+                pd = dict(p)
+                # Rebuild the wallet URI for pending crypto purchases so the
+                # portfolio can offer "copy payment" any time later.
+                if pd.get("method") in ("btc", "bch") and pd.get("addr") and pd.get("sats"):
+                    scheme = "bitcoin" if pd["method"] == "btc" else "bitcoincash"
+                    bare = pd["addr"].split(":", 1)[1] if ":" in pd["addr"] else pd["addr"]
+                    pd["uri"] = f"{scheme}:{bare}?amount={pd['sats']/1e8:.8f}"
+                    pd["amount"] = f"{pd['sats']/1e8:.8f}"
+                mp.append(pd)
+            out["myPurchases"] = mp
         if viewer and (is_admin or any(c["owner_id"] == viewer["id"] for c in cos)):
             manage_ids = [c["id"] for c in cos if is_admin or c["owner_id"] == viewer["id"]]
             qm = ",".join("?" * len(manage_ids)) or "0"
@@ -15861,7 +16475,11 @@ def arena_event_edit(eid):
                 return jsonify({"error": 'Type "delete" to confirm.'}), 400
             conn.execute("DELETE FROM arena_purchases WHERE event_id=?", (eid,))
             conn.execute("DELETE FROM arena_auctions WHERE company_id IN (SELECT id FROM arena_companies WHERE event_id=?)", (eid,))
+            # Remove uploaded company media (images/video/pdf) before deleting rows.
+            for _co in conn.execute("SELECT images, video, pdf FROM arena_companies WHERE event_id=?", (eid,)).fetchall():
+                _delete_media_files(ARENA_MEDIA, dict(_co).get("images"), dict(_co).get("video"), dict(_co).get("pdf"))
             conn.execute("DELETE FROM arena_companies WHERE event_id=?", (eid,))
+            conn.execute('DELETE FROM arena_attendance WHERE event_id=?',(eid,))
             conn.execute("DELETE FROM arena_events WHERE id=?", (eid,))
             # NOTE: arena_ledger is intentionally NOT touched — confirmed
             # investments survive event deletion (they represent real money).
@@ -16012,9 +16630,18 @@ def arena_my_investments():
                  "txid": r["txid"] or "", "confirmed_ts": r["confirmed_ts"]}
             if r["type"] == "bond":
                 d["rate_pct"] = float(r["rate"] or 0)
+                # Amortized 10-yr quarterly — self-contained, same as everywhere else.
+                d["quarterly"] = round(_arena_bond_quarterly(float(r["usd"] or 0), d["rate_pct"]), 2)
             else:
                 d["revenue_pct"] = float(r["pct"] or 0)
                 d["cap_total"] = round(float(r["usd"] or 0) * float(r["cap_mult"] or 0), 2)
+                # RBF quarterly needs current revenue; use the live company if it
+                # still exists (else leave None — it depends on revenue).
+                live = conn.execute("SELECT revenue FROM arena_companies WHERE id=?", (r["company_id"],)).fetchone()
+                if live and live["revenue"]:
+                    d["quarterly"] = round(float(live["revenue"]) * d["revenue_pct"] / 100.0 / 4.0, 2)
+                else:
+                    d["quarterly"] = None
             out.append(d)
         return jsonify({"investments": out, "total": round(sum(x["usd"] for x in out), 2), "count": len(out)})
     finally:
@@ -16331,15 +16958,20 @@ def arena_auction_config(cid):
         def num(k, fb):
             try: return float(d.get(k, fb))
             except: return fb
+        pricing_mode='price'
         if typ == "bond":
             start, step, lim = num("start", 5), num("step", 0.25), num("lim", 12)
             if not (step > 0 and lim >= start > 0): return jsonify({"error": "Need start>0, step>0, max≥start."}), 400
             vals = (cid, typ, num("intervalMin", 15), start, step, lim, 0, 0, 0)
         else:
-            base = (c["revenue"] / 100 / 0.03) if c["revenue"] else 1000
-            start = num("start", round(base)); step = num("step", round(base / 20) or 1)
-            lim = num("lim", round(c["revenue"] / 100 / 0.24) if c["revenue"] else 100)
-            if not (step > 0 and 0 < lim <= start): return jsonify({"error": "Need start≥floor>0, step>0."}), 400
+            if any(k in d for k in ('yieldStart','yieldStep','yieldMax')) or not any(k in d for k in ('start','step','lim')):
+                pricing_mode='yield'
+                try: start=float(d.get('yieldStart',3));step=float(d.get('yieldStep',0.25));lim=float(d.get('yieldMax',24))
+                except (ValueError,TypeError): return jsonify(error='Enter numeric yield percentages.'),400
+                if not (0<start<=lim and step>0): return jsonify(error='Starting yield must be positive, maximum yield must be at least the starting yield, and the yield increment must be positive.'),400
+            else:
+                start=num('start',100000/3);step=num('step',1000);lim=num('lim',100000/24)
+                if not (step>0 and 0<lim<=start): return jsonify(error='Need start≥floor>0, step>0.'),400
             vals = (cid, typ, num("intervalMin", 15), start, step, lim, num("totalPct", 5), num("lotPct", 0.25), num("capMult", 3))
         if not all(math.isfinite(v) for v in vals[2:]) or vals[2]<=0:
             return jsonify(error='Auction values must be finite and the tick interval must be greater than zero.'),400
@@ -16351,6 +16983,7 @@ def arena_auction_config(cid):
                           start=excluded.start, step=excluded.step, lim=excluded.lim, total_pct=excluded.total_pct,
                           lot_pct=excluded.lot_pct, cap_mult=excluded.cap_mult, status='ready',
                           start_ts=NULL, paused_total=0, pause_started=NULL, ended_ts=NULL""", vals)
+        conn.execute('UPDATE arena_auctions SET pricing_mode=? WHERE company_id=?',(pricing_mode,cid))
         conn.commit(); return jsonify({"ok": True})
     finally:
         conn.close()
@@ -16431,23 +17064,31 @@ def arena_purchase(cid):
             if usd_amt <= 0: return jsonify({"error": "Enter an amount to lend."}), 400
             fields["rate"] = cur
         else:
-            # RBF: the auction's falling value is the PRICE PER 1% of revenue.
-            # The investor enters DOLLARS; the server derives the % of revenue
-            # that buys at the current (authoritative) price. Never trust a
-            # client-sent %.
-            price_per_pct = cur
-            if price_per_pct <= 0:
+            # RBF: the auction's falling value is the PRICE PER $1,000 OF ANNUAL
+            # REVENUE (comparable across companies of any size). The investor
+            # enters DOLLARS; the server derives how much revenue-share that buys
+            # at the current authoritative price, then the % of revenue it equals.
+            price_per_1k = cur
+            if price_per_1k <= 0:
                 return jsonify({"error": "The price is currently zero; wait for the next tick."}), 400
+            rev = float(c["revenue"] or 0)
+            if rev <= 0:
+                return jsonify({"error": "This company has no stated revenue, so RBF can't be priced."}), 400
             try: usd_amt = float(d.get("usd") or 0)
             except: usd_amt = 0
             if usd_amt <= 0: return jsonify({"error": "Enter an amount to invest."}), 400
-            pct = usd_amt / price_per_pct
+            # units of $1,000-of-revenue purchased, then convert to % of revenue.
+            units_1k = usd_amt / price_per_1k          # how many $1,000-rev units
+            revenue_dollars = units_1k * 1000.0        # $ of annual revenue owned
+            pct = revenue_dollars / rev * 100.0        # as a % of revenue
             sold = _arena_sold(conn, cid)["rbf_pct"]
             if sold + pct > a["total_pct"] + 1e-9:
                 remaining = max(0.0, a["total_pct"] - sold)
-                max_usd = remaining * price_per_pct
+                # convert remaining % back to a dollar ceiling at the current price
+                rem_units = (remaining/100.0) * rev / 1000.0
+                max_usd = rem_units * price_per_1k
                 return jsonify({"error": f"Only {remaining:.4f}% of revenue remains (about {('$%.2f' % max_usd)}). Lower your amount."}), 400
-            fields.update(pct=pct, price=price_per_pct, cap_mult=a["cap_mult"])
+            fields.update(pct=pct, price=price_per_1k, cap_mult=a["cap_mult"])
 
         # $360 minimum investment per user per auction, so companies aren't stuck
         # making tiny payouts to thousands of investors. Counts this buyer's
@@ -16646,6 +17287,8 @@ def _arena_verifier_loop():
     while True:
         try:
             conn = _arena_db()
+            try: _arena_auto_end(conn)   # end auctions that hit their limit
+            except Exception as _ae: print("[arena-verifier] auto-end:", _ae)
             rows = conn.execute("SELECT id, addr, sats FROM arena_purchases WHERE status='pending' AND method='btc' AND addr!=''").fetchall()
             by_addr = {}
             for r in rows: by_addr.setdefault(r["addr"], []).append(r)
@@ -16683,6 +17326,16 @@ _arena_init()
 
 from tribes import install_tribes
 install_tribes(app, globals())
+from coin_aurum import install_coin_aurum
+install_coin_aurum(app, globals())
+from tax_payments import install_tax_payments
+install_tax_payments(app, globals())
+from primary_election import install_primary_election
+install_primary_election(app, globals())
+from community_jobs import install_community_jobs
+install_community_jobs(app, globals())
+from unified_messages import install_unified_messages
+install_unified_messages(app, globals())
 install_security(app, globals())
 
 if __name__=="__main__":

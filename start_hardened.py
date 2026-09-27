@@ -1,10 +1,33 @@
 """Start the Arkology app for Caddy plus optional private-LAN access."""
 import os
+import importlib
+import subprocess
+import sys
+
+
+def prepare_image_uploads():
+    """Use the server's Python for setup; missing image support cannot stop the site."""
+    try:
+        from PIL import Image
+        return True
+    except ImportError:
+        print('Setting up image uploads: installing Pillow for this Python...', flush=True)
+    try:
+        subprocess.run([sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check',
+                        '--only-binary=:all:', 'Pillow>=11.3,<13'], check=True, timeout=45)
+        importlib.invalidate_caches()
+        from PIL import Image
+        return True
+    except (ImportError, OSError, subprocess.SubprocessError) as exc:
+        print(f'Image upload setup could not finish ({type(exc).__name__}). '
+              'Starting the website anyway; image uploads can be retried after setup succeeds.', flush=True)
+        return False
 
 if __name__ == '__main__':
     os.environ.setdefault('ARK_PUBLIC_ORIGIN', 'https://arkology.org')
     os.environ.setdefault('ARK_ALLOW_INSECURE_LOCAL', '1')
     os.environ.setdefault('ARK_BIND_HOST', '0.0.0.0')
+    prepare_image_uploads()
     from server import app
     app.extensions["tribes"].start_scheduler()
     host=os.environ['ARK_BIND_HOST']

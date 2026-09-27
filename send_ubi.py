@@ -44,7 +44,7 @@ except ImportError:
     sys.exit(1)
 
 def load_payments(a19):
-    """Read Excel and compute UBI payments from net_tax * A19 (NOT cached col M).
+    """Recompute benefits × A19 minus full taxes (not cached net or payment cells).
     Only includes alive residents who passed ref check + immigration interview.
     """
     if not os.path.exists(EXCEL_FILE):
@@ -63,6 +63,19 @@ def load_payments(a19):
 
     wb = openpyxl.load_workbook(EXCEL_FILE, data_only=True)
     ws = wb["Res"]
+    from monthly_tasks import compute_n, INP
+    from ark_budget import adjusted_balance, breakdown_totals
+    import datetime
+    bh96 = ws.cell(96,60).value
+    bh96 = float(bh96) if isinstance(bh96,(int,float)) else 1081.14
+    try:
+        charity_ws = wb['Charity']
+        raw = charity_ws.cell(6,23).value
+        charity_rate = float(raw) if isinstance(raw,(int,float)) else 11.1111
+        if not any(str(row[6] or '').strip().startswith('bitcoincash:') for row in charity_ws.iter_rows(min_row=2,values_only=True) if len(row)>6):
+            charity_rate = 0.0
+    except KeyError:
+        charity_rate = 11.1111
 
     payments = []
     skipped_ref = []
@@ -80,7 +93,6 @@ def load_payments(a19):
         if not isinstance(res_num, (int, float)): continue
         if alive != 1: continue
         if not bch or not str(bch).strip().startswith("bitcoincash:"): continue
-        if not isinstance(net_tax, (int, float)) or net_tax <= 0: continue
 
         # Skip residents whose references have NOT been checked
         if ref_chk != 1:
@@ -92,8 +104,10 @@ def load_payments(a19):
             skipped_immig.append({"res_num": int(res_num), "name": f"{first} {last}".strip()})
             continue
 
-        # Compute actual payment from live A19 × net_tax (avoids stale cached col M)
-        payment = round(float(net_tax) * a19, 2)
+        vals = {k: row[c-1] if len(row)>=c else None for k,c in INP.items()}
+        _, bd = compute_n(vals,charity_rate,bh96,datetime.date.today())
+        benefits, taxes = breakdown_totals(bd)
+        payment = adjusted_balance(benefits,taxes,a19)
         if payment <= 0:
             continue
 
@@ -225,7 +239,8 @@ def get_a19():
     try:
         from openpyxl import load_workbook as _lw
         wb = _lw(EXCEL_FILE, data_only=True)
-        a19 = float(wb["Res"].cell(BALANCING_MULTIPLIER_ROW, BALANCING_MULTIPLIER_COL).value or 0.75)
+        value = wb["Res"].cell(BALANCING_MULTIPLIER_ROW, BALANCING_MULTIPLIER_COL).value
+        a19 = float(value) if isinstance(value,(int,float)) else 0.75
         wb.close()
         return a19
     except:
@@ -328,6 +343,23 @@ def main():
         override = input("  Type OVERRIDE to send anyway (DANGER — may double-pay): ").strip()
         if override != "OVERRIDE":
             print("  Aborted — safe."); pconn.close(); input("\nPress Enter..."); return
+    # ── Second guard: has the LIVE SEND itself already run this month? ─────────
+    # The lock above keys off monthly_tasks completion; this one keys off whether
+    # payments were actually broadcast, so re-running send_ubi.py --send can't
+    # silently double-pay recipients already marked 'sent' this month.
+    already_sent = pconn.execute(
+        "SELECT COUNT(*) n, COALESCE(SUM(li.amount_usd),0) usd "
+        "FROM payment_line_items li JOIN payment_runs pr ON pr.id=li.run_id "
+        "WHERE pr.run_year=? AND pr.run_month=? AND li.status='sent'",
+        (today_d.year, today_d.month)
+    ).fetchone()
+    if already_sent and already_sent["n"]:
+        print(f"  ⚠  LOCK: {already_sent['n']} payment(s) totaling ${already_sent['usd']:,.2f} were")
+        print(f"     already SENT for {today_d.strftime('%B %Y')}. Re-running would pay them AGAIN.")
+        print()
+        override2 = input("  Type OVERRIDE to send anyway (DANGER — WILL double-pay): ").strip()
+        if override2 != "OVERRIDE":
+            print("  Aborted — safe."); pconn.close(); input("\nPress Enter..."); return
     pconn.close()
 
     print()
@@ -353,11 +385,57 @@ def main():
     log(f"{'='*60}")
 
     pconn2 = _sqlite3.connect(PAYMENTS_DB); pconn2.row_factory = _sqlite3.Row
+    # Ensure the payment tables exist. Normally monthly_tasks.py creates the run,
+    # but the live send (Step 3) runs BEFORE monthly_tasks (Step 4). If we don't
+    # create+record here, nothing is logged and the double-pay guard has no data
+    # to protect against a same-month re-run. So self-record.
+    pconn2.executescript("""
+        CREATE TABLE IF NOT EXISTS payment_runs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            run_year INTEGER NOT NULL, run_month INTEGER NOT NULL,
+            multiplier REAL DEFAULT 0, total_out_usd REAL DEFAULT 0, bch_rate REAL DEFAULT 0,
+            wallet_bch REAL DEFAULT 0, recipient_count INTEGER DEFAULT 0,
+            run_mode TEXT DEFAULT 'apply', started_at TEXT, completed_at TEXT,
+            UNIQUE(run_year, run_month));
+        CREATE TABLE IF NOT EXISTS payment_line_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            run_id INTEGER NOT NULL, recipient_type TEXT, res_id INTEGER, name TEXT,
+            bch_address TEXT, amount_usd REAL DEFAULT 0, amount_bch REAL DEFAULT 0,
+            tx_hash TEXT DEFAULT '', status TEXT DEFAULT 'pending', created_at TEXT);
+    """)
+    pconn2.commit()
     run_row = pconn2.execute(
         "SELECT id FROM payment_runs WHERE run_year=? AND run_month=?",
         (today_d.year, today_d.month)
     ).fetchone()
+    if not run_row:
+        pconn2.execute(
+            "INSERT INTO payment_runs (run_year,run_month,multiplier,total_out_usd,bch_rate,wallet_bch,recipient_count,run_mode,started_at) "
+            "VALUES (?,?,?,?,?,?,?, 'send', datetime('now'))",
+            (today_d.year, today_d.month, a19, grand_total, bch_rate, wallet_balance_bch, len(all_payments))
+        )
+        pconn2.commit()
+        run_row = pconn2.execute(
+            "SELECT id FROM payment_runs WHERE run_year=? AND run_month=?",
+            (today_d.year, today_d.month)
+        ).fetchone()
     run_id = run_row["id"] if run_row else None
+    # Make sure a line item exists for every payment we're about to send, so each
+    # one can be flipped to 'sent' and the guard can see it on a re-run.
+    if run_id:
+        for p in all_payments:
+            existing_li = pconn2.execute(
+                "SELECT id, status FROM payment_line_items WHERE run_id=? AND res_id IS ? AND bch_address=?",
+                (run_id, p.get("res_num"), p["bch"])
+            ).fetchone()
+            if not existing_li:
+                pconn2.execute(
+                    "INSERT INTO payment_line_items (run_id,recipient_type,res_id,name,bch_address,amount_usd,amount_bch,status,created_at) "
+                    "VALUES (?,?,?,?,?,?,?, 'pending', datetime('now'))",
+                    (run_id, p.get("type","resident"), p.get("res_num"), p.get("name",""),
+                     p["bch"], p["amount"], p.get("bch_amount", 0))
+                )
+        pconn2.commit()
 
     success_count = 0
     for p in all_payments:
@@ -370,14 +448,14 @@ def main():
             success_count += 1
             if run_id:
                 pconn2.execute(
-                    "UPDATE payment_line_items SET tx_hash=?,status='sent' WHERE run_id=? AND res_id=? AND bch_address=?",
-                    (msg[:80], run_id, p.get("res_num"), p["bch"])
+                    "UPDATE payment_line_items SET tx_hash=?,status='sent' WHERE run_id=? AND bch_address=? AND status!='sent'",
+                    (msg[:80], run_id, p["bch"])
                 )
         else:
             if run_id:
                 pconn2.execute(
-                    "UPDATE payment_line_items SET status='failed' WHERE run_id=? AND res_id=? AND bch_address=?",
-                    (run_id, p.get("res_num"), p["bch"])
+                    "UPDATE payment_line_items SET status='failed' WHERE run_id=? AND bch_address=? AND status!='sent'",
+                    (run_id, p["bch"])
                 )
         pconn2.commit()
     pconn2.close()

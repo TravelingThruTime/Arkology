@@ -56,6 +56,11 @@ def youtube_id(value):
     except (ValueError,AttributeError,IndexError): raise TribeError('Enter a valid YouTube video URL.')
 
 
+def normalized_sex(person):
+    value=str(person.get('sex') or '').strip().casefold()
+    return 'female' if value in ('w','f','female','woman') else 'male' if value in ('m','male','man') else ''
+
+
 class TribeService:
     def __init__(self, base, resident, active, now=time.time):
         self.base=Path(base); self.path=self.base/'tribes.db'
@@ -268,6 +273,8 @@ class TribeService:
                 members.append({**self.person(m['res']),'salary':m['salary']/100,
                                 'roles':[r['role'] for r in role_rows if r['res']==m['res']]})
             for row in role_rows:
+                score=c.execute('SELECT avg(score),count(*) FROM ratings WHERE tribe=? AND role=?',(tid,row['role'])).fetchone()
+                row.update(rating=round(score[0],2) if score[0] is not None else None,ratingCount=score[1])
                 row.update(label=ROLES[row['role']],person=self.person(row['res']) if row['res'] else None)
             t['cover']=f"/api/tribes/{tid}/cover" if t.get('cover_filename') else ''
             total=len(members); pref=c.execute("SELECT count(*) FROM members WHERE tribe=? AND preference='direct'",(tid,)).fetchone()[0]
@@ -336,7 +343,7 @@ class TribeService:
             if mother and tribe['mode']!='proxy': raise TribeError('Appoint Chief is available in Proxy mode only.',409)
             if role=='chief':
                 if c.execute("SELECT 1 FROM elections WHERE tribe=? AND status='open'",(tid,)).fetchone(): raise TribeError('Chief appointments pause during an open election.',409)
-                if tribe['mode']=='proxy' and str(person.get('sex','')).lower() not in ('m','male') and (mother or target!=tribe['creator']):
+                if tribe['mode']=='proxy' and normalized_sex(person) != 'male' and (mother or target!=tribe['creator']):
                     raise TribeError('A Proxy-appointed chief must be male. The founding creator exception applies only to Chief assignments.')
             current=c.execute('SELECT res FROM roles WHERE tribe=? AND role=?',(tid,role)).fetchone()[0]
             if current is None: c.execute('UPDATE roles SET res=? WHERE tribe=? AND role=?',(target,tid,role))
@@ -475,7 +482,7 @@ class TribeService:
             election=c.execute("SELECT * FROM elections WHERE tribe=? AND status='open'",(tid,)).fetchone()
             if not election or election['closes']<=self.now(): raise TribeError('There is no open election.',409)
             if rid not in json.loads(election['electorate']): raise TribeError('You are not in this election’s electorate.',403)
-            if election['mode']=='proxy' and str(person.get('sex','')).lower() not in ('f','female'): raise TribeError('A Tribe Mother candidate must be female.')
+            if election['mode']=='proxy' and normalized_sex(person) != 'female': raise TribeError('A Tribe Mother candidate must be female.')
             c.execute('INSERT INTO ballots VALUES (?,?,?) ON CONFLICT(election,res) DO UPDATE SET candidate=excluded.candidate',(election['id'],rid,candidate))
         return {'ok':True}
 
@@ -494,7 +501,7 @@ class TribeService:
                     person=self.resident(row['candidate'])
                     if not person or not self.active(person.get('alive')): continue
                     if not c.execute('SELECT 1 FROM members WHERE tribe=? AND res=?',(tid,row['candidate'])).fetchone(): continue
-                    if election['mode']=='proxy' and str(person.get('sex','')).lower() not in ('f','female'): continue
+                    if election['mode']=='proxy' and normalized_sex(person) != 'female': continue
                     totals[row['candidate']]=row['n']
                 winners=[r for r,n in totals.items() if n==max(totals.values())] if totals else []
                 winner=winners[0] if len(winners)==1 else None

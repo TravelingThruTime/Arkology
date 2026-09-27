@@ -12,6 +12,7 @@ Usage:
   python CHECK_BCH_BALANCE.py --dry   -- report only, no write
 """
 import os, sys, datetime, math, urllib.request, json
+from ark_budget import adjusted_balance, solve_multiplier
 
 DRY_RUN            = "--dry" in sys.argv
 EXCEL_FILE         = os.path.join(os.path.dirname(__file__), "Ark_Database_v6-1.xlsx")
@@ -47,7 +48,7 @@ def as_date(v):
     if isinstance(v,datetime.date): return v
     return None
 
-def compute_n(vals,charity_rate,bh96,today):
+def compute_n(vals,charity_rate,bh96,today,components=False):
     yr=int(vals.get("year_born") or 1990)
     sex=str(vals.get("sex") or "M"); dis=bool(vals.get("disabled")); dep=bool(vals.get("deputy"))
     s1=float(vals.get("sqft1") or 0); s2=float(vals.get("sqft2") or 0)
@@ -78,7 +79,9 @@ def compute_n(vals,charity_rate,bh96,today):
     wt=0.0
     if wm>=1: wt=round(wm*1e6*(math.log10(wm)+1)/100/12,2)
     charity=round((prop+ct+sun+wt)*charity_rate/100,2)
-    return round(ubi-ct-sun-prop-wt-charity-pub+mort_assist+mat+dis_pay+dep_pay,2)
+    benefits=ubi+mort_assist+mat+dis_pay+dep_pay
+    taxes=ct+sun+prop+wt+charity+pub
+    return (benefits,taxes) if components else adjusted_balance(benefits,taxes,1)
 
 def get_bch_rate():
     try:
@@ -162,7 +165,8 @@ def main():
 
     wb=openpyxl.load_workbook(EXCEL_FILE,data_only=True)
     ws=wb["Res"]; today=datetime.date.today()
-    a19_current=float(ws.cell(19,1).value or 0.75)
+    raw_a19=ws.cell(19,1).value
+    a19_current=float(raw_a19) if isinstance(raw_a19,(int,float)) else 0.75
     try: charity_rate=float(wb["Charity"].cell(6,23).value or 11.1111)
     except: charity_rate=11.1111
     try: bh96=float(ws.cell(96,60).value or 1081.14)
@@ -187,9 +191,10 @@ def main():
         if ref!=1:   skipped.append((int(rn),name,"ref not checked")); continue
         if immig!=1: skipped.append((int(rn),name,"immigration not passed")); continue
         vals={k:row[c-1] for k,c in COL.items()}
-        n=compute_n(vals,charity_rate,bh96,today)
-        rec={"res_id":int(rn),"name":name,"bch":bch,"has_bch":bch.startswith("bitcoincash:"),"n":n}
-        if n>0: viable_pos.append(rec)
+        benefits,taxes=compute_n(vals,charity_rate,bh96,today,components=True)
+        n=adjusted_balance(benefits,taxes,1)
+        rec={"res_id":int(rn),"name":name,"bch":bch,"has_bch":bch.startswith("bitcoincash:"),"n":n,"benefits":benefits,"taxes":taxes}
+        if n>=0: viable_pos.append(rec)
         elif n<0: viable_neg.append(rec)
 
     charity_total,charities_bch=load_charity_bch(wb)
@@ -219,10 +224,11 @@ def main():
     print(f"  Total inflow numer:  ${total_numer:>10,.2f}")
     print()
 
-    if total_denom>0:
-        budget_a19=round(max(0.0,min(1.0,total_numer/total_denom)),6)
-    else:
-        budget_a19=a19_current
+    all_residents=viable_pos+viable_neg
+    pairs=[(r['benefits'],r['taxes']) for r in all_residents if r['has_bch']]
+    tax_pairs=[(r['benefits'],r['taxes']) for r in all_residents]
+    budgets=[c['budget'] for c in charities_bch]
+    budget_a19=solve_multiplier(pairs,max(0,a9-employee_total),budgets,tax_pairs)
     print(f"  Budget-balanced A19: {budget_a19:.6f}  ({budget_a19*100:.2f}%)")
 
     bch_rate=get_bch_rate(); wallet_bch=0.0; bch_ok=False
@@ -236,7 +242,7 @@ def main():
 
     if bch_ok and total_denom>0:
         avail_usd=wallet_bch*TX_FEE_RESERVE*bch_rate
-        bch_cap_a19=round(max(0.0,min(1.0,avail_usd/total_denom)),6)
+        bch_cap_a19=solve_multiplier(pairs,max(0,avail_usd-employee_total),budgets)
         print(f"  BCH-capacity A19: {bch_cap_a19:.6f}  ({bch_cap_a19*100:.2f}%)")
     else:
         bch_cap_a19=budget_a19
@@ -251,8 +257,8 @@ def main():
     # Payment table
     print(); print(f"  -- Payments at A19={new_a19:.4f} --")
     total_out=0.0
-    for r in viable_pos:
-        pay=round(r["n"]*new_a19,2) if r["has_bch"] else 0
+    for r in all_residents:
+        pay=max(0,adjusted_balance(r['benefits'],r['taxes'],new_a19)) if r['has_bch'] else 0
         bch_amt=pay/bch_rate; total_out+=pay
         addr=r["bch"][12:20]+"..." if r["has_bch"] else "- no BCH -"
         print(f"  UBI  #{r['res_id']:<4} {r['name']:<20} N=${r['n']:>8.2f} pay=${pay:>8.2f} {bch_amt:.5f}BCH  {addr}")
@@ -260,7 +266,7 @@ def main():
         pay=round(c["budget"]*new_a19,2); bch_amt=pay/bch_rate; total_out+=pay
         print(f"  CHR  {'':5} {c['name']:<20} budget=${c['budget']:>6.2f} pay=${pay:>8.2f} {bch_amt:.5f}BCH")
     for e in employees_bch:
-        pay=round(e["salary"]*new_a19,2); bch_amt=pay/bch_rate; total_out+=pay
+        pay=round(e["salary"],2); bch_amt=pay/bch_rate; total_out+=pay
         print(f"  EMP  #{e['res_num']:<4} {e['name']:<20} sal=${e['salary']:>8.2f} pay=${pay:>8.2f} {bch_amt:.5f}BCH")
     print(f"  TOTAL OUT: ${total_out:,.2f}  /  {total_out/bch_rate:.5f} BCH")
     if bch_ok:
@@ -286,8 +292,8 @@ def main():
                     if yr is None: target_row=r; break
                     if int(yr)==this_year and int(mo)==this_month: target_row=r; break
                 if target_row is None: target_row=ws_bh.max_row+1
-                n_living=len(viable_pos)
-                total_bud=round(sum(r["n"]*new_a19 for r in payable),2)
+                n_living=len(all_residents)
+                total_bud=round(sum(max(0,adjusted_balance(r['benefits'],r['taxes'],new_a19)) for r in all_residents if r['has_bch']),2)
                 per_cap=round(total_bud/n_living,2) if n_living>0 else 0
                 label=td.strftime("%b %Y"); fnt=Font(name="Arial",size=10)
                 ws_bh.cell(target_row,1,this_year).font=fnt

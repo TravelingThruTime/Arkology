@@ -1,0 +1,18 @@
+Full application rebuilt from the confirmed-working Gov Employees ZIP.
+
+Reapplied: Treasury benefit breakdown and pie chart; personal-balance taxpayer ranking;
+Games and Primary Election; inside/outside wealth display and estimates;
+tribal leadership sex recognition and role ratings; dollar-based Aurum form and offering calculation.
+The launcher, network settings, and security module are unchanged from the working baseline.
+Online Coin Aurum purchase settlement remains paused as in the baseline.
+
+Stop Arkology, extract this ZIP into the existing folder containing ARK.bat and server.py,
+replace the application files, then restart with ARK.bat.
+Keep existing databases and uploaded media. No databases are included in this ZIP.
+Keep the Gov Employees rollback ZIP as a fallback.
+
+Checked: real Waitress launch, local HTTP requests with host/LAN/public Host headers,
+portal password login and cookie, authenticated balance/wealth/primary APIs,
+matching top-taxpayer and personal-balance value, browser primary actions/mobile layout,
+unit tests for budget, treasury, wealth, tribes, primary elections, tax reports and payments.
+These were local synthetic-data tests, not a deployment to the host PC.

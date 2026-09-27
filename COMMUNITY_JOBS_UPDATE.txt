@@ -1,0 +1,10 @@
+Built from Arkology claude.zip. Changes: Election navigation, Community Jobs, calendar interest and prices.
+Stop Arkology. Extract into the existing installation beside ARK.bat and server.py, replacing program files.
+Keep existing databases and Bulk Data. No databases are included in this archive.
+
+New job records use community_jobs.db, created automatically when the jobs API is used.
+Job attachments go in Bulk Data/Community_Jobs.
+Existing calendar events receive a default price of zero (Free).
+Banner and PDF attachments are optional. All other job details are validated on the server.
+Corporate posting is limited to the current CEO, Mind trustee or Hand trustee.
+An Interested choice is counted once per resident; Not Interested removes that resident's interest.

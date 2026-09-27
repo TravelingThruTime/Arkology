@@ -56,11 +56,18 @@ def cast_ballot(kind, ns):
             try:
                 for target, score in values.items():
                     target = int(target)
+                    rating = _rating(score)
+                    # Skip entries that aren't real options or duplicates, rather
+                    # than rejecting the entire ballot. The UI submits every
+                    # charity (many rated 0); a single stale/unknown id must not
+                    # invalidate the whole submission.
                     if target not in allowed or target in parsed:
-                        raise ValueError()
-                    parsed[target] = _rating(score)
+                        continue
+                    parsed[target] = rating
             except (ValueError, TypeError, OverflowError):
-                return jsonify(error='Invalid ballot option or rating; use numbers from 0 to 10.'), 400
+                return jsonify(error='Invalid rating; use numbers from 0 to 10.'), 400
+            if not any(score > 0 for score in parsed.values()):
+                return jsonify(error='Rate at least one option.'), 400
             if kind == 'charity' and sum(score > 0 for score in parsed.values()) > 3:
                 return jsonify(error='Choose no more than three charities.'), 400
             conn.execute('INSERT OR IGNORE INTO voter_sessions(session_id) VALUES (?)', (sid,))
